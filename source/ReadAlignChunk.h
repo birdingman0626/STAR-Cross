@@ -2,6 +2,7 @@
 #define CODE_ReadAlignChunk
 
 #include "IncludeDefine.h"
+#include "PhaseTimers.h"
 #include "Parameters.h"
 #include "ReadAlign.h"
 #include "OutSJ.h"
@@ -19,7 +20,7 @@ class ReadAlignChunk {//chunk of reads and alignments
 public:
     Parameters& P;
     ReadAlign* RA;
-    double phaseSeconds[9]={0,0,0,0,0,0,0,0,0}; //read, load, seed, project, collect, stitch, align, write, clip
+    PhaseSeconds<ChunkPhase> phaseSeconds;
     unsigned cpuWarmupChunks=0; //chunks mapped on the CPU path while the device index was uploading
     double inputLockHeldSeconds=0; //time this worker held the input mutex
     uint64 cpuWarmupReads=0; //reads in those chunks mapped before the device path took over
@@ -52,7 +53,7 @@ public:
     void readChunk();
     void mapChunk();
     void chunkFstreamOpen(std::string filePrefix, int iChunk, std::fstream &fstreamOut);
-    void chunkFstreamCat (std::fstream &chunkOut, std::ofstream &allOut, bool mutexFlag, pthread_mutex_t &mutexVal);
+    void chunkFstreamCat (std::fstream &chunkOut, std::ofstream &allOut, std::mutex *mutex); // nullptr: the caller holds the lock
     void chunkFilesCat(std::ostream *allOut, std::string filePrefix, uint64 &iC);
 
     Genome &mapGen;

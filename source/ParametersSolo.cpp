@@ -319,7 +319,7 @@ void ParametersSolo::initOutputDirAndMasks()
             ostringstream errOut;
             errOut << "EXITING because of fatal OUTPUT FILE error: could not create Solo output directory"<<dir1<<"\n";
             errOut << "SOLUTION: check the path and permisssions";
-            exitWithError(errOut.str(),std::cerr, pP->inOut->logMain, EXIT_CODE_PARAMETER, *pP);
+            exitWithError(errOut.str(),std::cerr, pP->inOut->logMain, EXIT_CODE_FILE_OPEN, *pP);
         };
     };
 

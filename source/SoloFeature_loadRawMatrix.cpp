@@ -26,7 +26,7 @@ void SoloFeature::loadRawMatrix()
     const auto invalidInput = [&](const string &reason) {
         exitWithError("Exiting because of fatal INPUT FILE error: invalid count matrix " + matrixFileName
             + ": " + reason + "\nSOLUTION: supply a canonical coordinate integer/real general matrix with matching axes.\n",
-            std::cerr, P.inOut->logMain, EXIT_CODE_PARAMETER, P);
+            std::cerr, P.inOut->logMain, EXIT_CODE_INPUT_FILES, P);
     };
     string header;
     std::getline(matStream, header);

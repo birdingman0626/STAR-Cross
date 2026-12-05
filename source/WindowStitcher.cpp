@@ -56,14 +56,8 @@ bool WindowStitcher::scoreSeedChains(uint64 iW, bool *WAexcl, char *R)
                                         WA[iW][iS1][WA_rStart], WA[iW][iS1][WA_gStart], WA[iW][iS1][WA_Length], WA[iW][iS1][WA_iFrag],  WA[iW][iS1][WA_sjA],
                                         P, R, mapGen, &trA1, outFilterMismatchNmaxTotal);
 
-                if (P.outFilterBySJoutStage==2 && trA1.nExons>1) {//junctions have to be present in the filtered set P.sjnovel
-                    uint64 iex=0;
-                    if (trA1.canonSJ[iex]>=0 && trA1.sjAnnot[iex]==0) {
-                        uint64 jS=trA1.exons[iex][EX_G]+trA1.exons[iex][EX_L];
-                        uint64 jE=trA1.exons[iex+1][EX_G]-1;
-                        if ( binarySearch2(jS,jE,P.sjNovelStart,P.sjNovelEnd,P.sjNovelN) < 0 ) return false;
-                    };
-                };
+                //stage 2: the junction just stitched (exons 0 and 1) must be in the stage-1 set
+                if (P.outFilterBySJoutStage==2 && trA1.nExons>1 && !P.sjNovel.allows(trA1,0)) return false;
 
                 //check the length of the iS2 exon. TODO: build the transcripts vs iS1, check the actual exon length
                 bool exonLongEnough = trA1.exons[0][EX_L] >= ( trA1.sjAnnot[0]==0 ? P.align.SJoverhangMin : P.align.SJDBoverhangMin );

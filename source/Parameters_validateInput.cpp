@@ -180,7 +180,7 @@ void Parameters::validateTwoPass()
             ostringstream errOut;
             errOut <<"EXITING because of fatal ERROR: could not make pass1 directory: "<< twoPass.dir<<"\n";
             errOut <<"SOLUTION: please check the path and writing permissions \n";
-            exitWithError(errOut.str(), std::cerr, inOut->logMain, EXIT_CODE_PARAMETER, *this);
+            exitWithError(errOut.str(), std::cerr, inOut->logMain, EXIT_CODE_FILE_OPEN, *this);
         };
     };
 };
@@ -393,7 +393,7 @@ void Parameters::validateSjdbInsert()
             ostringstream errOut;
             errOut <<"EXITING because of fatal ERROR: could not make run-time genome directory directory: "<< sjdbInsert.outDir<<"\n";
             errOut <<"SOLUTION: please check the path and writing permissions \n";
-            exitWithError(errOut.str(), std::cerr, inOut->logMain, EXIT_CODE_PARAMETER, *this);
+            exitWithError(errOut.str(), std::cerr, inOut->logMain, EXIT_CODE_FILE_OPEN, *this);
         };
     };
 

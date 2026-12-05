@@ -1,4 +1,5 @@
 #include "AsyncByteWriter.h"
+#include <iostream>
 #include <stdexcept>
 #include <utility>
 using namespace std;
@@ -8,7 +9,13 @@ AsyncByteWriter::AsyncByteWriter(size_t maximum,std::function<void(char*,size_t)
     spare.reserve(2); // never allocates after a successful sink; see header bound
     worker=std::thread([this]{consume();});
 }
-AsyncByteWriter::~AsyncByteWriter() {try {finish();} catch (...) {}}
+// Normal shutdown calls finish() and handles its error. Here another failure is
+// already unwinding: report the writer's error, do not replace the first one.
+AsyncByteWriter::~AsyncByteWriter() {
+    try {finish();}
+    catch (const std::exception& error) {std::cerr << "asynchronous writer failed during shutdown: " << error.what() << std::endl;}
+    catch (...) {}
+}
 
 void AsyncByteWriter::submit(const char* data,size_t size) {
     if (!size) return;

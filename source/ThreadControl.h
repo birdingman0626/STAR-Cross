@@ -1,7 +1,8 @@
 #ifndef THREAD_CONTROL_DEF
 #define THREAD_CONTROL_DEF
 
-#include "ReadAlignChunk.h"
+#include "IncludeDefine.h"
+#include <atomic>
 #include <memory>
 #include <mutex>
 #include <exception>
@@ -15,33 +16,28 @@
 
 class ThreadControl {
 public:
-    bool threadBool;
-
     std::unique_ptr<pthread_t[]> threadArray;
-    pthread_mutex_t mutexInRead, mutexOutSAM, mutexOutBAM1, mutexOutChimSAM, mutexOutChimJunction, mutexOutUnmappedFastx, mutexOutFilterBySJout;
-    pthread_mutex_t mutexStats, mutexLogMain, mutexBAMsortBins, mutexError;
+    // std::mutex is valid without explicit initialization, so the locks are
+    // taken unconditionally; uncontended locking costs nanoseconds.
+    std::mutex mutexInRead, mutexOutSAM, mutexOutBAM, mutexOutChimSAM, mutexOutChimJunction, mutexOutUnmappedFastx;
+    std::mutex mutexStats;
+    std::recursive_mutex mutexLogMain; // Log.out; recursive so fatal errors and warnings can report while it is held
 
     uint64 chunkInN,chunkOutN;
-    std::mutex failureMutex;
-    std::exception_ptr mappingFailure;
+
+    // First failure of a mapping pass, rethrown on the main thread after the
+    // join. Once set, workers stop taking new chunks.
+    void recordMappingFailure(std::exception_ptr failure);
+    std::exception_ptr takeMappingFailure();
+    bool mappingStopped() const {return stopped.load(std::memory_order_relaxed);}
 
     ThreadControl();
 
     static void* threadRAprocessChunks(void *RAchunk);
-};
-
-// Holds a ThreadControl mutex for one scope; no-op when threading is off (the
-// mutexes are only initialized for --runThreadN > 1).
-class OptionalMutexLock {
-    pthread_mutex_t* mutex;
-public:
-    OptionalMutexLock(pthread_mutex_t& m, bool enabled) : mutex(enabled ? &m : nullptr) {
-        if (mutex) pthread_mutex_lock(mutex);
-    }
-    ~OptionalMutexLock() { if (mutex) pthread_mutex_unlock(mutex); }
-    OptionalMutexLock(const OptionalMutexLock&) = delete;
-    OptionalMutexLock& operator=(const OptionalMutexLock&) = delete;
+private:
+    std::mutex failureMutex;
+    std::exception_ptr mappingFailure;
+    std::atomic<bool> stopped{false};
 };
 
 #endif
-

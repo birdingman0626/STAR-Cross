@@ -63,7 +63,7 @@ void BAMbinSortByCoordinate(uint32 iBin, uint64 binN, uint64 binS, uint64 nThrea
         ostringstream errOut;
         errOut <<"EXITING because of fatal ERROR: could not open temporary bam file: " << dirBAMsort+"/b"+to_string((uint64) iBin) << "\n";
         errOut <<"SOLUTION: check that the disk is not full, increase the max number of open files with Linux command ulimit -n before running STAR";
-        exitWithError(errOut.str(), std::cerr, P.inOut->logMain, EXIT_CODE_PARAMETER, P);
+        exitWithError(errOut.str(), std::cerr, P.inOut->logMain, EXIT_CODE_FILE_OPEN, P);
     };
 
     if (!outBAMwriteHeader(bgzfBin,P.samHeaderSortedCoord,genome.chrNameAll,genome.chrLengthAll))
@@ -78,7 +78,7 @@ void BAMbinSortByCoordinate(uint32 iBin, uint64 binN, uint64 binS, uint64 nThrea
             solo.soloFeat[solo.pSolo.featureInd[solo.pSolo.samAttrFeature]]->addBAMtags(bam0,size0,bam1);
         
         if (bamWriteNativeRecords(bgzfBin, bam0, size0) != size0)
-            exitWithError("EXITING: sorted BAM output write error", std::cerr, P.inOut->logMain, EXIT_CODE_PARAMETER, P);
+            exitWithError("EXITING: sorted BAM output write error", std::cerr, P.inOut->logMain, EXIT_CODE_FILE_WRITE, P);
     };
 
     const int flushStatus=bgzf_flush(bgzfBin);

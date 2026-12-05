@@ -4,6 +4,8 @@
 #include "IncludeDefine.h"
 #include "Parameters.h"
 
-void exitWithError(std::string messageOut, std::ostream &streamOut1, std::ostream &streamOut2, int errorInt, Parameters &P);
+#include "FatalErrors.h"
+
+[[noreturn]] void exitWithError(std::string messageOut, std::ostream &streamOut1, std::ostream &streamOut2, int errorInt, Parameters &P);
 void warningMessage(std::string messageOut, std::ostream &streamOut1, std::ostream &streamOut2, Parameters &P);
 #endif

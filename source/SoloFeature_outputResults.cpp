@@ -33,7 +33,7 @@ void SoloFeature::outputResults(bool cellFilterYes, string outputPrefixMat)
     if (mkdir(outputPrefixMat.c_str(),P.runDirPerm)!=0 && errno!=EEXIST) {//create directory
         exitWithError("EXITING because of fatal OUTPUT FILE error: could not create Solo output directory" + outputPrefixMat + 
                       "\nSOLUTION: check the path and permisssions\n",
-                       std::cerr, P.inOut->logMain, EXIT_CODE_PARAMETER, P);
+                       std::cerr, P.inOut->logMain, EXIT_CODE_FILE_OPEN, P);
     };
     */
     
@@ -83,7 +83,7 @@ void SoloFeature::outputFeatures(const string &outputPrefixMat)
                  exitWithError("EXITING because of fatal OUTPUT FILE error: could not sym-link "
                       + sjout + " into " + outputPrefixMat+pSolo.outFileNames[1]
                       + "\nSOLUTION: check the path and permisssions\n",
-                       std::cerr, P.inOut->logMain, EXIT_CODE_PARAMETER, P);
+                       std::cerr, P.inOut->logMain, EXIT_CODE_FILE_OPEN, P);
     };
 };
 

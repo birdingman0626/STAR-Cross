@@ -139,16 +139,19 @@ void ReadAlignChunk::chunkFstreamOpen(string filePrefix, int iChunk, fstream &fs
     P.inOut->logMain << "ok" <<endl;
 };
 
-void ReadAlignChunk::chunkFstreamCat (fstream &chunkOut, ofstream &allOut, bool mutexFlag, pthread_mutex_t &mutexVal){
+void ReadAlignChunk::chunkFstreamCat (fstream &chunkOut, ofstream &allOut, std::mutex *mutex){
     chunkOut.flush();
     const bool chunkFailed=chunkOut.bad();
     chunkOut.seekg(0,ios::beg);
-    if (mutexFlag) pthread_mutex_lock(&mutexVal);
+    bool outFailed;
+    {
+    std::unique_lock<std::mutex> lock;
+    if (mutex) lock=std::unique_lock<std::mutex>(*mutex);
     allOut << chunkOut.rdbuf();
     allOut.clear(allOut.rdstate() & ios::badbit); //an empty chunk sets failbit; badbit is a write error
     allOut.flush();
-    const bool outFailed=allOut.bad();
-    if (mutexFlag) pthread_mutex_unlock(&mutexVal);
+    outFailed=allOut.bad();
+    }
     if (chunkFailed || outFailed)
         exitWithError("EXITING because of fatal OUTPUT FILE error: could not write chimeric, unmapped or filterBySJout output"
                       + string(chunkFailed ? " to the per-thread temporary file in " + P.outFileTmp : " to its output file")

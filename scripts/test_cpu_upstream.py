@@ -204,7 +204,12 @@ def main():
             assert bam_scientific_header(sync/name)==bam_scientific_header(async_out/name)
         assert scientific_final_fields(sync/'Log.final.out')==scientific_final_fields(async_out/'Log.final.out')
         assert (sync/'SJ.out.tab').read_bytes()==(async_out/'SJ.out.tab').read_bytes()
+        if mode!='by-junction':  # StitchCore has no BySJout filter; the batched path rejects that mode
+            # Restitches every window with the device-port core and aborts on any difference.
+            verify=run('multichunk-stitch-verify-'+mode,options,env={**os.environ,'STAR_STITCH_VERIFY':'1'})
+            assert bam_records(sync/'Aligned.out.bam')==bam_records(verify/'Aligned.out.bam'), mode
     checks.append('multiple chunks, two-pass and BySJout: BAM/transcriptome/SJ/log equality')
+    checks.append('StitchCore restitches every window exactly like the CPU stitcher (STAR_STITCH_VERIFY)')
     added = root / "added-reference.fa"
     novel = "".join(rng.choices("ACGT", k=1000))
     added.write_text(">added\n" + sequence[:5000] + novel + "\n")

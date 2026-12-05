@@ -18,7 +18,7 @@ using namespace std;
 void BAMoutput::checkStream(uint32 bin) {
     if (!*binStream[bin])
         exitWithError("EXITING because of fatal BAM temporary-file write/close error: " + bamDir,
-                      std::cerr, P.inOut->logMain, EXIT_CODE_PARAMETER, P);
+                      std::cerr, P.inOut->logMain, EXIT_CODE_FILE_WRITE, P);
 }
 
 void BAMoutput::finalize() {
@@ -96,11 +96,13 @@ void BAMoutput::writeUnsortedBatch() {
         writer->submit(bamArray.get(),binBytes1);
         return;
     }
-    if (g_threadChunks.threadBool) pthread_mutex_lock(&g_threadChunks.mutexOutSAM);
-    const auto written=bamWriteNativeRecords(bgzfBAM,bamArray.get(),binBytes1);
-    if (g_threadChunks.threadBool) pthread_mutex_unlock(&g_threadChunks.mutexOutSAM);
+    decltype(bamWriteNativeRecords(bgzfBAM,bamArray.get(),binBytes1)) written;
+    {
+        std::lock_guard<std::mutex> lock(g_threadChunks.mutexOutBAM);
+        written=bamWriteNativeRecords(bgzfBAM,bamArray.get(),binBytes1);
+    }
     if (written < 0 || static_cast<uint64>(written) != binBytes1)
-        exitWithError("EXITING because of fatal BAM output flush error", std::cerr, P.inOut->logMain, EXIT_CODE_PARAMETER, P);
+        exitWithError("EXITING because of fatal BAM output flush error", std::cerr, P.inOut->logMain, EXIT_CODE_FILE_WRITE, P);
 };
 
 void BAMoutput::coordOneAlign (char *bamIn, uint64 bamSize, uint64 iRead) {
@@ -118,7 +120,7 @@ void BAMoutput::coordOneAlign (char *bamIn, uint64 bamSize, uint64 iRead) {
         if (bamIn32[1] == ((uint32) -1) ) {//unmapped
             iBin=P.outBAMcoordNbins-1;
         } else if (nBins>1) {//bin starts have already been determined
-            iBin=binarySearch1a <uint64> (alignG, P.outBAMsortingBinStart.data(), (int32) (nBins-1));
+            iBin=binarySearch1a <uint64> (alignG, P.outBAMsortingBins.data(), (int32) (nBins-1));
         };
     };
 
@@ -148,11 +150,15 @@ void BAMoutput::coordOneAlign (char *bamIn, uint64 bamSize, uint64 iRead) {
 void BAMoutput::coordBins() {//define genomic starts for bins
     nBins=P.outBAMcoordNbins;//this is the true number of bins
 
-    //mutex here
-    if (P.runThreadN>1) pthread_mutex_lock(&g_threadChunks.mutexBAMsortBins);
-    if (P.outBAMsortingBinStart[0]!=0) {//it's set to 0 only after the bin sizes are determined
+    {
+    // A worker with no mapped reads has nothing to sample and leaves the choice
+    // to a worker that has some. coordFlush() calls this once per worker after
+    // its last chunk, so that worker gets no mapped reads after switching to
+    // the full bin count.
+    auto binsLock=P.outBAMsortingBins.lock();
+    if (!P.outBAMsortingBins.determined() && binTotalN[0]>0) {
         //extract coordinates and sort
-        auto startPosStorage=makeUninitArray<uint64>(binTotalN[0]+1);//array of aligns start positions
+        auto startPosStorage=makeUninitArray<uint64>(binTotalN[0]);//array of aligns start positions
         uint64 *startPos=startPosStorage.get();
         for (uint64 ib=0,ia=0;ia<binTotalN[0];ia++) {
             uint32 bamIn32[3];
@@ -161,21 +167,16 @@ void BAMoutput::coordBins() {//define genomic starts for bins
             ib+=bamIn32[0]+sizeof(uint32)+sizeof(uint64);//note that size of the BAM record does not include the size record itself
         };
         qsort((void*) startPos, binTotalN[0], sizeof(uint64), funCompareUint1);
+        P.outBAMsortingBins.choose(startPos, binTotalN[0]);
 
-        //determine genomic starts of the bins
-        OptionalMutexLock logLock(g_threadChunks.mutexLogMain, P.runThreadN>1);//Log.out is shared with other workers
+        std::lock_guard<std::recursive_mutex> logLock(g_threadChunks.mutexLogMain);//Log.out is shared with other workers
         P.inOut->logMain << "BAM sorting: "<<binTotalN[0]<< " mapped reads\n";
         P.inOut->logMain << "BAM sorting bins genomic start loci:\n";
-
-        P.outBAMsortingBinStart[0]=0;
-        for (uint32 ib=1; ib<(nBins-1); ib++) {
-            P.outBAMsortingBinStart[ib]=startPos[binTotalN[0]/(nBins-1)*ib];
-            P.inOut->logMain << ib <<"\t"<< (P.outBAMsortingBinStart[ib]>>32) << "\t" << ((P.outBAMsortingBinStart[ib]<<32)>>32) <<endl;
-            //how to deal with equal boundaries???
-        };
+        const uint64 *binStarts=P.outBAMsortingBins.data();
+        for (uint32 ib=1; ib<(nBins-1); ib++)
+            P.inOut->logMain << ib <<"\t"<< (binStarts[ib]>>32) << "\t" << ((binStarts[ib]<<32)>>32) <<endl;
     };
-    //mutex here
-    if (P.runThreadN>1) pthread_mutex_unlock(&g_threadChunks.mutexBAMsortBins);
+    }
 
     //re-allocate binStart
     uint64 binTotalNold=binTotalN[0];

@@ -18,6 +18,8 @@
 #include "ParametersGenome.h"
 #include "AlignFilterConfig.h"
 #include "OutputConfig.h"
+#include "BAMsortBins.h"
+#include "NovelJunctionFilter.h"
 #include <vector>
 #include <array>
 #include <unordered_set>
@@ -198,7 +200,7 @@ class Parameters {
         } removeDuplicates;
 
         int outBAMsortingThreadN, outBAMsortingThreadNactual;
-        std::vector<uint64> outBAMsortingBinStart; //owned genomic starts for sorting bins
+        SortBinStarts outBAMsortingBins; //run state: genomic starts of the sorting bins
         uint16 outSAMflagOR, outSAMflagAND;
 
         struct {
@@ -362,9 +364,7 @@ class Parameters {
 
         //not really parameters, but global variables:
         std::array<std::vector<uint64>,2> sjAll;
-        uint64 sjNovelN, *sjNovelStart, *sjNovelEnd; //novel junctions collapased and filtered
-        // Pass copies borrow the arrays and share their actual lifetime.
-        std::shared_ptr<uint64[]> sjNovelStartStorage,sjNovelEndStorage;
+        NovelJunctionFilter sjNovel; //BySJout: novel junctions that passed the stage-1 filter
 
     ////////////////////// CLEAN-UP needed
     InOutStreams *inOut; //main input output streams

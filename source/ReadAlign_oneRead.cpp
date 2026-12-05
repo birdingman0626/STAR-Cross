@@ -90,14 +90,14 @@ int ReadAlign::alignLoadedRead() {
     //map the read
     using PhaseClock=std::chrono::steady_clock;
     auto phaseTick=PhaseClock::now();
-    auto phaseLap=[&](int k){auto n=PhaseClock::now(); alignPhaseSeconds[k]+=std::chrono::duration<double>(n-phaseTick).count(); phaseTick=n;};
+    auto phaseLap=[&](AlignPhase k){auto n=PhaseClock::now(); alignPhaseSeconds[k]+=std::chrono::duration<double>(n-phaseTick).count(); phaseTick=n;};
     if (P.pGe.gType==101) {//SpliceGraph
         mapOneReadSpliceGraph();
     } else {//all other cases - standard alignment algorithm
         mapOneRead();
     };
-    if (stitchCollect) {phaseLap(4); return 0;} //windows collected for device stitching; this read is aligned later
-    phaseLap(0);
+    if (stitchCollect) {phaseLap(AlignPhase::collectMap); return 0;} //windows collected for device stitching; this read is aligned later
+    phaseLap(AlignPhase::map);
 
     peOverlapMergeMap();
 
@@ -106,12 +106,12 @@ int ReadAlign::alignLoadedRead() {
     mappedFilter();
 
     transformGenome();//for now genome transformation happens after multimapper selection, and mapping filter
-    phaseLap(1);
+    phaseLap(AlignPhase::select);
 
     if (!peOv.yes) {//if the alignment was not mates merged - otherwise the chimeric detection was already done
         chimericDetection();
     };
-    phaseLap(2);
+    phaseLap(AlignPhase::chimeric);
 
     if (P.pCh.out.bam && chimRecord) {//chimeric alignment was recorded in main BAM files, and it contains the representative portion, so non-chimeric aligmnent is not output
         return 0;
@@ -126,7 +126,7 @@ int ReadAlign::alignLoadedRead() {
 
     //write out alignments
     outputAlignments();
-    phaseLap(3);
+    phaseLap(AlignPhase::output);
 
     {
     #ifdef DEBUG_OutputLastRead

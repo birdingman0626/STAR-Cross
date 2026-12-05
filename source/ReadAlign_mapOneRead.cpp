@@ -66,7 +66,7 @@ int ReadAlign::mapOneRead() {
 //         qsort((void*) PC, nP, sizeof(uint64)*PC_SIZE, funCompareUint2);//sort PC by rStart and length
         auto spStart=std::chrono::steady_clock::now();
         stitchPieces(Read1, Lread);
-        alignPhaseSeconds[9]+=std::chrono::duration<double>(std::chrono::steady_clock::now()-spStart).count();
+        alignPhaseSeconds[AlignPhase::stitchPieces]+=std::chrono::duration<double>(std::chrono::steady_clock::now()-spStart).count();
     };
 
     preparedHits=nullptr;

@@ -171,6 +171,10 @@ void Genome::HandleSharedMemoryException(const SharedMemoryException & exc, uint
     {
         releaseSharedMemory(); // a failed attach is not authority to remove another job's data
     }
+    catch(const std::exception& error)
+    {// report it with the original failure, which stays the exit reason
+        errOut << "Releasing the shared memory also failed: " << error.what() << endl;
+    }
     catch(...)
     {}
 

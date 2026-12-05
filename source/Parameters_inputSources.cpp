@@ -113,7 +113,7 @@ void Parameters::openMainLog() {
         ostringstream errOut;
         errOut <<"EXITING because of FATAL ERROR: could not create output file: "<<outFileNamePrefix + "Log.out"<<"\n";
         errOut <<"SOLUTION: check if the path " << outFileNamePrefix << " exists and you have permissions to write there\n";
-        exitWithError(errOut.str(),std::cerr, inOut->logMain, EXIT_CODE_PARAMETER, *this);
+        exitWithError(errOut.str(),std::cerr, inOut->logMain, EXIT_CODE_FILE_OPEN, *this);
     };
 
     inOut->logMain << "STAR version=" << STAR_VERSION << "\n";
@@ -163,7 +163,7 @@ void Parameters::readParametersFiles() {
             } else {
                 ostringstream errOut;
                 errOut <<"EXITING because of fatal input ERROR: could not open user-defined parameters file " <<parametersFiles.at(ii)<< "\n" <<flush;
-                exitWithError(errOut.str(), std::cerr, inOut->logMain, EXIT_CODE_PARAMETER, *this);
+                exitWithError(errOut.str(), std::cerr, inOut->logMain, EXIT_CODE_INPUT_FILES, *this);
             };
         };
     };

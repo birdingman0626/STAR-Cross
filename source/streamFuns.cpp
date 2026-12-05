@@ -28,7 +28,7 @@ void createDirectory(const string dirPathIn, const mode_t dirPerm, const string 
 				        			  " for " + dirParameter + " " + dirPathIn +
 									  "\n ERROR: " + strerror(errno) +
 				                      "\nSOLUTION: check the path and permissions.\n",
-				                       std::cerr, P.inOut->logMain, EXIT_CODE_PARAMETER, P);
+				                       std::cerr, P.inOut->logMain, EXIT_CODE_FILE_OPEN, P);
 					};
 				};
 				i1=dirPath.find_first_of('/',i1+1);

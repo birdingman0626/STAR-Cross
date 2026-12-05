@@ -32,17 +32,15 @@ TEST_CASE("Genome parameter readers release registrations without closing borrow
     }
 }
 
-TEST_CASE("Novel junction arrays retain their owners across Parameters pass copies") {
+TEST_CASE("Novel junction set is shared by Parameters pass copies") {
     InOutStreams streams;
     Parameters parameters(streams);
-    parameters.sjNovelStartStorage.reset(new uint64[1]{17});
-    parameters.sjNovelEndStorage.reset(new uint64[1]{29});
-    parameters.sjNovelStart=parameters.sjNovelStartStorage.get();
-    parameters.sjNovelEnd=parameters.sjNovelEndStorage.get();
+    parameters.sjNovel.assign({17},{29});
     Parameters pass(parameters);
-    parameters.sjNovelStartStorage.reset();parameters.sjNovelEndStorage.reset();
-    CHECK(pass.sjNovelStart[0]==17);
-    CHECK(pass.sjNovelEnd[0]==29);
+    parameters.sjNovel.assign({},{}); // the original drops its handle; the copy keeps the set
+    CHECK(pass.sjNovel.contains(17,29));
+    CHECK(pass.sjNovel.size()==1);
+    CHECK_FALSE(parameters.sjNovel.contains(17,29));
 }
 
 TEST_CASE("Quantifications owns independent count arrays and releases repeatedly") {

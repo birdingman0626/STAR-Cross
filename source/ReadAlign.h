@@ -2,6 +2,7 @@
 #define H_ReadAlign
 
 #include "IncludeDefine.h"
+#include "PhaseTimers.h"
 #include "Parameters.h"
 #include "Transcript.h"
 #include "Genome.h"
@@ -114,7 +115,7 @@ class ReadAlign {
         const struct StitchResults* stitchInject=nullptr;
         size_t stitchInjectRead=0;
         uint64 stitchInjectedReads=0, stitchCpuReads=0;
-        double alignPhaseSeconds[13]={0,0,0,0,0,0,0,0,0,0,0,0,0}; //map, select+filter, chimeric, output, collect-map, annot, cbumi, soloRecord, other-output
+        PhaseSeconds<AlignPhase> alignPhaseSeconds;
 
     private:
         struct Storage;

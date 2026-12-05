@@ -429,6 +429,7 @@ set(STAR_SOURCES
     insertSeqSA.cpp
     TimeFunctions.cpp
     ErrorWarning.cpp
+    FatalErrors.cpp
     streamFuns.cpp
     stringSubstituteAll.cpp
     Transcriptome.cpp

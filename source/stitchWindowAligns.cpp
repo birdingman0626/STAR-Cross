@@ -177,16 +177,7 @@ bool splicedMateLengthsPass(const Transcript &trA, Parameters& P, const WindowAl
 };
 
 bool novelJunctionsPass(const Transcript &trA, Parameters& P) {
-    if (P.outFilterBySJoutStage==2) {//junctions have to be present in the filtered set P.sjnovel
-        for (uint64 iex=0;iex<trA.nExons-1;iex++) {
-            if (trA.canonSJ[iex]>=0 && trA.sjAnnot[iex]==0) {
-                uint64 jS=trA.exons[iex][EX_G]+trA.exons[iex][EX_L];
-                uint64 jE=trA.exons[iex+1][EX_G]-1;
-                if ( binarySearch2(jS,jE,P.sjNovelStart,P.sjNovelEnd,P.sjNovelN) < 0 ) return false;
-            };
-        };
-    };
-    return true;
+    return P.outFilterBySJoutStage!=2 || P.sjNovel.allowsAll(trA); //stage 2: junctions must be in the stage-1 set
 };
 
 bool mateOverlapConsistent(const Transcript &trA, uint64 Lread, Parameters& P) {

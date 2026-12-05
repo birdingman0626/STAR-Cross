@@ -98,7 +98,7 @@ def check_invalid_matrices(star_exe, root):
              "--outFileNamePrefix", str(case.resolve()) + "/"],
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=20)
         (case / "process.log").write_text(result.stdout)
-        assert result.returncode == 102 and "invalid count matrix" in result.stdout, (name, result.returncode, result.stdout)
+        assert result.returncode == 104 and "invalid count matrix" in result.stdout, (name, result.returncode, result.stdout)
         assert not (case / "filtered/matrix.mtx").exists(), name
         checks.append(f"standalone invalid matrix {name}: explicit input rejection")
     return checks

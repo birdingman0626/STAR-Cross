@@ -55,7 +55,7 @@ void Parameters::openReadsFilesPlain()
         if (inOut->readIn[ii].fail()) {
             ostringstream errOut;
             errOut <<"EXITING because of fatal input ERROR: could not open readFilesIn=" << rfName <<"\n";
-            exitWithError(errOut.str(), std::cerr, inOut->logMain, EXIT_CODE_PARAMETER, *this);
+            exitWithError(errOut.str(), std::cerr, inOut->logMain, EXIT_CODE_INPUT_FILES, *this);
         };
     };
 };
@@ -80,7 +80,7 @@ void Parameters::openReadsFilesCommand(uint64 imate)
                 exitWithError("EXITING: because of fatal INPUT file error: could not open read file: " + \
                                readFiles.names[imate][ifile] + \
                                "\nSOLUTION: check that this file exists and has read permision.\n", \
-                               std::cerr, inOut->logMain, EXIT_CODE_PARAMETER, *this);
+                               std::cerr, inOut->logMain, EXIT_CODE_INPUT_FILES, *this);
             };
             rftry.close();
         };
@@ -93,7 +93,7 @@ void Parameters::openReadsFilesCommand(uint64 imate)
         if (sysRet != 0) {
             ostringstream errOut;
             errOut << "EXITING: because of fatal EXECUTION error: readFilesCommand failed with exit code " << sysRet << "\n";
-            exitWithError(errOut.str(), std::cerr, inOut->logMain, EXIT_CODE_PARAMETER, *this);
+            exitWithError(errOut.str(), std::cerr, inOut->logMain, EXIT_CODE_INPUT_FILES, *this);
         };
     };
     readFiles.commandPID[imate]=0;
@@ -151,7 +151,7 @@ void Parameters::writeReadsCommandScript(uint64 imate, const string &readsComman
                 exitWithError("EXITING: because of fatal INPUT file error: could not open read file: " + \
                                readFiles.names[imate][ifile] + \
                                "\nSOLUTION: check that this file exists and has read permision.\n", \
-                               std::cerr, inOut->logMain, EXIT_CODE_PARAMETER, *this);
+                               std::cerr, inOut->logMain, EXIT_CODE_INPUT_FILES, *this);
             };
             rftry.close();
         };

@@ -17,9 +17,6 @@ void ParametersChimeric::initialize(Parameters *pPin)
     
     pP=pPin;
 
-    pthread_mutex_init(&g_threadChunks.mutexOutChimSAM, NULL);
-    pthread_mutex_init(&g_threadChunks.mutexOutChimJunction, NULL);
-
     for (const auto& type1 : out.type) {
         if (type1=="WithinBAM") {
             out.bam=true;

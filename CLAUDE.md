@@ -18,6 +18,8 @@ python3 scripts/test_cpu_upstream.py --star-exe build/STAR
 ```
 
 Use platform-appropriate executable paths. Add --ref-exe for a frozen baseline.
+Fatal errors go through exitWithError; FatalErrors.h says, per thread, whether it throws or exits;
+test_fatal_errors.py checks their exit codes and single reports.
 For memory safety use test_malformed_inputs.py with ASan/UBSan; for OpenMP races
 use test_thread_sanitizer.py with Clang/LLVM OpenMP and STAR_TSAN=ON.
 Local CI replay is documented in [docs/LOCAL_CI.md](docs/LOCAL_CI.md).

@@ -236,7 +236,7 @@ inline bool binarySearch_leLeft(argType x, argType *X, uint32 N, uint32 & i1) {
 
 
 template <class argType>
-inline int32 binarySearch1a(argType x, argType *X, int32 N) {
+inline int32 binarySearch1a(argType x, const argType *X, int32 N) {
     //binary search in the sorted list
     //check the boundaries first
     //1a returns the last X element that is <= x

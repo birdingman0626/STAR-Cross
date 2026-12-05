@@ -19,7 +19,7 @@ void ReadAlignChunk::processChunks() {//read-map-write chunks
     noReadsLeft=false; //true if there no more reads left in the file
     newFile=false;
     headerExtra.resize(P.readNends);
-    while (!noReadsLeft) {//continue until the input EOF
+    while (!noReadsLeft && !g_threadChunks.mappingStopped()) {//until the input EOF, or until another worker fails
             //////////////read a chunk from input files and store in memory
         const auto readStart=std::chrono::steady_clock::now();
         if (P.inOut->chunkInputDispatcher) {
@@ -30,10 +30,11 @@ void ReadAlignChunk::processChunks() {//read-map-write chunks
                 #ifdef STAR_CAPTURE_SEEDS
                 seedTrace::BorrowedScope trace(worker);
                 #endif
+                FatalErrorScope fatalErrors(FatalErrorAction::throwError); //the dispatcher hands the error to this worker
                 readChunk();
             });
         } else readChunk();
-        phaseSeconds[0]+=std::chrono::duration<double>(std::chrono::steady_clock::now()-readStart).count();
+        phaseSeconds[ChunkPhase::read]+=std::chrono::duration<double>(std::chrono::steady_clock::now()-readStart).count();
 
         mapChunk();
 
@@ -42,6 +43,7 @@ void ReadAlignChunk::processChunks() {//read-map-write chunks
         };
 
     };//cycle over input chunks
+    if (g_threadChunks.mappingStopped()) return; //the pass failed: main() reports it after the join
 
     if (P.outFilterBySJoutStage!=1 && RA->iRead>0) {//not the first stage of the 2-stage mapping
         if (P.outBAMunsorted) chunkOutBAMunsorted->unsortedFlush();
@@ -50,26 +52,20 @@ void ReadAlignChunk::processChunks() {//read-map-write chunks
 
         //the thread is finished mapping reads, concatenate the temp files into output files
         if (P.pCh.segmentMin>0) {
-            chunkFstreamCat (RA->chunkOutChimSAM, P.inOut->outChimSAM, P.runThreadN>1, g_threadChunks.mutexOutChimSAM);
-            chunkFstreamCat (*RA->chunkOutChimJunction, P.inOut->outChimJunction, P.runThreadN>1, g_threadChunks.mutexOutChimJunction);
+            chunkFstreamCat (RA->chunkOutChimSAM, P.inOut->outChimSAM, &g_threadChunks.mutexOutChimSAM);
+            chunkFstreamCat (*RA->chunkOutChimJunction, P.inOut->outChimJunction, &g_threadChunks.mutexOutChimJunction);
         };
         if (P.outReadsUnmapped=="Fastx" ) {
-            if (P.runThreadN>1)
-                pthread_mutex_lock(&g_threadChunks.mutexOutUnmappedFastx);
-
+            std::lock_guard<std::mutex> lock(g_threadChunks.mutexOutUnmappedFastx);//keeps the mate files in the same read order
             for (uint64 ii=0;ii<P.readNends;ii++) {
-                chunkFstreamCat (RA->chunkOutUnmappedReadsStream[ii],P.inOut->outUnmappedReadsStream[ii], false, g_threadChunks.mutexOutUnmappedFastx);
+                chunkFstreamCat (RA->chunkOutUnmappedReadsStream[ii],P.inOut->outUnmappedReadsStream[ii], nullptr);
             };
-
-            if (P.runThreadN>1)
-                pthread_mutex_unlock(&g_threadChunks.mutexOutUnmappedFastx);
         };
     };
-    if (P.runThreadN>1) pthread_mutex_lock(&g_threadChunks.mutexLogMain);
-    P.inOut->logMain << "Completed: thread #" <<iThread <<" PHASE_SECONDS read="<<phaseSeconds[0]<<" load="<<phaseSeconds[1]
-        <<" seed="<<phaseSeconds[2]<<" project="<<phaseSeconds[3]<<" collect="<<phaseSeconds[4]<<" stitch="<<phaseSeconds[5]
-        <<" align="<<phaseSeconds[6]<<" write="<<phaseSeconds[7]<<" clip="<<phaseSeconds[8]<<" input_held="<<inputLockHeldSeconds<<std::fixed<<std::setprecision(3)<<" begin="<<threadBegin<<" end="<<std::fixed<<std::setprecision(3)<<std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count()<<std::defaultfloat<<" cpu_warmup_chunks="<<cpuWarmupChunks
-        <<" ALIGN_SECONDS map="<<RA->alignPhaseSeconds[0]<<" select="<<RA->alignPhaseSeconds[1]<<" chimeric="<<RA->alignPhaseSeconds[2]
-        <<" output="<<RA->alignPhaseSeconds[3]<<" collect_map="<<RA->alignPhaseSeconds[4]<<" annot="<<RA->alignPhaseSeconds[5]<<" cbumi="<<RA->alignPhaseSeconds[6]<<" solo_record="<<RA->alignPhaseSeconds[7]<<" other_output="<<RA->alignPhaseSeconds[8]<<" stitch_pieces="<<RA->alignPhaseSeconds[9]<<" load_read="<<RA->alignPhaseSeconds[10]<<" load_save="<<RA->alignPhaseSeconds[11]<<" restore="<<RA->alignPhaseSeconds[12]<<endl;
-    if (P.runThreadN>1) pthread_mutex_unlock(&g_threadChunks.mutexLogMain);
+    std::lock_guard<std::recursive_mutex> logLock(g_threadChunks.mutexLogMain);
+    const double threadEnd=std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
+    auto& logOut=P.inOut->logMain;
+    logOut << "Completed: thread #" <<iThread <<" PHASE_SECONDS"<<phaseSeconds<<" input_held="<<inputLockHeldSeconds;
+    logOut << std::fixed<<std::setprecision(3)<<" begin="<<threadBegin<<" end="<<threadEnd<<std::defaultfloat; // precision 3 stays set
+    logOut << " cpu_warmup_chunks="<<cpuWarmupChunks<<" ALIGN_SECONDS"<<RA->alignPhaseSeconds<<endl;
 };

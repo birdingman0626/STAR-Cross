@@ -24,7 +24,7 @@ void mapThreadsSpawn (Parameters &P, ReadAlignChunk** RAchunk) {
             exitWithError("chunk pipeline with random multimapper ordering requires one logical worker to preserve RNG assignment",std::cerr,P.inOut->logMain,EXIT_CODE_PARAMETER,P);
         P.inOut->chunkInputDispatcher.reset(new ChunkInputDispatcher(P.runThreadN));
     }
-    g_threadChunks.mappingFailure=nullptr;
+    g_threadChunks.takeMappingFailure(); // discard a previous pass's state
     // Ordered SAM chunks are numbered per mapping pass. Without this reset the
     // two-pass main pass named its chunks after the first pass's count, the
     // concatenator waited for chunk 0, and Aligned.out.sam lost every record.
@@ -41,17 +41,13 @@ void mapThreadsSpawn (Parameters &P, ReadAlignChunk** RAchunk) {
             [&P,headerExtra,newFile](ChunkInputPrefetcher::Chunk& c) {
                 char* in[MAX_N_MATES];
                 for (uint64 i=0;i<P.readNends;++i) in[i]=c.storage[i].get();
-                pthread_mutex_lock(&g_threadChunks.mutexInRead);
-                try {
-                    fillInputChunk(P,in,c.sizes,*headerExtra,*newFile,-1,c.noReadsLeft,c.iChunkIn);
-                } catch(...) {pthread_mutex_unlock(&g_threadChunks.mutexInRead); throw;}
-                pthread_mutex_unlock(&g_threadChunks.mutexInRead);
+                FatalErrorScope fatalErrors(FatalErrorAction::throwError); //the prefetcher hands the error to a worker
+                std::lock_guard<std::mutex> lock(g_threadChunks.mutexInRead);
+                fillInputChunk(P,in,c.sizes,*headerExtra,*newFile,-1,c.noReadsLeft,c.iChunkIn);
             },
             [] {
-                pthread_mutex_lock(&g_threadChunks.mutexInRead);
-                const uint64 i=g_threadChunks.chunkInN++;
-                pthread_mutex_unlock(&g_threadChunks.mutexInRead);
-                return i;
+                std::lock_guard<std::mutex> lock(g_threadChunks.mutexInRead);
+                return g_threadChunks.chunkInN++;
             }));
         P.inOut->logMain<<"INPUT_PREFETCH depth="<<depth<<"\n";
     }
@@ -80,6 +76,10 @@ void mapThreadsSpawn (Parameters &P, ReadAlignChunk** RAchunk) {
         // Internal first-pass and matrix/SAM-only jobs have no BAM transport.
         // They retain their existing output path; do not reject valid two-pass jobs.
     }
+    {
+    // From the first spawn to the last join, a fatal error on this thread ends
+    // the process at once: exit() would run destructors under live workers.
+    FatalErrorScope fatalErrorsExit(FatalErrorAction::quickExit);
     for (int ithread=1;ithread<P.runThreadN;ithread++) {//spawn threads
         int threadStatus=pthread_create(&g_threadChunks.threadArray[ithread], NULL, &g_threadChunks.threadRAprocessChunks, (void *) RAchunk[ithread]);
         if (threadStatus>0) {//something went wrong with one of threads
@@ -87,14 +87,15 @@ void mapThreadsSpawn (Parameters &P, ReadAlignChunk** RAchunk) {
                 errOut << "EXITING because of FATAL ERROR: phtread error while creating thread # " << ithread <<", error code: "<<threadStatus ;
                 exitWithError(errOut.str(),std::cerr, P.inOut->logMain, 1, P);
         };
-        pthread_mutex_lock(&g_threadChunks.mutexLogMain);
+        std::lock_guard<std::recursive_mutex> logLock(g_threadChunks.mutexLogMain);
         P.inOut->logMain << "Created thread # " <<ithread <<"\n"<<flush;
-        pthread_mutex_unlock(&g_threadChunks.mutexLogMain);
     };
 
-    try {RAchunk[0]->processChunks();} catch (...) {
-        std::lock_guard<std::mutex> lock(g_threadChunks.failureMutex);
-        if (!g_threadChunks.mappingFailure) g_threadChunks.mappingFailure=std::current_exception();
+    try {
+        FatalErrorScope fatalErrors(FatalErrorAction::throwError); // caught here like any worker failure
+        RAchunk[0]->processChunks();
+    } catch (...) {
+        g_threadChunks.recordMappingFailure(std::current_exception());
     }
 
     for (int ithread=1;ithread<P.runThreadN;ithread++) {//wait for all threads to complete
@@ -104,10 +105,10 @@ void mapThreadsSpawn (Parameters &P, ReadAlignChunk** RAchunk) {
                 errOut << "EXITING because of FATAL ERROR: phtread error while joining thread # " << ithread <<", error code: "<<threadStatus ;
                 exitWithError(errOut.str(),std::cerr, P.inOut->logMain, 1, P);
         };
-        pthread_mutex_lock(&g_threadChunks.mutexLogMain);
+        std::lock_guard<std::recursive_mutex> logLock(g_threadChunks.mutexLogMain);
         P.inOut->logMain << "Joined thread # " <<ithread <<"\n"<<flush;
-        pthread_mutex_unlock(&g_threadChunks.mutexLogMain);
     };
+    }
     if (P.inOut->chunkInputDispatcher) {
         P.inOut->chunkInputDispatcher->finish();
         P.inOut->chunkInputDispatcher.reset();
@@ -117,7 +118,10 @@ void mapThreadsSpawn (Parameters &P, ReadAlignChunk** RAchunk) {
         P.inOut->chunkInputPrefetcher.reset();
     }
     for(int i=0;i<P.runThreadN;++i) RAchunk[i]->seedBatch=nullptr;
-    if (g_threadChunks.mappingFailure) std::rethrow_exception(g_threadChunks.mappingFailure);
+    if (auto failure=g_threadChunks.takeMappingFailure()) {
+        try {std::rethrow_exception(failure);}
+        catch (const StarFatalError& error) {exitAfterFatalError(error.exitCode);} // reported; every worker has stopped
+    }
     P.inOut->logMain<<"TIMING threads_joined t="<<std::fixed<<std::setprecision(3)<<std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count()<<std::defaultfloat<<"\n";
     if(seeds) seeds->report();
     if(seeds) for(int i=0;i<P.runThreadN;++i) if(RAchunk[i]->cpuWarmupReads)

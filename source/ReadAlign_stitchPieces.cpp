@@ -177,7 +177,7 @@ bool ReadAlign::takeInjectedTranscripts()
 
 void ReadAlign::warnTranscriptSpace()
 {
-    OptionalMutexLock logLock(g_threadChunks.mutexLogMain, P.runThreadN>1);//Log.out is shared with other workers
+    std::lock_guard<std::recursive_mutex> logLock(g_threadChunks.mutexLogMain);//Log.out is shared with other workers
     P.inOut->logMain << "WARNING: not enough space allocated for transcript. Did not process all windows for read "<< readName+1 <<endl;
     P.inOut->logMain <<"   SOLUTION: increase alignTranscriptsPerReadNmax and re-run\n" << flush;
 }

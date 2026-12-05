@@ -22,7 +22,7 @@ void SoloFeature::processRecords()
         ostringstream errOut;
         errOut << "EXITING because of fatal OUTPUT FILE error: could not create Solo output directory"<<outputPrefix<<"\n";
         errOut << "SOLUTION: check the path and permisssions";
-        exitWithError(errOut.str(),std::cerr, P.inOut->logMain, EXIT_CODE_PARAMETER, P);
+        exitWithError(errOut.str(),std::cerr, P.inOut->logMain, EXIT_CODE_FILE_OPEN, P);
     };    
      
     //prepare for feature-specific counting:

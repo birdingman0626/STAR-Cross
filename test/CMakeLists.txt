@@ -56,6 +56,7 @@ add_executable(star_tests
     unit/test_transcriptomePrimary.cpp
     unit/test_SoloTextIO.cpp
     unit/test_BAMlimits.cpp
+    unit/test_runState.cpp
     ${STAR_TEST_SOURCES}
 )
 star_target_build_options(star_tests)

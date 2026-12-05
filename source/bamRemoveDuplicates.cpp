@@ -284,7 +284,7 @@ void bamRemoveDuplicates(const string bamFileName, const string bamFileNameOut, 
     if (bamIn==NULL) {
         exitWithError("EXITING because of fatal ERROR: could not open --inputBAMfile " + bamFileName +
                       "SOLUTION: check that file   " + bamFileName + "   exists and has proper read permissions."
-                        , std::cerr, P.inOut->logMain, EXIT_CODE_PARAMETER, P);
+                        , std::cerr, P.inOut->logMain, EXIT_CODE_INPUT_FILES, P);
     };
     std::unique_ptr<bam_hdr_t, void(*)(bam_hdr_t*)> bamHeaderStorage(bam_hdr_read(bamIn), bam_hdr_destroy);
     if (!bamHeaderStorage) {

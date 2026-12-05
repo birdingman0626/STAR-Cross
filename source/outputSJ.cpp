@@ -139,30 +139,18 @@ void outputSJ(ReadAlignChunk** RAchunk, Parameters& P) {//collapses junctions fr
         ofstrClose(outSJfileStream, P.outFileNamePrefix+"SJ.out.tab", ERROR_OUT, P);
         ofstrClose(outSJtmpStream, P.outFileTmp+"SJ.start_gap.tsv", ERROR_OUT, P);
     } else {//make sjNovel array in P
-        P.sjNovelN=0;
-        for (uint64 ii=0;ii<allSJ.N;ii++) {//count novel junctions
+        std::vector<uint64> novelStart,novelEnd; //allSJ is sorted by start
+        for (uint64 ii=0;ii<allSJ.N;ii++) {
             if (sjFilter[ii]) {//only those passing filter
                 oneSJ.junctionPointer(allSJ.data,ii);
-                if (*oneSJ.annot==0) P.sjNovelN++;
-            };
-        };
-        P.sjNovelStartStorage=makeUninitArray<uint64>(P.sjNovelN);
-        P.sjNovelEndStorage=makeUninitArray<uint64>(P.sjNovelN);
-        P.sjNovelStart = P.sjNovelStartStorage.get();
-        P.sjNovelEnd = P.sjNovelEndStorage.get();
-        P.inOut->logMain <<"Detected " <<P.sjNovelN<<" novel junctions that passed filtering, will proceed to filter reads that contained unannotated junctions"<<endl;
-
-        uint64 isj=0;
-        for (uint64 ii=0;ii<allSJ.N;ii++) {//write to file
-            if (sjFilter[ii]) {
-                oneSJ.junctionPointer(allSJ.data,ii);
                 if (*oneSJ.annot==0) {//unnnotated only
-                    P.sjNovelStart[isj]=*oneSJ.start;
-                    P.sjNovelEnd[isj]=*oneSJ.start+(uint64)(*oneSJ.gap)-1;
-                    isj++;
+                    novelStart.push_back(*oneSJ.start);
+                    novelEnd.push_back(*oneSJ.start+(uint64)(*oneSJ.gap)-1);
                 };
             };
         };
+        P.inOut->logMain <<"Detected " <<novelStart.size()<<" novel junctions that passed filtering, will proceed to filter reads that contained unannotated junctions"<<endl;
+        P.sjNovel.assign(std::move(novelStart),std::move(novelEnd));
     };
 
 };

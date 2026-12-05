@@ -62,11 +62,7 @@ bool fastIgnoreLine(std::istream& in, std::streamsize count) {
     return true;
 }
 struct InputLock {
-    pthread_mutex_t* mutex;
-    explicit InputLock(bool enabled):mutex(enabled ? &g_threadChunks.mutexInRead : nullptr) {
-        if (mutex && pthread_mutex_lock(mutex)) throw std::runtime_error("input mutex lock failed");
-    }
-    ~InputLock(){if(mutex) pthread_mutex_unlock(mutex);}
+    std::lock_guard<std::mutex> lock{g_threadChunks.mutexInRead};
 };
 }
 
@@ -274,14 +270,13 @@ void readFileMarker(Parameters& P,bool& newFile) {
 
 void startNextReadFile(Parameters& P,bool& newFile) {
     P.inOut->readIn[0] >> P.readFilesIndex;
-    pthread_mutex_lock(&g_threadChunks.mutexLogMain);
+    std::lock_guard<std::recursive_mutex> logLock(g_threadChunks.mutexLogMain);
     P.inOut->logMain << "Starting to map file # " << P.readFilesIndex<<"\n";
     for (uint64 imate=0; imate<P.readFiles.names.size(); imate++) {
         P.inOut->logMain << "mate " <<imate+1 <<":   "<<P.readFiles.names.at(imate).at(P.readFilesIndex) <<"\n";
         P.inOut->readIn[imate].ignore(numeric_limits<streamsize>::max(),'\n');
     };
     P.inOut->logMain<<flush;
-    pthread_mutex_unlock(&g_threadChunks.mutexLogMain);
     newFile=false;
 }
 
@@ -332,7 +327,7 @@ void fillInputChunk(Parameters& P,char** chunkIn,std::array<uint64,MAX_N_MATES>&
             readFastaRecord(P,chunkIn,chunkInSizeBytesTotal);
 
         } else if (nextChar==' ' || nextChar=='\n' || !P.inOut->readIn[0].good()) {//end of stream
-            {OptionalMutexLock logLock(g_threadChunks.mutexLogMain, P.runThreadN>1);
+            {std::lock_guard<std::recursive_mutex> logLock(g_threadChunks.mutexLogMain);
             P.inOut->logMain << "Thread #" <<iThread <<" end of input stream, nextChar="<<int(nextChar) <<endl;}
             break;
         } else {
@@ -355,7 +350,7 @@ void ReadAlignChunk::readChunk() {
             #ifdef STAR_CAPTURE_SEEDS
             const auto lockRequested=std::chrono::steady_clock::now();
             #endif
-            InputLock lock(P.runThreadN>1);
+            InputLock lock;
             const auto heldSince=std::chrono::steady_clock::now();
             struct HeldTimer {double& s; std::chrono::steady_clock::time_point t; ~HeldTimer(){s+=std::chrono::duration<double>(std::chrono::steady_clock::now()-t).count();}} held{inputLockHeldSeconds,heldSince};
             #ifdef STAR_CAPTURE_SEEDS

@@ -126,22 +126,11 @@ void runNonMappingModes(Parameters &P)
     };
 };
 
-void initThreadMutexes(Parameters &P)
+void allocateThreadArray(Parameters &P)
 {
     if (P.runThreadN > 1)
     {
         g_threadChunks.threadArray = makeUninitArray<pthread_t>(P.runThreadN);
-        pthread_mutex_init(&g_threadChunks.mutexInRead, NULL);
-        pthread_mutex_init(&g_threadChunks.mutexOutSAM, NULL);
-        pthread_mutex_init(&g_threadChunks.mutexOutBAM1, NULL);
-        pthread_mutex_init(&g_threadChunks.mutexOutChimSAM, NULL);
-        pthread_mutex_init(&g_threadChunks.mutexOutChimJunction, NULL);
-        pthread_mutex_init(&g_threadChunks.mutexOutUnmappedFastx, NULL);
-        pthread_mutex_init(&g_threadChunks.mutexOutFilterBySJout, NULL);
-        pthread_mutex_init(&g_threadChunks.mutexStats, NULL);
-        pthread_mutex_init(&g_threadChunks.mutexLogMain, NULL);
-        pthread_mutex_init(&g_threadChunks.mutexBAMsortBins, NULL);
-        pthread_mutex_init(&g_threadChunks.mutexError, NULL);
     };
 };
 
@@ -174,7 +163,7 @@ void closeBgzfOutput(Parameters &P, BGZF *&file, Writer &writer, const char *err
     const int closeStatus=bgzf_close(file);
     file=nullptr;
     if (flushStatus != 0 || closeStatus != 0)
-        exitWithError(error, std::cerr, P.inOut->logMain, EXIT_CODE_PARAMETER, P);
+        exitWithError(error, std::cerr, P.inOut->logMain, EXIT_CODE_FILE_WRITE, P);
 };
 
 void writeSignalAndCram(Parameters &P)
@@ -323,6 +312,7 @@ void mergeChunkOutputs(Parameters &P, vector<ReadAlignChunk*> &RAchunk)
 int main(int argInN, char *argIn[])
 try
 {
+    FatalErrorScope fatalErrors(FatalErrorAction::exitProcess); // no other thread maps reads here
     // If no argument is given, or the first argument is either '-h' or '--help', run usage()
     if (argInN == 1)
     {
@@ -367,7 +357,7 @@ try
         sjdbInsertJunctions(P, genomeMain, genomeMain1, sjdbLoci);
     };
 
-    initThreadMutexes(P);
+    allocateThreadArray(P);
 
     g_statsAll.progressReportHeader(P.inOut->logProgress);
 
@@ -451,6 +441,8 @@ try
     streamsOwner.reset(); // to close files
 
     return 0;
+} catch (const StarFatalError& error) {
+    return error.exitCode;
 } catch (const std::exception& error) {
     std::cerr << "EXITING because of runtime exception: " << error.what() << std::endl;
     return EXIT_CODE_RUNTIME;

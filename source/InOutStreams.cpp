@@ -15,6 +15,9 @@ InOutStreams::~InOutStreams() {
     // Normal success explicitly finishes before reporting. Exception teardown
     // must stop a SAM consumer before the underlying stream is closed here.
     samWriter.reset();
+    // Input producers read readIn, which is destroyed before these members.
+    chunkInputPrefetcher.reset();
+    chunkInputDispatcher.reset();
 
     if (logStdOut!=NULL) logStdOut->flush();
     if (outSAM!=NULL) outSAM->flush();

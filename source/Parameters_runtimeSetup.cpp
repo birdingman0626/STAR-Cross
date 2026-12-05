@@ -28,9 +28,6 @@ void Parameters::inputParameters_runtimeSetup() {
 
     setupTempDirectory();
 
-    //threaded or not
-    g_threadChunks.threadBool=(runThreadN>1);
-
     initWigAndDuplicates();
     runBAMinputMode(); // exits for --runMode inputAlignmentsFromBAM
     openAlignmentOutput();
@@ -75,7 +72,7 @@ void Parameters::setupTempDirectory()
         ostringstream errOut;
         errOut <<"EXITING because of fatal ERROR: could not make temporary directory: "<< outFileTmp<<"\n";
         errOut <<"SOLUTION: (i) please check the path and writing permissions \n (ii) if you specified --outTmpDir, and this directory exists - please remove it before running STAR\n"<<flush;
-        exitWithError(errOut.str(), std::cerr, inOut->logMain, EXIT_CODE_PARAMETER, *this);
+        exitWithError(errOut.str(), std::cerr, inOut->logMain, EXIT_CODE_FILE_OPEN, *this);
     };
 };
 
@@ -290,15 +287,14 @@ void Parameters::openBAMoutput()
         const int sortThreadsForBins = outBAMsortingThreadN==0 ? min(6, runThreadN) : outBAMsortingThreadN;
         outBAMsortingThreadNactual = outBAMsortingThreadN==0 ? runThreadN : outBAMsortingThreadN;
         outBAMcoordNbins=max((uint32)sortThreadsForBins*3,outBAMsortingBinsN);
-        outBAMsortingBinStart.resize(outBAMcoordNbins);
-        outBAMsortingBinStart[0]=1;//this initial value means that the bin sizes have not been determined yet
+        outBAMsortingBins.reset(outBAMcoordNbins);
 
         outBAMsortTmpDir=outFileTmp+"/BAMsort/";
         if (mkdir(outBAMsortTmpDir.c_str(),runDirPerm)!=0 && errno != EEXIST) {
             ostringstream errOut;
             errOut <<"EXITING because of fatal ERROR: could not make BAMsort temporary directory: "<< outBAMsortTmpDir<<"\n";
             errOut <<"SOLUTION: please check the path and writing permissions\n"<<flush;
-            exitWithError(errOut.str(), std::cerr, inOut->logMain, EXIT_CODE_PARAMETER, *this);
+            exitWithError(errOut.str(), std::cerr, inOut->logMain, EXIT_CODE_FILE_OPEN, *this);
         };
     };
 };
