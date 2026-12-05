@@ -1,5 +1,7 @@
-STAR-Cross --- unreleased
-=========================
+STAR-Cross --- 2026/12/05 ::: Parallel sorting and counting
+===========================================================
+Changes since the STAR-Cross fa904fe release (2026/11/05). Successful runs produce the same alignments, junctions and Solo output as fa904fe; runs that fail may now end with a different exit code, as listed below.
+
 **Behavior changes: failures only**
 * An unknown `--runMode` value exits with code 102 (EXIT_CODE_PARAMETER) and is reported on the console as well as in Log.out. It used to exit with code 1 and write only to Log.out.
 * `--runMode webui` on a port that is already in use exits with code 103 (EXIT_CODE_RUNTIME), with the error in Log.out, and no longer prints "listening on" first. It used to exit with code 1.
