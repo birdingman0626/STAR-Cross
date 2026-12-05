@@ -272,6 +272,14 @@ jobs:
         # Runner kernels randomize mmap with 32 bits; TSan's fixed layout needs <= 28.
         run: sudo sysctl vm.mmap_rnd_bits=28
 
+      - name: Load OpenMP's Archer tool for every TSan step
+        # Without Archer, TSan cannot see LLVM OpenMP's barriers and reports reads
+        # after a parallel region as races (seen with Clang 21 on ubuntu-26.04).
+        run: |
+          archer="/usr/lib/llvm-$(clang -dumpversion | cut -d. -f1)/lib/libarcher.so"
+          test -f "$archer" || { echo "::error::$archer not found"; exit 1; }
+          echo "OMP_TOOL_LIBRARIES=$archer" >> "$GITHUB_ENV"
+
       - name: Build with ThreadSanitizer (Clang + LLVM OpenMP)
         env:
           CC: clang
