@@ -44,7 +44,7 @@ void exitHeaderCommandFailed(Parameters &P, const string &command, int status, i
 #endif
     };
     err << "\nSOLUTION: check --readFilesCommand and --readFilesIn.\n";
-    exitWithError(err.str(), std::cerr, P.inOut->logMain, EXIT_CODE_PARAMETER, P);
+    exitWithError(err.str(), std::cerr, P.inOut->logMain, EXIT_CODE_INPUT_FILES, P);
 };
 } // namespace
 void Parameters::readSAMheader(const string commandString, const vector<string> fileNames) {

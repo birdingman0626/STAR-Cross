@@ -108,7 +108,7 @@ Pass options to the CMake configure command:
 
 `STAR_USE_LIBDEFLATE` requires its development headers/library and cannot be
 combined with `USE_SYSTEM_HTSLIB`. Neither option guarantees a speedup.
-For CUDA requirements and validation, use the [GPU experiment guide](GPU_EXPERIMENT.md).
+For CUDA requirements and validation, use the [GPU experiment guide](https://github.com/birdingman0626/STAR-Cross/blob/4fc60cb7eda80e25d8ca8c52759b6ff6bf910588/docs/GPU_EXPERIMENT.md).
 
 Configure-aware flags support Ninja and multi-configuration generators. Build
 timestamps use `SOURCE_DATE_EPOCH` when supplied and otherwise say unspecified;
@@ -127,7 +127,7 @@ with a misleading static name.
 Install only this product with `cmake --install build --config Release
 --component STAR --prefix staging`. This avoids installing unbuilt dependency
 applications. It installs the build record and dependency notices as well.
-See [dependency maintenance](DEPENDENCIES.md) and [C++20 checklist](CXX20_UPGRADE_PLAN.md).
+See [dependency maintenance](DEPENDENCIES.md) and [C++20 checklist](https://github.com/birdingman0626/STAR-Cross/blob/4fc60cb7eda80e25d8ca8c52759b6ff6bf910588/docs/CXX20_UPGRADE_PLAN.md).
 
 ## Tests
 
@@ -144,10 +144,10 @@ python3 -m unittest discover -s scripts -p 'test_*py'
 ```
 
 For actual alignment/count comparisons and scientific validation boundaries,
-see [CPU validation](CPU_VALIDATION.md).
+see [CPU validation](https://github.com/birdingman0626/STAR-Cross/blob/4fc60cb7eda80e25d8ca8c52759b6ff6bf910588/docs/CPU_VALIDATION.md).
 
 The independent maintenance checks are recorded in
-[the maintenance audit](PROJECT_MAINTENANCE_20261007.md). Exercise the real
+[the maintenance audit](https://github.com/birdingman0626/STAR-Cross/blob/4fc60cb7eda80e25d8ca8c52759b6ff6bf910588/docs/PROJECT_MAINTENANCE_20261007.md). Exercise the real
 embedded server with `python scripts/test_webui.py --star-exe <binary>`.
 Full CLI sanitizer integration disables leak detection for existing
 process-lifetime allocations; sanitized unit tests retain leak detection.

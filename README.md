@@ -73,11 +73,11 @@ preview, queue status and logs. See [Web UI usage](docs/webui/README.md).
   as Linux. CellRanger4 adapter clipping uses a small in-house aligner with the same results as the earlier Opal and Parasail versions, and no external library.
 - **CPU optimizations:** dense-index seed search avoids temporary allocations;
   other changes address index generation, per-read resets and UMI processing.
-  See [measured results and rejected experiments](docs/OPTIMIZATION_RESULTS_20261006.md).
+  See [measured results and rejected experiments](https://github.com/birdingman0626/STAR-Cross/blob/4fc60cb7eda80e25d8ca8c52759b6ff6bf910588/docs/OPTIMIZATION_RESULTS_20261006.md).
 - **Huge pages on Linux:** with the default `--genomeLoad NoSharedMemory`, the
   genome and suffix array ask for transparent huge pages (`madvise`), which cut
   TLB misses during seed search. A 1M-pair STARsolo run was 22% faster with
-  identical output ([results](docs/CXX20_OPTIMIZATION_BACKLOG.md)). Set
+  identical output ([results](https://github.com/birdingman0626/STAR-Cross/blob/4fc60cb7eda80e25d8ca8c52759b6ff6bf910588/docs/CXX20_OPTIMIZATION_BACKLOG.md)). Set
   `STAR_NO_HUGEPAGES=1` to turn this off. One WSL2 benchmark showed occasional
   slow outliers with it on; a re-check on a KVM Linux guest showed none, and
   huge pages were 8% faster there. Bare-metal Linux is not yet checked.
@@ -108,8 +108,8 @@ preview, queue status and logs. See [Web UI usage](docs/webui/README.md).
 - **CUDA is experimental and OFF by default.** Experimental backends include
   device seeding, clipping and stitching for the supported
   profiles. The complete-computation 3x target remains unverified. See
-  [GPU usage and limits](docs/GPU_BATCHED_SEEDING.md) and
-  [recorded measurements](docs/GPU_RESULTS.md).
+  [GPU usage and limits](https://github.com/birdingman0626/STAR-Cross/blob/4fc60cb7eda80e25d8ca8c52759b6ff6bf910588/docs/GPU_BATCHED_SEEDING.md) and
+  [recorded measurements](https://github.com/birdingman0626/STAR-Cross/blob/4fc60cb7eda80e25d8ca8c52759b6ff6bf910588/docs/GPU_RESULTS.md).
 
 ## Validation
 
@@ -121,8 +121,8 @@ qualification boundaries.
 
 Do not interpret successful tests as universal byte identity with upstream, or
 a workload-specific speedup as a full-library guarantee. See
-[CPU validation](docs/CPU_VALIDATION.md) and
-[optimization verification](docs/OPTIMIZATION_RESULTS_20261006.md) for scope and evidence.
+[CPU validation](https://github.com/birdingman0626/STAR-Cross/blob/4fc60cb7eda80e25d8ca8c52759b6ff6bf910588/docs/CPU_VALIDATION.md) and
+[optimization verification](https://github.com/birdingman0626/STAR-Cross/blob/4fc60cb7eda80e25d8ca8c52759b6ff6bf910588/docs/OPTIMIZATION_RESULTS_20261006.md) for scope and evidence.
 
 ## Build and support
 

@@ -194,7 +194,7 @@ void Parameters::spawnReadsCommand(uint64 imate, const string &readsCommandFileN
         errOut << "EXITING: because of fatal EXECUTION error: Failed spawning readFilesCommand: "
                << readsCommandShell << " " << readsCommandFileName << "\n";
         errOut << spawnErr << ": " << strerror(spawnErr) << "\n";
-        exitWithError(errOut.str(), std::cerr, inOut->logMain, EXIT_CODE_PARAMETER, *this);
+        exitWithError(errOut.str(), std::cerr, inOut->logMain, EXIT_CODE_INPUT_FILES, *this);
     };
     readFiles.commandPID[imate]=PID; //record PID of the child
 };

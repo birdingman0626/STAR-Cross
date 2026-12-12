@@ -1,23 +1,17 @@
 # Documentation
 
-Start with the document for the task. Dated result files are historical evidence
-for their recorded revision, not current release certification.
-
 | Task | Entry point |
 | --- | --- |
-| See what to work on next | [Improvement plan, 2026-11-07](IMPROVEMENT_PLAN_20261107.md) |
-| Install and run | [Project README](../README.md), [build](BUILD.md), [STARsolo](STARsolo.md), [web UI](webui/README.md) |
-| Validate a change | [Qualification plan](QUALIFICATION_PLAN.md), [CPU validation](CPU_VALIDATION.md), [local CI](LOCAL_CI.md) |
-| Understand recorded checks | [Qualification results](QUALIFICATION_RESULTS_20261007.md) |
-| Work on GPU acceleration | [Execution plan](GPU_FULL_PIPELINE_PLAN.md), [CLI and supported scope](GPU_BATCHED_SEEDING.md), [measurements](GPU_RESULTS.md) |
-| Review GPU approaches | [Reference projects](GPU_MIGRATION_REFERENCE_REVIEW.md), [earlier experiments](GPU_EXPERIMENT.md) |
-| Review scientific semantics | [Literature review](LITERATURE_ALIGNMENT_REVIEW.md), [references](REFERENCES.md) |
-| Optimize CPU performance | [Optimization plan](OPTIMIZATION_PLAN.md), [C++20 backlog](CXX20_OPTIMIZATION_BACKLOG.md) |
-| Check language/toolchain status | [C++20 status](CXX20_UPGRADE_PLAN.md), [performance RCA](CXX20_PERFORMANCE_RCA.md) |
-| Change ownership or concurrency | [Ownership audit](OWNERSHIP_AUDIT.md), [shared-memory admission](SHARED_MEMORY_ADMISSION.md), [thread sanitizer](THREAD_SANITIZER_AUDIT.md) |
-| Update dependencies/security | [Dependencies](DEPENDENCIES.md), [security review](SECURITY_SCAN_REVIEW_20261009.md), [reporting policy](../SECURITY.md) |
+| Install and run | [Project README](../README.md), [build](BUILD.md), [STARsolo](STARsolo.md), [STARconsensus](STARconsensus.md), [web UI](webui/README.md) |
+| Validate a change | [local CI](LOCAL_CI.md), [macOS build host](MACOS_BUILD_HOST.md), `.github/workflows/build.yml` and the `scripts/test_*.py` checks |
+| Update dependencies/security | [Dependencies](DEPENDENCIES.md), [reporting policy](../SECURITY.md) |
 
-Historical architecture/maintenance and optimization plans/results retain their
-original filenames for existing links. Consult git history for superseded
-implementation chronology. Read current build, CLI and qualification contracts
-before reusing commands from an older record.
+## Archived records
+
+Plans, reviews and dated measurements were removed from the tree on 2026-12-07. An
+ablation showed agents completed a representative task equally well without them, and
+none of the agents opened them. They stay readable at the 4fc60cb release, bound to the
+source, binary and input revisions they record:
+[docs/ at 4fc60cb](https://github.com/birdingman0626/STAR-Cross/tree/4fc60cb7eda80e25d8ca8c52759b6ff6bf910588/docs).
+Qualification, GPU, optimization, ownership, thread-sanitizer and security reviews are
+there; check current commands against `build.yml` before reusing an old record.

@@ -1,3 +1,8 @@
+STAR-Cross --- unreleased
+=========================
+**Behavior changes: failures only**
+* A `--readFilesCommand` that cannot be started or fails exits with 104 (EXIT_CODE_INPUT_FILES) instead of 102 (EXIT_CODE_PARAMETER), whether it fails while the reads are mapped or while the SAM header is read. The messages are unchanged. The 2026/12/05 release missed these three sites; `scripts/test_repo_rules.py` now fails when a file-system failure message exits with 102.
+
 STAR-Cross --- 2026/12/05 ::: Parallel sorting and counting
 ===========================================================
 Changes since the STAR-Cross fa904fe release (2026/11/05). Successful runs produce the same alignments, junctions and Solo output as fa904fe; runs that fail may now end with a different exit code, as listed below.
@@ -47,7 +52,7 @@ Changes since the STAR-Cross e1da2d7 release (based on STAR 2.7.11b). The error-
 **Performance (output unchanged)**
 * Linux: the genome and suffix array are backed by transparent huge pages (madvise); 1M-pair STARsolo at 8 threads took 0.78x the time. Set STAR_NO_HUGEPAGES=1 to turn it off.
 * Windows: STARsolo temporary files are written and parsed without iostream operators, which were about 10x slower under MSVC than libstdc++.
-* An optional CUDA route (off by default, -DSTAR_ENABLE_CUDA=ON) runs batched seeding, stitching and barcode lookups on the GPU. It is an experiment: it is tested for identical output, but no whole-job speedup is claimed. See [docs/GPU_BATCHED_SEEDING.md](docs/GPU_BATCHED_SEEDING.md).
+* An optional CUDA route (off by default, -DSTAR_ENABLE_CUDA=ON) runs batched seeding, stitching and barcode lookups on the GPU. It is an experiment: it is tested for identical output, but no whole-job speedup is claimed. See [docs/GPU_BATCHED_SEEDING.md](https://github.com/birdingman0626/STAR-Cross/blob/4fc60cb7eda80e25d8ca8c52759b6ff6bf910588/docs/GPU_BATCHED_SEEDING.md).
 
 **Unchanged, now tested**
 * The BAM bin field for alignments past 2^29 bases (where the BAI scheme is undefined) equals what htslib writes for the same record. htslib and CSI indexing recompute it from POS and CIGAR on read; use `samtools index -c` (CSI) for chromosomes longer than 2^29 bases (about 537 Mb).

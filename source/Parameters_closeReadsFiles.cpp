@@ -33,7 +33,7 @@ void Parameters::closeReadsFiles() {
                 else if (WIFEXITED(status)) error << ": exit code " << WEXITSTATUS(status);
                 else if (WIFSIGNALED(status)) error << ": signal " << WTERMSIG(status);
                 error << '\n';
-                exitWithError(error.str(), std::cerr, inOut->logMain, EXIT_CODE_PARAMETER, *this);
+                exitWithError(error.str(), std::cerr, inOut->logMain, EXIT_CODE_INPUT_FILES, *this);
             }
 #else
             kill(readFiles.commandPID[imate], SIGKILL);

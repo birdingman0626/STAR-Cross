@@ -252,7 +252,7 @@ def main():
                                 producer_python, str(failing_command)]
     if command_tmp:
         failure_options += ["--outTmpDir", str(Path(command_tmp.name) / "failed")]
-    failed = run("failed-read-command", failure_options, valid=False)
+    failed = run("failed-read-command", failure_options, valid=False, expected_code=104)
     assert "ALL DONE!" not in (failed / "Log.out").read_text()
     assert not (failed / "Log.final.out").exists()
     checks.append("failed readFilesCommand rejects completion rather than a successful empty analysis")
@@ -549,7 +549,7 @@ def main():
     assert bam_records(piped / "Aligned.out.bam") == bam_records(direct / "Aligned.out.bam")
     assert bam_scientific_header(piped / "Aligned.out.bam") == bam_scientific_header(direct / "Aligned.out.bam")
     assert "@CO\tfrom-input" in bam_header_text(piped / "Aligned.out.bam")
-    failed = run("sam-co-command-failed", with_command(failing_command, "failed"), valid=False)
+    failed = run("sam-co-command-failed", with_command(failing_command, "failed"), valid=False, expected_code=104)
     assert "ALL DONE!" not in (failed / "Log.out").read_text()
     if os.name != "nt":  # the header command's exit status is collected before mapping starts
         assert "readFilesCommand failed while reading the SAM header" in (failed / "console.log").read_text()
@@ -563,7 +563,7 @@ def main():
                                 "if mark.exists():\n    raise SystemExit(23)\n"
                                 "mark.write_text('1')\n"
                                 "sys.stdout.buffer.write(Path(sys.argv[-1]).read_bytes())\n", encoding="utf-8")
-        header_failed = run("sam-co-header-failed", with_command(once_command, "header"), valid=False)
+        header_failed = run("sam-co-header-failed", with_command(once_command, "header"), valid=False, expected_code=104)
         assert "readFilesCommand failed while reading the SAM header" in (header_failed / "console.log").read_text()
         assert "exit code 23" in (header_failed / "console.log").read_text()
     if sam_tmp:
