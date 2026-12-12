@@ -138,7 +138,7 @@ void SoloFeature::collapseGeneUMIs(uint32 iCB, uint32 iG, uint32 *rGU, const vec
     uint32 iR1=0-umiArrayStride; //number of distinct UMIs for this gene
     uint32 u1=(uint32) -1;
     for (uint32 iR=rguU; iR<gReadS[iG+1]-gReadS[iG]; iR+=rguStride) {//count and collapse identical UMIs
-        if (pSolo.umiFiltering.MultiGeneUMI && umiGeneMapCount[rGU1[iR]][gID[iG]]==0) {//multigene UMI is not recorded
+        if ((pSolo.umiFiltering.MultiGeneUMI || pSolo.umiFiltering.MultiGeneUMI_All) && umiGeneMapCount[rGU1[iR]][gID[iG]]==0) {//multigene UMI is not recorded
             if ( pSolo.umiDedup.typeMain != UMIdedup::typeI::NoDedup ) //for NoDedup, the UMI filtering is not done
                 rGU1[iR] = (uintUMI) -1; //mark multigene UMI, so that UB tag will be set to -
             continue;

@@ -13,14 +13,20 @@ SoloReadBarcode::SoloReadBarcode(Parameters &P) : P(P), pSolo(P.pSolo)
         cbReadCountExact.resize(pSolo.cbWLsize,0);
     };
 
+    setHomoPolymer(pSolo.umiL); //CB_UMI_Complex: umiL is 0 here, rebuilt from the first UMI
+    
+    qualHist.fill(0);
+};
+
+void SoloReadBarcode::setHomoPolymer(uint32 umiLength)
+{// poly-A/C/G/T UMI constants for convertCheckUMI
+    homoPolymerL=umiLength;
     for (uint32 jj=0;jj<4;jj++) {
         homoPolymer[jj]=0;
-        for (uint32 ii=0; ii<pSolo.umiL;ii++) {
+        for (uint32 ii=0; ii<umiLength;ii++) {
             homoPolymer[jj]=(homoPolymer[jj]<<2)+jj;
         };
     };
-    
-    qualHist.fill(0);
 };
 
 void SoloReadBarcode::addCounts(const SoloReadBarcode &rfIn)

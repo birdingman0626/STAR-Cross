@@ -3,6 +3,15 @@ STAR-Cross --- unreleased
 **Behavior changes: failures only**
 * A `--readFilesCommand` that cannot be started or fails exits with 104 (EXIT_CODE_INPUT_FILES) instead of 102 (EXIT_CODE_PARAMETER), whether it fails while the reads are mapped or while the SAM header is read. The messages are unchanged. The 2026/12/05 release missed these three sites; `scripts/test_repo_rules.py` now fails when a file-system failure message exits with 102.
 
+**Behavior changes: the named options only**
+
+These are bugs inherited from upstream STAR 2.7.11b, which documents them in [DIVERGENCE.md](https://github.com/scverse/rustar-aligner/blob/main/DIVERGENCE.md) §1.2, §1.6 and §1.9 of scverse/rustar-aligner (MIT), a Rust port of STAR. `scripts/test_upstream_divergence.py` checks each one.
+* `--soloUMIfiltering MultiGeneUMI_All` now removes a UMI seen in more than one gene from every gene's count. Before, it changed nothing: the filter zeroed those UMIs, but the counting step only honored `MultiGeneUMI`. UMIs seen in one gene are counted as before.
+* `--soloType CB_UMI_Complex` now rejects poly-C, poly-G and poly-T UMIs as well as poly-A ones (`noUMIhomopolymer` in Barcodes.stats), as `CB_UMI_Simple` does. Before, the homopolymer patterns were built before the UMI length was known, so all four were poly-A.
+
+**Fixes**
+* Chimeric detection crashed on a read whose two segments' junction exons do not overlap in the read: the length of the shifted second segment wrapped around. It happened with `--chimJunctionOverhangMin` 0 or 1 under the default `--chimMultimapNmax 0`, and with `--chimMultimapNmax` > 0 together with `--legacy True`. Such a candidate is now rejected and the run goes on. With larger `--chimJunctionOverhangMin`, including the default 20, these candidates were already rejected, so the output is unchanged.
+
 STAR-Cross --- 2026/12/05 ::: Parallel sorting and counting
 ===========================================================
 Changes since the STAR-Cross fa904fe release (2026/11/05). Successful runs produce the same alignments, junctions and Solo output as fa904fe; runs that fail may now end with a different exit code, as listed below.

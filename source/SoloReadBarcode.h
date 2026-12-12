@@ -15,6 +15,7 @@ public:
 
     
     uint32 homoPolymer[4];//homopolymer constants
+    uint32 homoPolymerL=0;//UMI length the constants were built for; 0 until known (CB_UMI_Complex)
     std::string cbSeq, umiSeq, cbQual, umiQual, bSeq, bQual;
     std::vector<std::string> bStrings; //barcode strings from SAM tags
     std::string cbSeqCorrected;
@@ -37,6 +38,7 @@ public:
     void statsOut(std::ofstream &streamOut);
     void matchCBtoWL(std::string &cbSeq1, std::string &cbQual1, std::vector<uint64> &cbWL, int32 &cbMatch1, std::vector<uint64> &cbMatchInd1, std::string &cbMatchString1);
     bool convertCheckUMI();
+    void setHomoPolymer(uint32 umiLength);
     //getCBandUMI steps (SoloReadBarcode_getCBandUMI.cpp)
     std::string samTagValue(const std::string &attributes, const std::string &tag, const char *what, const char *option, const char *readName);
     void barcodeFromSAMtags(const std::string &readNameExtraIn, const char *readName);

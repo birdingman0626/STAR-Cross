@@ -131,7 +131,7 @@ bool ChimericAlign::findBestJunctionPosition(char *genSeq, char *readSeq, uint64
     int jScore=0,jMotif=0,jScoreBest=-999999,jScoreJ=0;
     uint64 jRmax = roStart1+a2.exons[ex2][EX_L];
     jRmax = jRmax>roStart0 ? jRmax-roStart0-1 : 0;
-    if (!P.pCh.legacyScoring && jRmax == 0) { // no overlap between junction exons — cannot stitch
+    if (jRmax == 0) { // no overlap between junction exons — cannot stitch; the shifted a2 exon length would wrap
         return false;
     };
     for (jR=0; jR<jRmax; jR++) {//scan through the exons to find a canonical junction, and check for mismatches

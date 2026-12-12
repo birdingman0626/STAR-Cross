@@ -145,6 +145,9 @@ set_tests_properties(batched_seed_cpu_contract PROPERTIES TIMEOUT 180)
 add_test(NAME solo_counting_contract
     COMMAND ${Python3_EXECUTABLE} ${STAR_SOURCE_DIR}/../scripts/test_solo_counting.py --star $<TARGET_FILE:STAR>)
 set_tests_properties(solo_counting_contract PROPERTIES TIMEOUT 180)
+add_test(NAME upstream_divergence_fixes
+    COMMAND ${Python3_EXECUTABLE} ${STAR_SOURCE_DIR}/../scripts/test_upstream_divergence.py --star $<TARGET_FILE:STAR>)
+set_tests_properties(upstream_divergence_fixes PROPERTIES TIMEOUT 180)
 if(UNIX)
     set(hts_security_flags)
     if(STAR_ASAN)

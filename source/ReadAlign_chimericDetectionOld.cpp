@@ -203,6 +203,9 @@ bool ReadAlign::chimericJunctionInMate(uint64 e0, uint64 e1, int &chimScoreBest)
     int jScore=0,jMotif=0,jScoreBest=-999999,jScoreJ=0;
     uint64 jRmax = roStart1+chimOld.tr[1].exons[e1][EX_L];
     jRmax = jRmax>roStart0 ? jRmax-roStart0-1 : 0;
+    if (jRmax == 0) {//no overlap between junction exons: the shifted segment-1 length below would wrap
+        return false;
+    };
     for (jR=0; jR<jRmax; jR++) {//scan through the exons to find a canonical junction, and check for mismatches
 
         if (jR==readLength[0]) jR++; //skip the inter-mate base

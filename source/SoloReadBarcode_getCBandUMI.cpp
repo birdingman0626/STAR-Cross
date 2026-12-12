@@ -138,6 +138,8 @@ bool SoloReadBarcode::convertCheckUMI()
         umiCheck=-23;
         return false;
     };
+    if (homoPolymerL==0) //length unknown at construction (CB_UMI_Complex): this object belongs to one thread
+        setHomoPolymer((uint32) umiSeq.size());
     if (umiB==homoPolymer[0] || umiB==homoPolymer[1] || umiB==homoPolymer[2] || umiB==homoPolymer[3]) {
         umiCheck=-24;        
         return false;
