@@ -18,6 +18,15 @@ class ChimericDetection {
         char** Read1;
         Genome &outGen;
 
+        // per-read cache of the chimeric segments, one per align of trAll in window order;
+        // kept as members so their storage is reused from read to read
+        std::vector <ChimericSegment> segs;
+        std::vector <char> segGood;
+        std::vector <std::pair<uint64,uint64>> segBlocks; // sorted read-order exon blocks of all segments
+        std::vector <uint64> segBlockStart; // segs[i] blocks are segBlocks[segBlockStart[i]..segBlockStart[i+1])
+        void prepareSegments(uint64 nWin);
+        int chimericAlignScore(uint64 i1, uint64 i2) const;
+
     public:
         std::vector <ChimericAlign> chimAligns;
 

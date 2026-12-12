@@ -3,54 +3,66 @@
 #include "ChimericSegment.h"
 #include "ReadAlign.h"
 using namespace std;
-int chimericAlignScore (ChimericSegment & seg1, ChimericSegment & seg2)
+// Build the chimeric segment of every align once per read, with its read-order exon blocks
+// sorted, so that scoring a segment pair below allocates nothing.
+void ChimericDetection::prepareSegments(uint64 nWin)
 {
+    segs.clear();
+    segGood.clear();
+    segBlocks.clear();
+    segBlockStart.clear();
+    for (uint64 iW=0; iW<nWin; iW++) {
+        for (uint64 iA=0; iA<nWinTr[iW]; iA++) {
+            segs.emplace_back(P, *trAll[iW][iA]);
+            ChimericSegment &seg = segs.back();
+            segGood.push_back(seg.segmentCheck());
+            segBlockStart.push_back(segBlocks.size());
+            if (P.pCh.legacyScoring || !segGood.back())
+                continue; // blocks are only used by the default overlap below
+            const Transcript &al = seg.align;
+            for (uint64 iex = 0; iex < al.nExons; ++iex) {
+                uint64 roS = al.Str == 0
+                    ? al.exons[iex][EX_R]
+                    : al.Lread - al.exons[iex][EX_R] - al.exons[iex][EX_L];
+                uint64 roE = al.Str == 0
+                    ? al.exons[iex][EX_R] + al.exons[iex][EX_L] - 1
+                    : al.Lread - al.exons[iex][EX_R] - 1;
+                // Shift paired-end coords past the inter-mate gap byte
+                if (roS > al.readLength[0]) roS--;
+                if (roE > al.readLength[0]) roE--;
+                segBlocks.push_back({roS, roE});
+            };
+            sort(segBlocks.begin() + segBlockStart.back(), segBlocks.end());
+        };
+    };
+    segBlockStart.push_back(segBlocks.size());
+};
+
+int ChimericDetection::chimericAlignScore(uint64 i1, uint64 i2) const
+{
+    const ChimericSegment &seg1 = segs[i1], &seg2 = segs[i2];
     int chimScore=0;
     // Compute read-space overlap between the two chimeric segments.
     // Legacy (--legacy ChimericScoring): scalar min/max on segment endpoints — matches upstream 2.7.11b.
     // Default: sorted exon-block interval sweep, correct for multi-exon/multi-mate layouts.
     uint64 chimOverlap;
-    if (seg1.P.pCh.legacyScoring) {
+    if (P.pCh.legacyScoring) {
         chimOverlap = seg2.roS>seg1.roS ? (seg2.roS>seg1.roE ? 0 : seg1.roE-seg2.roS+1) : (seg2.roE<seg1.roS ? 0 : seg2.roE-seg1.roS+1);
     } else {
-        chimOverlap = [&seg1, &seg2]() -> uint64 {
-            auto exonROBlocks = [](const ChimericSegment &seg) -> vector<pair<uint64,uint64>> {
-                vector<pair<uint64,uint64>> blocks;
-                blocks.reserve(seg.align.nExons);
-                for (uint64 iex = 0; iex < seg.align.nExons; ++iex) {
-                    uint64 roS = seg.align.Str == 0
-                        ? seg.align.exons[iex][EX_R]
-                        : seg.align.Lread - seg.align.exons[iex][EX_R] - seg.align.exons[iex][EX_L];
-                    uint64 roE = seg.align.Str == 0
-                        ? seg.align.exons[iex][EX_R] + seg.align.exons[iex][EX_L] - 1
-                        : seg.align.Lread - seg.align.exons[iex][EX_R] - 1;
-                    // Shift paired-end coords past the inter-mate gap byte
-                    if (roS > seg.align.readLength[0]) roS--;
-                    if (roE > seg.align.readLength[0]) roE--;
-                    blocks.push_back({roS, roE});
-                }
-                sort(blocks.begin(), blocks.end());
-                return blocks;
-            };
-
-            vector<pair<uint64,uint64>> blocks1 = exonROBlocks(seg1);
-            vector<pair<uint64,uint64>> blocks2 = exonROBlocks(seg2);
-
-            uint64 overlap = 0;
-            uint64 i1 = 0, i2 = 0;
-            while (i1 < blocks1.size() && i2 < blocks2.size()) {
-                uint64 s = max(blocks1[i1].first,  blocks2[i2].first);
-                uint64 e = min(blocks1[i1].second, blocks2[i2].second);
-                if (s <= e)
-                    overlap += e - s + 1;
-                uint64 e1 = blocks1[i1].second;
-                uint64 e2 = blocks2[i2].second;
-                if (e1 <= e2) ++i1;
-                if (e2 <= e1) ++i2;
-            }
-            return overlap;
-        }();
-    }
+        chimOverlap = 0;
+        uint64 b1 = segBlockStart[i1], e1 = segBlockStart[i1+1];
+        uint64 b2 = segBlockStart[i2], e2 = segBlockStart[i2+1];
+        while (b1 < e1 && b2 < e2) {
+            uint64 s = max(segBlocks[b1].first,  segBlocks[b2].first);
+            uint64 e = min(segBlocks[b1].second, segBlocks[b2].second);
+            if (s <= e)
+                chimOverlap += e - s + 1;
+            uint64 end1 = segBlocks[b1].second;
+            uint64 end2 = segBlocks[b2].second;
+            if (end1 <= end2) ++b1;
+            if (end2 <= end1) ++b2;
+        };
+    };
     bool diffMates=(seg1.roE < seg1.align.readLength[0] && seg2.roS >= seg1.align.readLength[0]) || (seg2.roE < seg1.align.readLength[0] && seg1.roS >= seg1.align.readLength[0]);
 
     //segment lengths && (different mates || small gap between segments)
@@ -87,27 +99,33 @@ bool ChimericDetection::chimericDetectionMult(uint64 nWin, uint64 *readLength, i
     if ((maxPossibleAlignScore - P.pCh.scoreDropMax) > minScoreToConsider)
         minScoreToConsider = maxPossibleAlignScore - P.pCh.scoreDropMax;
 
+    prepareSegments(nWin);
+
+    uint64 i1 = 0; // index of seg1 in segs
     for (uint64 iW1=0; iW1<nWin; iW1++) {//cycle windows
-        for (uint64 iA1=0; iA1<nWinTr[iW1]; iA1++) {//cycle aligns in the window
+        for (uint64 iA1=0; iA1<nWinTr[iW1]; iA1++, i1++) {//cycle aligns in the window
 
-            ChimericSegment seg1(P,*trAll[iW1][iA1]);
-
-            if (!seg1.segmentCheck())
+            if (!segGood[i1])
                 continue; //seg1 is bad - skip
+            ChimericSegment &seg1 = segs[i1];
 
+            uint64 i2 = i1 + 1; // the aligns after seg1: the rest of its window, then all later windows
             for (uint64 iW2=iW1; iW2<nWin; iW2++) {//check all windows for chimeras
-                for (uint64 iA2=(iW1!=iW2 ? 0 : iA1+1); iA2<nWinTr[iW2]; iA2++) {//cycle over aligns in the window
+                for (uint64 iA2=(iW1!=iW2 ? 0 : iA1+1); iA2<nWinTr[iW2]; iA2++, i2++) {//cycle over aligns in the window
                     //for the same window, start iA2 at iA1+1 to avoid duplicating
 
-                    ChimericSegment seg2(P,*trAll[iW2][iA2]);
-
-                    if (!seg2.segmentCheck())
+                    if (!segGood[i2])
                         continue; //seg2 is bad - skip
+                    ChimericSegment &seg2 = segs[i2];
 
                     if (seg1.str!=0 && seg2.str!=0 && seg2.str!=seg1.str)
                         continue; //chimeric segments have to have consistent strands. TODO: make this optional
 
-                    int chimScore=chimericAlignScore(seg1,seg2);
+                    // the score is either 0 or maxScore1+maxScore2 minus a non-negative overlap
+                    if (max(0, seg1.align.maxScore + seg2.align.maxScore) < minScoreToConsider)
+                        continue;
+
+                    int chimScore=chimericAlignScore(i1,i2);
 
                     if (chimScore >= minScoreToConsider) {//candidate chimera
                         ChimericAlign chAl(seg1, seg2, chimScore, outGen, RA);
