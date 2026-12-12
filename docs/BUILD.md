@@ -143,6 +143,31 @@ The Python harness suite includes Linux/WSL-only Bash and executable fixtures:
 python3 -m unittest discover -s scripts -p 'test_*py'
 ```
 
+### Parity suite on public data
+
+`scripts/parity_suite.py` compares STAR-Cross with a reference binary on public data that
+anyone can download. It is not part of ctest. It fetches yeast, human chr21, a chr22 fusion
+slice and a mouse chr19 10x sample from Ensembl, ENA and pinned nf-core/test-datasets
+commits; about 1 GB is downloaded and DIR grows to about 6 GB. It then builds every index
+and runs 23 configurations with both binaries: SE/PE, GeneCounts with TranscriptomeSAM,
+two-pass, BySJout, chimeric detection, a sparse suffix array and STARsolo. Finally it
+compares the outputs: index files, BAM/SAM records, the tables, `Log.final.out` and every
+`Solo.out` file. A full run takes a few hours on 8 threads, mostly in the chr21 chimeric
+configurations.
+
+```sh
+python3 scripts/parity_suite.py --data DIR --star build/STAR --ref STAR_2.7.11b/Linux_x86_64_static/STAR
+```
+
+The reference is upstream STAR 2.7.11b
+([release zip](https://github.com/alexdobin/STAR/releases/tag/2.7.11b); Linux and macOS
+only), or an earlier STAR-Cross release given with `--ref-star-cross`. The script needs
+only Python 3, so it runs on Linux, macOS and Windows. Stages (`fetch`, `index`, `run`,
+`compare`) can be run on their own and reuse what DIR already holds. `--only` limits a run
+to some genomes and configurations. The report is written to `DIR/report.txt`. `compare`
+exits 1 on any difference that the script does not explain. The expected differences from
+upstream are explained in the script's `KNOWN` table and in the report itself.
+
 For actual alignment/count comparisons and scientific validation boundaries,
 see [CPU validation](https://github.com/birdingman0626/STAR-Cross/blob/4fc60cb7eda80e25d8ca8c52759b6ff6bf910588/docs/CPU_VALIDATION.md).
 
