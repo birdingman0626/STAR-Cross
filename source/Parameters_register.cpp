@@ -107,6 +107,7 @@ void Parameters::registerParameters() {
     parArray.push_back(new ParameterInfoScalar <int>        (-1, -1, "outBAMcompression", &output.bamCompression));
     parArray.push_back(new ParameterInfoScalar <int>        (-1, -1, "outBAMsortingThreadN", &outBAMsortingThreadN));
     parArray.push_back(new ParameterInfoScalar <uint32>        (-1, -1, "outBAMsortingBinsN", &outBAMsortingBinsN));
+    parArray.push_back(new ParameterInfoScalar <string>     (-1, -1, "outBAMsortingMethod", &outBAMsortingMethod));
     parArray.push_back(new ParameterInfoVector <string>     (-1, -1, "outSAMfilter", &outSAMfilter.mode));
     parArray.push_back(new ParameterInfoScalar <uint64>     (-1, -1, "outSAMmultNmax", &output.maxAlignments));
     parArray.push_back(new ParameterInfoScalar <uint64>     (-1, -1, "outSAMattrIHstart", &outSAMattrIHstart));

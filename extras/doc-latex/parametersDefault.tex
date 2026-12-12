@@ -471,6 +471,13 @@
 \optName{outBAMsortingBinsN}
   \optValue{50}
   \optLine{int: {\textgreater}0:  number of genome bins for coordinate-sorting} 
+\optName{outBAMsortingMethod}
+  \optValue{InMemory}
+  \optLine{string: how each coordinate-sorting bin is sorted. The output is identical.} 
+\begin{optOptTable}
+  \optOpt{InMemory}   \optOptLine{load each bin whole. STAR exits if a bin needs more than --limitBAMsortRAM}
+  \optOpt{External}   \optOptLine{each sorting thread gets an equal share of --limitBAMsortRAM. A bin larger than its share is sorted in runs written to the temporary directory, then merged}
+\end{optOptTable}
 \end{optTable}
 \optSection{BAM processing}\label{BAM_processing}
 \begin{optTable}

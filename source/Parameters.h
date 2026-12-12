@@ -190,6 +190,8 @@ class Parameters {
         bool outCRAMbool;//true when --outSAMtype CRAM: produce BAM then transcode to referenceless CRAM
         uint32 outBAMcoordNbins;
         uint32 outBAMsortingBinsN;//user-defined number of bins for sorting
+        std::string outBAMsortingMethod;//InMemory or External
+        bool outBAMsortExternal=false;//External: bins larger than a sorting thread's RAM share are sorted in runs and merged
         std::string outBAMsortTmpDir;
 
         struct {

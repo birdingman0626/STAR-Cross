@@ -88,6 +88,37 @@ def main():
     bam = mapped / "Aligned.sortedByCoord.out.bam"
     assert bam.stat().st_size > 0 and list(mapped.glob("Signal*.bg")), "mapping did not produce BAM and signal"
 
+    def bam_body(path):
+        """Header text without @PG/@CO (they carry the command line), and the records in file order."""
+        raw = gzip.decompress(path.read_bytes())
+        text_len = int.from_bytes(raw[4:8], "little")
+        text = [l for l in raw[8:8 + text_len].decode().splitlines() if not l.startswith(("@PG", "@CO"))]
+        pos = 8 + text_len
+        n_ref = int.from_bytes(raw[pos:pos + 4], "little")
+        pos += 4
+        for _ in range(n_ref):
+            pos += 8 + int.from_bytes(raw[pos:pos + 4], "little")
+        return text, raw[pos:]
+
+    # External sorting: 3 bins and a 1-byte limit make every record its own run,
+    # so the mapped bins need more than one 64-way merge pass.
+    in_memory_3, _ = run("map-3-bins", star, ["--genomeDir", str(genome), "--readFilesIn", str(root / "R1.fq"), str(root / "R2.fq"),
+                                              "--outSAMtype", "BAM", "SortedByCoordinate", "--outSAMattributes", "NH", "HI", "AS", "nM",
+                                              "--outBAMsortingBinsN", "3", "--limitBAMsortRAM", "100000000"])
+    external, _ = run("map-external", star, ["--genomeDir", str(genome), "--readFilesIn", str(root / "R1.fq"), str(root / "R2.fq"),
+                                             "--outSAMtype", "BAM", "SortedByCoordinate", "--outSAMattributes", "NH", "HI", "AS", "nM",
+                                             "--outBAMsortingBinsN", "3", "--limitBAMsortRAM", "1", "--outBAMsortingMethod", "External"])
+    expected = bam_body(in_memory_3 / "Aligned.sortedByCoord.out.bam")
+    assert len(expected[1]) > 64 * 2 * 150, "too few records to need a second merge pass"
+    assert bam_body(external / "Aligned.sortedByCoord.out.bam") == expected, "external sort changed the BAM"
+    assert bam_body(bam) == expected, "bin count changed the BAM"
+    _, proc = run("fail/sorting-method", star, ["--genomeDir", str(genome), "--readFilesIn", str(root / "R1.fq"),
+                                                "--outSAMtype", "BAM", "SortedByCoordinate", "--outBAMsortingMethod", "Disk"],
+                  expect_ok=False)
+    assert proc.returncode == 102 and "--outBAMsortingMethod" in proc.stdout, (proc.returncode, proc.stdout[-2000:])
+    checks_sort = ["external coordinate sort with multi-pass merges: identical header and records",
+                   "unknown --outBAMsortingMethod: parameter error"]
+
     variants = []
     for wig_type in (["bedGraph"], ["wiggle"], ["bedGraph", "read1_5p"], ["bedGraph", "read2"]):
         for strand in ("Stranded", "Unstranded"):
@@ -108,7 +139,7 @@ def main():
             result[processed.name] = hashlib.sha256(gzip.decompress(processed.read_bytes())).hexdigest()
         return result
 
-    checks, signatures = [], {}
+    checks, signatures = list(checks_sort), {}
     for exe_label, exe in (("candidate", star), ("reference", ref)):
         if exe is None:
             continue

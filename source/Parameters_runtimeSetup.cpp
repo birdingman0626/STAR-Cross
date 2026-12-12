@@ -288,6 +288,12 @@ void Parameters::openBAMoutput()
         outBAMsortingThreadNactual = outBAMsortingThreadN==0 ? runThreadN : outBAMsortingThreadN;
         outBAMcoordNbins=max((uint32)sortThreadsForBins*3,outBAMsortingBinsN);
         outBAMsortingBins.reset(outBAMcoordNbins);
+        if (outBAMsortingMethod=="External") {
+            outBAMsortExternal=true;
+        } else if (outBAMsortingMethod!="InMemory") {
+            exitWithError("EXITING because of fatal PARAMETERS error: unrecognized option in --outBAMsortingMethod=" + outBAMsortingMethod
+                          + "\nSOLUTION: use one of the allowed values: InMemory or External\n", std::cerr, inOut->logMain, EXIT_CODE_PARAMETER, *this);
+        };
 
         outBAMsortTmpDir=outFileTmp+"/BAMsort/";
         if (mkdir(outBAMsortTmpDir.c_str(),runDirPerm)!=0 && errno != EEXIST) {

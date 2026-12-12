@@ -5,6 +5,7 @@
 #include "ErrorWarning.h"
 #include "bam_cat.h"
 #include "uninitArray.h"
+#include <algorithm>
 #include <chrono>
 using namespace std;
 void bamSortByCoordinate (Parameters &P, ReadAlignChunk **RAchunk, Genome &genome, Solo &solo) {
@@ -28,7 +29,12 @@ void bamSortByCoordinate (Parameters &P, ReadAlignChunk **RAchunk, Genome &genom
             unmappedReadsN += RAchunk[it]->chunkOutBAMcoord->binTotalN[nBins-1];
 
         P.inOut->logMain << "Max memory needed for sorting = "<<maxMem<<endl;
-        if (maxMem>P.limit.BAMsortRAM) {
+        // External: each sorting thread holds at most an equal share of the
+        // limit, so no bin waits for RAM and none is too big to sort.
+        const uint64 externalShare = std::max<uint64>(P.limit.BAMsortRAM / std::max(P.outBAMsortingThreadNactual, 1), 1);
+        if (P.outBAMsortExternal)
+            P.inOut->logMain << "External BAM sorting: " << externalShare << " bytes per sorting thread" << endl;
+        if (maxMem>P.limit.BAMsortRAM && !P.outBAMsortExternal) {
             ostringstream errOut;
             errOut <<"EXITING because of fatal ERROR: not enough memory for BAM sorting: \n";
             errOut <<"SOLUTION: re-run STAR with at least --limitBAMsortRAM " <<maxMem+1000000000;
@@ -66,6 +72,11 @@ void bamSortByCoordinate (Parameters &P, ReadAlignChunk **RAchunk, Genome &genom
                 const auto binStart=std::chrono::steady_clock::now();
                 if (ibin == nBins-1) {//last bin for unmapped reads
                     BAMbinSortUnmapped(ibin,P.runThreadN,P.outBAMsortTmpDir, P, genome, solo);
+                } else if (P.outBAMsortExternal) {
+                    if (binS+binN*24 <= externalShare)
+                        BAMbinSortByCoordinate(ibin,binN,binS,P.runThreadN,P.outBAMsortTmpDir, P, genome, solo);
+                    else
+                        BAMbinSortByCoordinateExternal(ibin,binN,binS,P.runThreadN,P.outBAMsortTmpDir, P, genome, solo, externalShare);
                 } else {
                     uint64 newMem=binS+binN*24;
                     bool boolWait=true;

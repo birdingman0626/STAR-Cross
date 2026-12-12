@@ -441,6 +441,11 @@ outBAMsortingThreadN    0
 outBAMsortingBinsN      50
     int: >0:  number of genome bins for coordinate-sorting
 
+outBAMsortingMethod     InMemory
+    string: how each coordinate-sorting bin is sorted. The output is identical.
+                        InMemory ... load each bin whole. STAR exits if a bin needs more than --limitBAMsortRAM
+                        External ... each sorting thread gets an equal share of --limitBAMsortRAM. A bin larger than its share is sorted in runs written to the temporary directory, then merged
+
 ### BAM processing
 bamRemoveDuplicatesType  -
     string: mark duplicates in the BAM file, for now only works with (i) sorted BAM fed with inputBAMfile, and (ii) for paired-end alignments only

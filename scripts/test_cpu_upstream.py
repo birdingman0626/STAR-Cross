@@ -54,7 +54,7 @@ def scientific_final_fields(path):
     return fields
 
 
-def bam_records(path):
+def bam_records(path, in_order=False):
     records = []
     # Stream BGZF members: gzip.decompress on concatenated members repeatedly
     # copies the remaining compressed suffix and is unsuitable for real libraries.
@@ -75,7 +75,7 @@ def bam_records(path):
             record = stream.read(size)
             assert len(record) == size
             records.append(record)
-    return sorted(records)
+    return sorted(records) if not in_order else records
 
 
 def main():
@@ -385,6 +385,16 @@ def main():
     exact_output = run("sorted-exact-memory-cap", exact_options)
     assert bam_records(exact_output / "Aligned.sortedByCoord.out.bam") == bam_records(sorted_output / "Aligned.sortedByCoord.out.bam")
     checks.append("coordinate sorting at exact preflight memory limit")
+    # External sorting with a 1-byte limit: every record is its own run, so the
+    # run spill and merge passes carry the whole order. Records must not change.
+    external_options = list(sorted_options) + ["--outBAMsortingMethod", "External"]
+    external_options[external_options.index("--limitBAMsortRAM") + 1] = "1"
+    external_output = run("sorted-external-1-byte", external_options)
+    assert bam_records(external_output / "Aligned.sortedByCoord.out.bam", in_order=True) == \
+        bam_records(sorted_output / "Aligned.sortedByCoord.out.bam", in_order=True)
+    assert bam_scientific_header(external_output / "Aligned.sortedByCoord.out.bam") == bam_scientific_header(sorted_output / "Aligned.sortedByCoord.out.bam")
+    assert "External BAM sorting: 1 bytes per sorting thread" in (external_output / "Log.out").read_text()
+    checks.append("external coordinate sorting below the size of one record: identical records and header")
 
     # Force a deferred compressed write failure; opening a file is not proof
     # that BAM flushing/closing succeeded. Never touch a user's output file.
@@ -584,6 +594,16 @@ def main():
                      "--soloUMIlen", "4", "--soloCellFilter", "None", "--outSAMtype", "None",
                      "--soloFeatures", *solo_features]
     default = run("solo-default", solo)
+    # CB/UB tags are added while sorted bins are written; External must add the same.
+    solo_sorted = solo[:solo.index("--outSAMtype")] + solo[solo.index("--outSAMtype") + 2:] + [
+        "--outSAMtype", "BAM", "SortedByCoordinate", "--outSAMattributes", "NH", "HI", "CB", "UB",
+        "--limitBAMsortRAM", "100000000"]
+    solo_in_memory = run("solo-sorted-in-memory", solo_sorted)
+    solo_external = run("solo-sorted-external", solo_sorted[:-1] + ["1", "--outBAMsortingMethod", "External"])
+    solo_records = bam_records(solo_in_memory / "Aligned.sortedByCoord.out.bam", in_order=True)
+    assert solo_records and all(b"CBZ" in r and b"UBZ" in r for r in solo_records), "CB/UB tags missing"
+    assert bam_records(solo_external / "Aligned.sortedByCoord.out.bam", in_order=True) == solo_records
+    checks.append("external coordinate sorting adds the same CB/UB tags")
     biotype = run("solo-biotype", solo + ["--soloOutFormatFeaturesGeneField3", "+"])
     two = run("solo-two-column", solo + ["--soloOutFormatFeaturesGeneField3", "-"])
     default_features = (default / "Solo.out/Gene/raw/features.tsv").read_text()
