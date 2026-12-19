@@ -40,45 +40,81 @@ class BuildDefaults(unittest.TestCase):
         self.assertRegex(CMAKE, r'set\(STAR_PGO "OFF" CACHE STRING')
 
 
+PROCESS_END = re.compile(r"(?<![\w.>])(?:std::)?(exit|_Exit|quick_exit|abort)\s*\(\s*([^)]*)\)")
+FILE_FAILURE = re.compile(r"could not (open|create|make|write|close)|can ?not (open|create|write)|"
+                          r"failed (to (open|create|write)|spawning)|readFilesCommand (failed|did not complete)", re.I)
+
+
+def process_ends(code):
+    """Line numbers where code ends the process other than with exit(0) or exit(EXIT_SUCCESS)."""
+    code = strip_comments(code)
+    return [code.count("\n", 0, m.start()) + 1 for m in PROCESS_END.finditer(code)
+            if not (m.group(1) == "exit" and m.group(2).strip() in {"0", "EXIT_SUCCESS"})]
+
+
+def parameter_exits_for_file_failures(code):
+    """Line numbers of exitWithError(..., EXIT_CODE_PARAMETER) whose message reports a file-system failure."""
+    lines, start = [], 0
+    for call in re.finditer(r"exitWithError\s*\(", code):
+        end = code.find(";", call.end())
+        message = code[start:end]  # text since the previous fatal call: the message being built
+        start = end
+        if "EXIT_CODE_PARAMETER" in code[call.start():end] and FILE_FAILURE.search(message):
+            lines.append(code.count("\n", 0, call.start()) + 1)
+    return lines
+
+
 class FatalErrors(unittest.TestCase):
     # Fatal errors end the process through exitWithError (ErrorWarning.cpp) and
     # FatalErrors.cpp, which pick exit or _Exit per thread. STAR_STITCH_VERIFY
     # mismatches abort on purpose: they are a diagnostic, not an error path.
     ALLOWED = {"ErrorWarning.cpp", "FatalErrors.cpp", "StitchCoreBridge.cpp"}
-    PROCESS_END = re.compile(r"(?<![\w.>])(?:std::)?(exit|_Exit|quick_exit|abort)\s*\(\s*([^)]*)\)")
 
     def test_only_success_exits_outside_fatal_error_code(self):
-        offenders = []
+        offenders, still_needed = [], set()
         for path in sorted(SOURCE.glob("*.[ch]*")):
-            if path.name in self.ALLOWED or path.suffix not in {".cpp", ".h", ".hpp", ".cu", ".cuh"}:
+            if path.suffix not in {".cpp", ".h", ".hpp", ".cu", ".cuh"}:
                 continue
-            code = strip_comments(path.read_text(encoding="utf-8", errors="replace"))
-            for match in self.PROCESS_END.finditer(code):
-                if match.group(1) == "exit" and match.group(2).strip() in {"0", "EXIT_SUCCESS"}:
-                    continue
-                line = code.count("\n", 0, match.start()) + 1
-                offenders.append(f"{path.name}:{line}: {match.group(0)}")
+            lines = process_ends(path.read_text(encoding="utf-8", errors="replace"))
+            if path.name in self.ALLOWED:
+                still_needed |= {path.name} if lines else set()
+            else:
+                offenders += [f"{path.name}:{line}" for line in lines]
         self.assertEqual(offenders, [], "end the process with exitWithError(..., EXIT_CODE_*) instead")
+        self.assertEqual(still_needed, self.ALLOWED, "ALLOWED lists a file that no longer ends the process: remove it")
+
+    def test_rule_fires_on_real_exits_only(self):
+        for code in ("exit(1);", "std::exit(EXIT_FAILURE);", "  abort();", "_Exit(code);", "std::quick_exit(2);"):
+            self.assertEqual(process_ends(code), [1], code)
+        for code in ("exit(0);", "std::exit(EXIT_SUCCESS);", "// exit(1);", "/* abort(); */", "obj.exit(1);",
+                     "ptr->abort();", "exitWithError(msg, std::cerr, out, EXIT_CODE_PARAMETER, P);", "atexit(f);"):
+            self.assertEqual(process_ends(code), [], code)
 
 
 class FileErrorExitCodes(unittest.TestCase):
     # A file-system failure reported with EXIT_CODE_PARAMETER (102) tells users to fix
     # their parameters. Use EXIT_CODE_FILE_OPEN, EXIT_CODE_INPUT_FILES or EXIT_CODE_FILE_WRITE.
-    FILE_FAILURE = re.compile(r"could not (open|create|make|write|close)|can ?not (open|create|write)|"
-                              r"failed (to (open|create|write)|spawning)|readFilesCommand (failed|did not complete)", re.I)
-
     def test_file_failures_do_not_exit_as_parameter_errors(self):
-        offenders = []
-        for path in sorted(SOURCE.glob("*.cpp")):
-            code = path.read_text(encoding="utf-8", errors="replace")
-            start = 0
-            for call in re.finditer(r"exitWithError\s*\(", code):
-                end = code.find(";", call.end())
-                message = code[start:end]  # text since the previous fatal call: the message being built
-                start = end
-                if "EXIT_CODE_PARAMETER" in code[call.start():end] and self.FILE_FAILURE.search(message):
-                    offenders.append(f"{path.name}:{code.count(chr(10), 0, call.start()) + 1}")
+        offenders = [f"{path.name}:{line}" for path in sorted(SOURCE.glob("*.cpp"))
+                     for line in parameter_exits_for_file_failures(path.read_text(encoding="utf-8", errors="replace"))]
         self.assertEqual(offenders, [])
+
+    def test_rule_fires_on_file_failures_only(self):
+        fatal = "exitWithError(errOut.str(), std::cerr, P.inOut->logMain, {}, P);"
+        fires = ['errOut << "EXITING because of fatal INPUT FILE error: could not open readFilesIn=" << f;\n',
+                 'errOut << "Failed spawning readFilesCommand\\n";\n',
+                 'errOut << "EXITING: could not create output file " << name;\n']
+        quiet = ['errOut << "EXITING because of fatal PARAMETER error: --outSAMopen must be Yes or No";\n',
+                 'errOut << "the file name to open is empty: set --readFilesIn";\n',
+                 'errOut << "--outFileNamePrefix cannot be empty";\n']
+        for message in fires:
+            self.assertEqual(parameter_exits_for_file_failures(message + fatal.format("EXIT_CODE_PARAMETER")), [2], message)
+            self.assertEqual(parameter_exits_for_file_failures(message + fatal.format("EXIT_CODE_FILE_OPEN")), [], message)
+        for message in quiet:
+            self.assertEqual(parameter_exits_for_file_failures(message + fatal.format("EXIT_CODE_PARAMETER")), [], message)
+        # The message is the text since the previous fatal call, so one file error does not taint the next exit.
+        two = fires[0] + fatal.format("EXIT_CODE_FILE_OPEN") + "\n" + quiet[0] + fatal.format("EXIT_CODE_PARAMETER")
+        self.assertEqual(parameter_exits_for_file_failures(two), [])
 
 
 class SourceBoundaries(unittest.TestCase):
