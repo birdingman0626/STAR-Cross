@@ -49,7 +49,30 @@ def cxx20_only_contract(cmake, makefile, presets, build, s390x):
             raise ValueError(f"{where} still configures or compares language levels")
 
 
+def job_timeout_contract(workflow):
+    """F-01: a hung step (a package install, a deadlocked test) must not hold a runner for
+    GitHub's 6-hour default. Every job sets timeout-minutes; reusable-workflow calls cannot."""
+    jobs = workflow.split("\njobs:\n", 1)[1]
+    for name, body in re.findall(r"(?ms)^  ([\w-]+):\n(.*?)(?=^  [\w-]+:\n|\Z)", jobs):
+        if re.search(r"^    uses:", body, re.M):
+            continue
+        found = re.search(r"^    timeout-minutes: (\d+)$", body, re.M)
+        if not found or not 0 < int(found.group(1)) <= 240:
+            raise ValueError(f"job {name}: add a job-level timeout-minutes of at most 240")
+
+
 class CIContractTests(unittest.TestCase):
+    def test_every_job_has_a_timeout(self):
+        root = Path(__file__).resolve().parents[1]/".github/workflows"
+        for path in sorted(root.glob("*.yml")):
+            text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
+            job_timeout_contract(text)
+            self.assertIn("    timeout-minutes:", text, path.name)
+            for broken in (re.sub(r"(?m)^    timeout-minutes: \d+\n", "", text, count=1),
+                           re.sub(r"(?m)^    timeout-minutes: \d+$", "    timeout-minutes: 360", text, count=1)):
+                with self.assertRaises(ValueError, msg=path.name):
+                    job_timeout_contract(broken)
+
     def test_cxx20_only(self):
         root = Path(__file__).resolve().parents[1]
         files = [(root/name).read_text(encoding="utf-8") for name in

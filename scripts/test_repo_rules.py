@@ -1,4 +1,5 @@
 """Repository rules that used to be prose in CLAUDE.md, checked instead of described."""
+import os
 import re
 import subprocess
 import unittest
@@ -80,6 +81,71 @@ class FileErrorExitCodes(unittest.TestCase):
         self.assertEqual(offenders, [])
 
 
+class SourceBoundaries(unittest.TestCase):
+    # F-03: the bundled Simple Good-Turing code serves EmptyDrops only.
+    SGT_USERS = {"SoloFeature_emptyDrops_CR.cpp"}
+    # F-05: headers that exist only after configure. Everything else must be tracked, or a
+    # clean checkout fails to build while the author's tree still works.
+    GENERATED_HEADERS = {
+        "httplib.h": "fetched by CMake for the web UI",
+        "parametersDefault.xxd": "generated from source/parametersDefault at build time",
+    }
+    INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*"([^"]+)"', re.M)
+
+    def own_sources(self):
+        for path in sorted(SOURCE.rglob("*")):
+            relative = path.relative_to(SOURCE).as_posix()
+            if path.suffix in {".cpp", ".h", ".hpp", ".c", ".cu", ".cuh"} and path.is_file() \
+                    and not relative.startswith(("htslib/", "SimpleGoodTuring/", "build")):
+                yield path, re.sub(r"/\*.*?\*/", "", path.read_text(encoding="utf-8", errors="replace"), flags=re.S)
+
+    def test_simple_good_turing_stays_inside_emptydrops(self):
+        users = {path.name for path, code in self.own_sources()
+                 if any("sgt.h" in include or "SimpleGoodTuring" in include for include in self.INCLUDE.findall(code))}
+        self.assertEqual(users, self.SGT_USERS, "include SimpleGoodTuring/sgt.h only from SoloFeature_emptyDrops_CR.cpp")
+
+    @unittest.skipUnless(in_git_checkout(), "needs a git checkout")
+    def test_quoted_includes_are_tracked(self):
+        tracked = set(git("ls-files", "-z").split("\0"))
+        missing, used = [], set()
+        for path, code in self.own_sources():
+            if path.relative_to(ROOT).as_posix() not in tracked:
+                continue
+            for match in self.INCLUDE.finditer(code):
+                include = match.group(1)
+                if include in self.GENERATED_HEADERS:
+                    used.add(include)
+                    continue
+                candidates = (path.parent / include, SOURCE / include)
+                if not any(os.path.normpath(c.relative_to(ROOT)).replace("\\", "/") in tracked
+                           for c in candidates if ROOT in c.resolve().parents):
+                    missing.append(f"{path.relative_to(ROOT).as_posix()}:{code.count(chr(10), 0, match.start()) + 1}: {include}")
+        self.assertEqual(missing, [], "git add the header, or list it in GENERATED_HEADERS with the reason")
+        self.assertEqual(used, set(self.GENERATED_HEADERS), "GENERATED_HEADERS has entries nothing includes")
+
+
+class TestScripts(unittest.TestCase):
+    # F-04: a test nothing runs protects nothing. Each scripts/test_*.py is found by unittest
+    # discovery, or named by ctest, a workflow or another script. List exceptions with the reason.
+    RUN_BY_HAND = {
+        "test_gpu_sjdb_integration.py": "needs a CUDA device; no CI runner has one",
+    }
+
+    def test_every_test_script_is_run_by_something(self):
+        runners = [ROOT / "test/CMakeLists.txt", SOURCE / "CMakeLists.txt",
+                   *sorted((ROOT / ".github/workflows").glob("*.yml")), *sorted((ROOT / "extras/tests/scripts").glob("*")),
+                   *sorted((ROOT / "scripts").glob("*.sh"))]
+        scripts = sorted((ROOT / "scripts").glob("*.py"))
+        text = {p: p.read_text(encoding="utf-8", errors="replace") for p in [*runners, *scripts] if p.is_file()}
+        orphans = []
+        for script in (p for p in scripts if p.name.startswith("test_")):
+            discovered = "unittest.TestCase" in text[script]
+            named = any(re.search(rf"\b{re.escape(script.stem)}\b", body) for p, body in text.items() if p not in (script, Path(__file__).resolve()))
+            if not discovered and not named:
+                orphans.append(script.name)
+        self.assertEqual(sorted(orphans), sorted(self.RUN_BY_HAND), "register the test in test/CMakeLists.txt, or list it in RUN_BY_HAND")
+
+
 @unittest.skipUnless(in_git_checkout(), "needs a git checkout")
 class TrackedText(unittest.TestCase):
     LINK = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
@@ -115,8 +181,19 @@ class TrackedText(unittest.TestCase):
         text = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
         self.assertLessEqual(len(text.encode()), 1024, "CLAUDE.md holds only what checks cannot catch; see docs/README.md")
         tracked = self.tracked()
-        for path in re.findall(r"(?<![\w/.-])((?:scripts|source|docs|test)/[\w./-]+\.\w+)", text):
-            self.assertIn(path, tracked, f"CLAUDE.md names a missing file: {path}")
+        for name in ("CLAUDE.md", "CONTRIBUTING.md"):
+            text = (ROOT / name).read_text(encoding="utf-8")
+            for path in re.findall(r"(?<![\w/.-])((?:\.github|scripts|source|docs|test)/[\w./-]+\.\w+|\.[a-z][\w-]+(?:\.\w+)*)", text):
+                self.assertTrue(path in tracked, f"{name} names a missing file: {path}")
+
+    def test_links_to_this_project_use_its_repository(self):
+        # F-02: CONTRIBUTING.md sent issues to birdingman0626/STAR, which is not this repository.
+        wrong = []
+        for doc in sorted(f for f in self.tracked() if f.endswith((".md", ".yml", ".py")) and not f.startswith("source/htslib/")):
+            text = (ROOT / doc).read_text(encoding="utf-8", errors="replace")
+            wrong += [f"{doc}: {m}" for m in re.findall(r"github\.com/birdingman0626/[\w.-]+", text)
+                      if m.rsplit("/", 1)[1] not in {"STAR-Cross", "STAR-Cross.git"} and doc != "scripts/test_repo_rules.py"]
+        self.assertEqual(wrong, [])
 
 
 if __name__ == "__main__":

@@ -33,6 +33,7 @@ jobs:
           - os: windows-latest
             asset: STAR-windows-x86_64
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v7
 
@@ -171,6 +172,7 @@ jobs:
   release:
     needs: [build, qualification]
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write
     outputs:

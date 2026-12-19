@@ -1,48 +1,18 @@
-# Contributing to STAR (Community Fork)
+# Contributing to STAR-Cross
 
-## This Fork
+STAR-Cross is a derivative of [alexdobin/STAR](https://github.com/alexdobin/STAR). Report issues and send
+pull requests to [birdingman0626/STAR-Cross](https://github.com/birdingman0626/STAR-Cross/issues).
 
-This is a community fork of [alexdobin/STAR](https://github.com/alexdobin/STAR). Report issues and submit PRs to [birdingman0626/STAR](https://github.com/birdingman0626/STAR/issues).
+Build requirements, options and the test commands are in [docs/BUILD.md](docs/BUILD.md). A pull request
+must pass the checks in `.github/workflows/build.yml`; the repository's own rules (build defaults, exit
+codes, include boundaries, links, CI layout) are tests in `scripts/test_repo_rules.py` and
+`scripts/test_ci_contract.py`, run by `python3 -m unittest discover -s scripts -p 'test_*py'`.
 
-## Build Requirements
+A change that alters alignments, junctions or count matrices needs a stated reason and an entry in
+[CHANGES.md](CHANGES.md).
 
-- **Linux/macOS:** GCC 7+ or Clang 5+, CMake 3.15+, zlib
-- **Windows:** MSVC 2019+ or Intel ICX 2024+, CMake 3.15+
+## Vendored code
 
-```bash
-# CMake (all platforms)
-cd source && cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
-
-# Make (Linux only)
-cd source && make STAR
-```
-
-## Before Submitting a PR
-
-1. **Build with both CMake and Make** (if modifying source file lists)
-2. **Run smoke test** (1M reads) — output must match reference
-3. **No new warnings** on MSVC `/W4` or GCC `-Wall -Wextra`
-4. **Output compatibility is mandatory** — changes that alter integer count matrices require explicit justification
-
-## Dependency Inventory
-
-| Dependency | Location | Role | Replaceable? | Allowed includers |
-|---|---|---|---|---|
-| **HTSlib 1.21** | `source/htslib/` (bundled) | BAM/SAM/CRAM I/O | No (deep, cross-cutting) | Any source file via `htslib/*.h` |
-| **SimpleGoodTuring** | `source/SimpleGoodTuring/` (bundled) | EmptyDrops ambient smoothing | No (tiny, stable algorithm) | `SoloFeature_emptyDrops_CR.cpp` only |
-| **zlib** | System or CMake FetchContent | Compression | No (standard library) | Via HTSlib; STAR does not include directly |
-
-### Vendored Code Policy
-
-`source/htslib/` and `source/SimpleGoodTuring/` are bundled dependencies. Patches must:
-- Document the upstream source and version
-- Explain why the patch is needed
-- Be verified with a smoke test
-
-**Rule:** Do not add new direct includes from vendored directories without justification. Keep adapter clipping behind `ClipCR4`, SGT usage inside `SoloFeature_emptyDrops_CR.cpp`.
-
-## Code Style
-
-- C++20 (the only supported language level)
-- `.clang-format` and `.editorconfig` define formatting
-- Run `pre-commit install` for automatic checks
+`source/htslib/` and `source/SimpleGoodTuring/` are bundled. A patch to either records the upstream
+source and version and why it is needed; [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) describes how
+HTSlib is maintained.

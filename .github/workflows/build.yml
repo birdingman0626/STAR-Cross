@@ -34,6 +34,7 @@ jobs:
 
   build-linux:
     runs-on: ${{ matrix.platform.os }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -121,6 +122,8 @@ jobs:
 
   build-macos:
     runs-on: ${{ matrix.os }}
+    # macos-15-intel compiles Homebrew GCC from source (187 minutes on 2026-12-12).
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
@@ -169,6 +172,7 @@ jobs:
 
   build-windows:
     runs-on: windows-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
 
@@ -210,6 +214,7 @@ jobs:
   # Verify index determinism across thread counts and chunk layouts.
   validate-genome-index:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     env:
       STAR_BASELINE_SHA: 9a6d932657fae942bec7e8d4936ce513d66abb5d
     steps:
@@ -258,6 +263,7 @@ jobs:
   # (upstream issue #2657) and the #2687 sjdb sort rewrite.
   thread-sanitizer:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
 
@@ -318,6 +324,7 @@ jobs:
   # (pointer-overflow: an unsigned offset that wraps below the base pointer).
   clang-asan-ubsan:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     env:
       ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
       UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
@@ -374,6 +381,7 @@ jobs:
 
   asan-sjdb:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
 
