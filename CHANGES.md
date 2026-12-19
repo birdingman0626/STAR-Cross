@@ -1,5 +1,7 @@
-STAR-Cross --- unreleased
-=========================
+STAR-Cross --- 2026/12/19 ::: Upstream bug fixes and bounded sort memory
+========================================================================
+Changes since the STAR-Cross 4fc60cb release (2026/12/05). With default options, successful runs produce the same alignments, junctions and Solo output as 4fc60cb; the options named below change output, and some failures exit with a different code.
+
 **Behavior changes: failures only**
 * A `--readFilesCommand` that cannot be started or fails exits with 104 (EXIT_CODE_INPUT_FILES) instead of 102 (EXIT_CODE_PARAMETER), whether it fails while the reads are mapped or while the SAM header is read. The messages are unchanged. The 2026/12/05 release missed these three sites; `scripts/test_repo_rules.py` now fails when a file-system failure message exits with 102.
 
@@ -11,6 +13,9 @@ These are bugs inherited from upstream STAR 2.7.11b, which documents them in [DI
 
 **Fixes**
 * Chimeric detection crashed on a read whose two segments' junction exons do not overlap in the read: the length of the shifted second segment wrapped around. It happened with `--chimJunctionOverhangMin` 0 or 1 under the default `--chimMultimapNmax 0`, and with `--chimMultimapNmax` > 0 together with `--legacy True`. Such a candidate is now rejected and the run goes on. With larger `--chimJunctionOverhangMin`, including the default 20, these candidates were already rejected, so the output is unchanged.
+
+**Performance (output unchanged)**
+* Chimeric detection with `--chimMultimapNmax` > 0 scores segment pairs without building and sorting two heap vectors per pair, and skips pairs whose best possible score cannot reach the threshold (an exact bound). The default scoring had been 1.5-3x slower than `--legacy True`. Cynomolgus chr19+20, 1M reads, 4 threads, paired-end: 185.7 s to 67.1 s (`--legacy True`: 127.5 s to 68.4 s), with Chimeric.out.junction and SJ.out.tab unchanged. The public chr21 run in which the gap was found (`scripts/parity_suite.py`, 5043 s against upstream's 2056 s) was not re-measured.
 
 **New, off by default (output unchanged)**
 * `--outBAMsortingMethod External` bounds coordinate sorting by `--limitBAMsortRAM` and never stops because a bin is too big. Each sorting thread gets an equal share of the limit. A bin larger than its share is sorted in runs written to the temporary directory, which are then merged 64 at a time. The design follows the external sort of scverse/rustar-aligner (MIT, `src/io/bam.rs`). Runs and merges order records by the same key as the in-memory sort, so the BAM records and header are identical. The default, `InMemory`, is unchanged. Full TMJ-condyle-1 library (580.8M reads), WSL GCC 15.2, 10 threads, source 4fc60cb plus this change: with `--limitBAMsortRAM 10000000000`, peak RSS fell from 43.4 GiB to 28.3 GiB, which is about what mapping already uses with the 25.7 GiB index. Sort + merge took 715 s instead of 440 s, and the whole job 2838 s instead of 2554 s. Both runs were identical to the stored P4 hashes: BAM records and header, SJ, Log.final fields and 33 Solo files. Receipts are in `data/validation/xsort-20261211/` (local).

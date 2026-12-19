@@ -1,3 +1,7 @@
+STAR-Cross --- 2026/12/19 ::: Upstream bug fixes and bounded sort memory
+========================================================================
+Fixes three bugs inherited from STAR 2.7.11b: `--soloUMIfiltering MultiGeneUMI_All` now filters, `CB_UMI_Complex` rejects every homopolymer UMI, and chimeric detection no longer crashes on non-overlapping junction exons. Chimeric scoring with `--chimMultimapNmax` is about 2.8x faster, and the optional `--outBAMsortingMethod External` keeps coordinate sorting within `--limitBAMsortRAM` (peak RSS 43.4 to 28.3 GiB on a 580.8M-read library). Default output is unchanged. See [CHANGES.md](CHANGES.md).
+
 STAR-Cross --- 2026/12/05 ::: Parallel sorting and counting
 ===========================================================
 STARsolo reads its per-thread record files in parallel (Solo counting 601 s to 337 s on a 580.8M-read 10x library) and coordinate sorting uses all mapping threads by default; alignments, junctions and Solo output are unchanged. File errors exit with the code for what failed, and a fatal error in a mapping thread ends the run without racing the other threads. See [CHANGES.md](CHANGES.md).
