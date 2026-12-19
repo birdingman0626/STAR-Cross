@@ -61,7 +61,30 @@ def job_timeout_contract(workflow):
             raise ValueError(f"job {name}: add a job-level timeout-minutes of at most 240")
 
 
+def macos_compiler_contract(workflow):
+    """Homebrew has no bottles for Intel macOS (Tier 3): an unpinned `brew install gcc` there
+    compiled GCC 16 from source for 2 h 36 min on 2026-12-12. macOS jobs use the runner's
+    GCC 15 and stop with an error on Intel rather than building one."""
+    if re.search(r"brew install[^\n]*\bgcc\b(?!@)|brew --prefix gcc\b(?!@)", workflow):
+        raise ValueError("pin GCC: use the preinstalled g++-15 (brew install gcc@15 only on arm64)")
+    if "macos" in workflow and "brew install gcc@15" in workflow and 'if [ "$(uname -m)" != arm64 ]' not in workflow:
+        raise ValueError("brew install gcc@15 must be guarded to arm64")
+
+
 class CIContractTests(unittest.TestCase):
+    def test_macos_jobs_never_build_gcc_from_source(self):
+        root = Path(__file__).resolve().parents[1]/".github/workflows"
+        for path in sorted(root.glob("*.yml")):
+            text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
+            macos_compiler_contract(text)
+        build = (root/"build.yml").read_text(encoding="utf-8").replace("\r\n", "\n")
+        self.assertIn("command -v g++-15", build)
+        for broken in (build.replace("brew install gcc@15", "brew install gcc"),
+                       build.replace('echo "GCC_BIN=$(command -v g++-15)"', 'echo "GCC_BIN=$(brew --prefix gcc)/bin/g++-16"'),
+                       build.replace('if [ "$(uname -m)" != arm64 ]', 'if false')):
+            with self.assertRaises(ValueError):
+                macos_compiler_contract(broken)
+
     def test_every_job_has_a_timeout(self):
         root = Path(__file__).resolve().parents[1]/".github/workflows"
         for path in sorted(root.glob("*.yml")):

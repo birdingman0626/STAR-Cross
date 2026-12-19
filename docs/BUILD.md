@@ -36,18 +36,19 @@ recompiles. Source archives without git report `STAR-Cross unknown`.
 
 ## macOS (Apple Silicon or Intel)
 
-Use Homebrew GCC to provide OpenMP. Set both C and C++ compilers:
+Use Homebrew GCC 15 to provide OpenMP, as CI does. Set both C and C++ compilers:
 
 ```sh
-brew install gcc ninja
-GCC_BIN=$(ls "$(brew --prefix gcc)"/bin/g++-* | sort -V | tail -1)
-GCC_VER=$(basename "$GCC_BIN" | grep -oE '[0-9]+$')
+brew install gcc@15 ninja
 cmake -S source -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_C_COMPILER="$(brew --prefix gcc)/bin/gcc-${GCC_VER}" \
-  -DCMAKE_CXX_COMPILER="$GCC_BIN"
+  -DCMAKE_C_COMPILER=gcc-15 -DCMAKE_CXX_COMPILER=g++-15
 cmake --build build --parallel 8
 ./build/STAR --version
 ```
+
+Homebrew no longer builds bottles for Intel Macs, so `brew install gcc@15` compiles GCC
+for hours there. Use a GCC 15 that is already installed (GitHub's macOS runners ship one),
+or Apple clang with `libomp` as in [the Intel build host notes](MACOS_BUILD_HOST.md#intel-no-homebrew).
 
 CMake disables global AVX2 by default on every architecture. Adapter clipping needs
 no SIMD flags: its aligner is plain C++ that the compiler vectorizes.

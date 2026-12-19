@@ -65,15 +65,22 @@ jobs:
         if: startsWith(matrix.os, 'ubuntu')
         run: test "$(./${{ matrix.asset }} --version)" = "STAR-Cross $(git rev-parse --short HEAD)"
 
-      # macOS (arm64)
+      # macOS (arm64 and Intel)
       - name: Install dependencies (macOS)
         if: startsWith(matrix.os, 'macos')
         run: |
-          brew install gcc ninja
-          GCC_BIN=$(ls $(brew --prefix gcc)/bin/g++-* | sort -V | tail -1)
-          GCC_VER=$(basename "$GCC_BIN" | grep -oE '[0-9]+$')
-          echo "GCC_BIN=${GCC_BIN}"       >> $GITHUB_ENV
-          echo "GCC_C_BIN=$(brew --prefix gcc)/bin/gcc-${GCC_VER}" >> $GITHUB_ENV
+          # The runner images ship Homebrew GCC 15 and Ninja. Homebrew has no bottles for
+          # Intel macOS (Tier 3), where installing GCC with brew compiles it for 2-3 hours.
+          if ! command -v g++-15 >/dev/null; then
+            if [ "$(uname -m)" != arm64 ]; then
+              echo "::error::g++-15 not found; Homebrew would build GCC from source on Intel macOS"
+              exit 1
+            fi
+            brew install gcc@15
+          fi
+          command -v ninja >/dev/null || brew install ninja
+          echo "GCC_BIN=$(command -v g++-15)"   >> $GITHUB_ENV
+          echo "GCC_C_BIN=$(command -v gcc-15)" >> $GITHUB_ENV
       - name: Build (macOS)
         if: startsWith(matrix.os, 'macos')
         run: |
