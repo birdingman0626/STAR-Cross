@@ -229,9 +229,9 @@ void BAMbinSortByCoordinateExternal(uint32 iBin, uint64 binN, uint64 binS, uint6
     // Phase 1: records grow from the front of the buffer, keys from the back.
     // memBytes counts both, as the in-memory sort's binS+24*binN does.
     {
-        const uint64 keyBytes = sizeof(SortKey);
+        static constexpr uint64 keyBytes = sizeof(SortKey);
         // a whole number of key slots, so keyAt() and the fit test agree
-        auto roundToKeys = [keyBytes](uint64 b) { return std::max<uint64>((b + keyBytes - 1) / keyBytes, 1) * keyBytes; };
+        auto roundToKeys = [](uint64 b) { return std::max<uint64>((b + keyBytes - 1) / keyBytes, 1) * keyBytes; };
         uint64 bufBytes = roundToKeys(memBytes);
         auto storage = makeUninitArray<char>(bufBytes);
         char *buf = storage.get();

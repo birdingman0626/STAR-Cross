@@ -33,7 +33,7 @@ class BuildDefaults(unittest.TestCase):
 
     def test_optional_acceleration_is_off_by_default(self):
         # CUDA, AVX2, LTO and seed capture are opt-in; PGO defaults to OFF.
-        for name in ("STAR_ENABLE_CUDA", "STAR_USE_AVX2", "STAR_LTO", "STAR_CAPTURE_SEEDS"):
+        for name in ("STAR_ENABLE_CUDA", "STAR_USE_AVX2", "STAR_LTO", "STAR_CAPTURE_SEEDS", "STAR_WARNINGS_AS_ERRORS"):
             defaults = re.findall(rf'option\({name}\s+"[^"]*"\s+(\w+)\)', CMAKE)
             self.assertTrue(defaults, f"{name} option not found")
             self.assertEqual(set(defaults), {"OFF"}, name)
@@ -183,6 +183,48 @@ class TestScripts(unittest.TestCase):
 
 
 @unittest.skipUnless(in_git_checkout(), "needs a git checkout")
+class TrackedFiles(unittest.TestCase):
+    MAX_KB = 500
+    # Vendored HTSlib test fixtures are large by design and never built into STAR.
+    LARGE_OK_PREFIXES = ("source/htslib/test/",)
+
+    def tracked(self):
+        return sorted(set(git("ls-files", "-z").split("\0")) - {""})
+
+    def test_no_large_files(self):
+        # bin/ held 31 MB of upstream STAR 2.7.11b executables that were not STAR-Cross.
+        # Binaries belong in releases; data belongs in data/ (gitignored).
+        large = [f"{f}: {(ROOT / f).stat().st_size // 1024} KB" for f in self.tracked()
+                 if (ROOT / f).is_file() and not f.startswith(self.LARGE_OK_PREFIXES)
+                 and (ROOT / f).stat().st_size > self.MAX_KB * 1024]
+        self.assertEqual(large, [], f"files over {self.MAX_KB} KB: attach binaries to a release, keep data out of git")
+
+    def test_every_source_file_is_built(self):
+        # Four upstream .cpp files sat in source/ for years outside the build, defining
+        # functions nothing declared. A file CMake does not compile is dead or forgotten.
+        cmake = CMAKE + (ROOT / "test/CMakeLists.txt").read_text(encoding="utf-8")
+        unbuilt = [f for f in self.tracked() if re.fullmatch(r"source/[^/]+\.(cpp|c|cu)", f)
+                   and not re.search(rf"(?<![\w/]){re.escape(f.split('/')[-1])}\b", cmake)]
+        self.assertEqual(unbuilt, [], "add the file to STAR_SOURCES in source/CMakeLists.txt, or delete it")
+
+    def test_release_notes_cover_every_release(self):
+        # The 2026/12/05 release shipped without its RELEASEnotes.md entry.
+        heading = re.compile(r"^(STAR-Cross --- \d{4}/\d{2}/\d{2} ::: .+)$", re.M)
+        changes = heading.findall((ROOT / "CHANGES.md").read_text(encoding="utf-8"))
+        notes = set(heading.findall((ROOT / "RELEASEnotes.md").read_text(encoding="utf-8")))
+        self.assertEqual([h for h in changes if h not in notes], [], "add a RELEASEnotes.md entry with the same heading")
+
+    def test_scripts_index_lists_every_tool(self):
+        # Ten tools lost their only description when the dated docs were archived.
+        index = (ROOT / "scripts/README.md").read_text(encoding="utf-8")
+        listed = set(re.findall(r"^\| `([^`]+)` \|", index, re.M))
+        tools = {f.split("/", 1)[1] for f in self.tracked() if f.startswith("scripts/") and "/" not in f.split("/", 1)[1]
+                 and not f.split("/")[-1].startswith("test_") and f != "scripts/README.md"}
+        self.assertEqual(sorted(tools - listed), [], "describe the new script in scripts/README.md")
+        self.assertEqual(sorted(listed - tools), [], "scripts/README.md lists a script that no longer exists")
+
+
+@unittest.skipUnless(in_git_checkout(), "needs a git checkout")
 class TrackedText(unittest.TestCase):
     LINK = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
 
@@ -217,9 +259,9 @@ class TrackedText(unittest.TestCase):
         text = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
         self.assertLessEqual(len(text.encode()), 1024, "CLAUDE.md holds only what checks cannot catch; see docs/README.md")
         tracked = self.tracked()
-        for name in ("CLAUDE.md", "CONTRIBUTING.md"):
+        for name in ("CLAUDE.md", "CONTRIBUTING.md", ".github/pull_request_template.md", "scripts/README.md"):
             text = (ROOT / name).read_text(encoding="utf-8")
-            for path in re.findall(r"(?<![\w/.-])((?:\.github|scripts|source|docs|test)/[\w./-]+\.\w+|\.[a-z][\w-]+(?:\.\w+)*)", text):
+            for path in re.findall(r"(?<![\w/.*-])((?:\.github|scripts|source|docs|test)/[\w./-]+\.\w+|\.[a-z][\w-]+(?:\.\w+)*)", text):
                 self.assertTrue(path in tracked, f"{name} names a missing file: {path}")
 
     def test_links_to_this_project_use_its_repository(self):

@@ -1,13 +1,10 @@
 ## Summary
-<!-- Brief description of what this PR does -->
+<!-- What this changes and why -->
 
-## Output Compatibility
-- [ ] Smoke test passes (1M reads, count matches reference)
-- [ ] No change to integer count matrices
-- [ ] EM probability files: no change / acceptable FP rounding only
+## Output
+- [ ] Alignments, junctions and count matrices are unchanged, or CHANGES.md states what changes and why
+- [ ] `python3 scripts/test_cpu_upstream.py --star-exe build/STAR --ref-exe <baseline STAR>` passes
 
 ## Checklist
-- [ ] Both CMake and Makefile build paths updated (if source files added/removed)
-- [ ] No modifications to vendored code (htslib/, opal/, SimpleGoodTuring/) without documented rationale
-- [ ] New code uses C++20 features where they simplify an interface (e.g. `std::span`, `<bit>`)
-- [ ] No new compiler warnings on MSVC `/W4` or GCC `-Wall -Wextra`
+- [ ] CI passes (`.github/workflows/build.yml`); it builds with warnings as errors
+- [ ] Changes to `source/htslib/` or `source/SimpleGoodTuring/` record the upstream source and the reason

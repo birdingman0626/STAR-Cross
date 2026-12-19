@@ -71,6 +71,14 @@ def macos_compiler_contract(workflow):
         raise ValueError("brew install gcc@15 must be guarded to arm64")
 
 
+def warnings_as_errors_contract(build):
+    """The STAR sources build without warnings on GCC, Clang and MSVC; CI keeps it that way."""
+    for name in ("build-linux", "build-macos", "build-windows"):
+        found = re.search(rf"(?ms)^  {name}:\n(.*?)(?=^  [\w-]+:\n|\Z)", build)
+        if not found or "-DSTAR_WARNINGS_AS_ERRORS=ON" not in found.group(1):
+            raise ValueError(f"{name} must configure with -DSTAR_WARNINGS_AS_ERRORS=ON")
+
+
 class CIContractTests(unittest.TestCase):
     def test_macos_jobs_never_build_gcc_from_source(self):
         root = Path(__file__).resolve().parents[1]/".github/workflows"
@@ -95,6 +103,12 @@ class CIContractTests(unittest.TestCase):
                            re.sub(r"(?m)^    timeout-minutes: \d+$", "    timeout-minutes: 360", text, count=1)):
                 with self.assertRaises(ValueError, msg=path.name):
                     job_timeout_contract(broken)
+
+    def test_build_jobs_treat_warnings_as_errors(self):
+        build = (Path(__file__).resolve().parents[1]/".github/workflows/build.yml").read_text(encoding="utf-8")
+        warnings_as_errors_contract(build)
+        with self.assertRaises(ValueError):
+            warnings_as_errors_contract(build.replace(" -DSTAR_WARNINGS_AS_ERRORS=ON", "", 1))
 
     def test_cxx20_only(self):
         root = Path(__file__).resolve().parents[1]

@@ -66,7 +66,7 @@ jobs:
           if [ "${{ matrix.compiler }}" = "clang" ]; then
             export CC=clang CXX=clang++
           fi
-          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSTAR_BUILD_TESTS=ON
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSTAR_BUILD_TESTS=ON -DSTAR_WARNINGS_AS_ERRORS=ON
           cmake --build build
 
       - name: Smoke test
@@ -152,7 +152,8 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER="${GCC_C_BIN}" \
             -DCMAKE_CXX_COMPILER="${GCC_BIN}" \
-            -DSTAR_BUILD_TESTS=ON
+            -DSTAR_BUILD_TESTS=ON \
+            -DSTAR_WARNINGS_AS_ERRORS=ON
           cmake --build build
 
       - name: Smoke test
@@ -193,7 +194,7 @@ jobs:
       - name: Build
         run: |
           cd source
-          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSTAR_BUILD_TESTS=ON
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSTAR_BUILD_TESTS=ON -DSTAR_WARNINGS_AS_ERRORS=ON
           cmake --build build
 
       - name: Smoke test

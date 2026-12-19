@@ -80,6 +80,7 @@ if(STAR_TSAN AND STAR_ASAN)
     message(FATAL_ERROR "STAR_TSAN cannot be combined with STAR_ASAN")
 endif()
 
+option(STAR_WARNINGS_AS_ERRORS "Treat compiler warnings in STAR sources as errors (CI sets ON)" OFF)
 option(STAR_ENABLE_CUDA "Build experimental CUDA junction remap and resident batched seeds" OFF)
 set(STAR_CUDA_STANDARD "17" CACHE STRING "CUDA device language level (17 or 20), independent of host C++")
 set_property(CACHE STAR_CUDA_STANDARD PROPERTY STRINGS 17 20)
@@ -551,6 +552,10 @@ if(MSVC)
         target_compile_options(STAR PRIVATE /arch:AVX2)
     endif()
 
+    if(STAR_WARNINGS_AS_ERRORS)
+        target_compile_options(STAR PRIVATE /WX)
+    endif()
+
     # General MSVC-compatible flags (work on both cl.exe and clang-cl)
     target_compile_options(STAR PRIVATE
         /W4 /EHsc /bigobj
@@ -582,6 +587,9 @@ if(MSVC)
 else()
     # GCC / Clang
     target_compile_options(STAR PRIVATE -pipe -Wall -Wextra -Wno-register)
+    if(STAR_WARNINGS_AS_ERRORS)
+        target_compile_options(STAR PRIVATE -Werror)
+    endif()
 
     find_package(OpenMP REQUIRED)
     target_link_libraries(STAR PRIVATE OpenMP::OpenMP_CXX)

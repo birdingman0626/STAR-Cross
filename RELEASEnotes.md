@@ -1,3 +1,7 @@
+STAR-Cross --- 2026/12/05 ::: Parallel sorting and counting
+===========================================================
+STARsolo reads its per-thread record files in parallel (Solo counting 601 s to 337 s on a 580.8M-read 10x library) and coordinate sorting uses all mapping threads by default; alignments, junctions and Solo output are unchanged. File errors exit with the code for what failed, and a fatal error in a mapping thread ends the run without racing the other threads. See [CHANGES.md](CHANGES.md).
+
 STAR-Cross --- 2026/11/05 ::: Output integrity
 ==============================================
 Runs that used to finish with truncated or corrupt files now stop with an error; long BAM CIGAR gaps are split; transcriptomic rB, GX/GN without STARsolo and (-)strand transcriptome genomes are fixed; huge pages speed up Linux mapping. See [CHANGES.md](CHANGES.md).
