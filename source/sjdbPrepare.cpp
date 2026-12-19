@@ -111,7 +111,7 @@ uint64 collapseSameStrandDuplicates(SjdbClass &sjdbLoci, const JunctionArrays &s
     for (uint64 ii=0;ii<sjdbLoci.chr.size();ii++) {
         uint64 isj=sjdbSort[ii*3+2];//index of the next sorted junction
 
-        uint64 isj0;
+        uint64 isj0=0;//read only when nsj>0
         if (nsj>0)
         {
             isj0=I[nsj-1]; //index of the last recorded junctions

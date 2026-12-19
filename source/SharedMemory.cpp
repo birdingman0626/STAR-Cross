@@ -5,6 +5,11 @@
 #include "SharedMemory.h"
 #include <sstream>
 #include <limits>
+#ifdef _MSC_VER
+// Shared memory is stubbed out on Windows (wincompat.h), so mapping always throws and
+// link-time code generation proves the code after it unreachable (C4702).
+#pragma warning(disable: 4702)
+#endif
 #ifdef _WIN32
     #include "wincompat.h"
 #else
