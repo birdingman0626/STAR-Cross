@@ -10,6 +10,19 @@
 #include <chrono>
 #include <thread>
 #include "uninitArray.h"
+#include <filesystem>
+
+namespace {
+// STAR read the index files without checking how much arrived: a copy cut short loaded and mapped
+// with exit code 0, hung, or crashed. Each file must now hold what its recorded size or header says.
+void exitDamagedIndex(Parameters &P, const std::string &file, const std::string &what, uint64 expected, uint64 found) {
+    std::ostringstream errOut;
+    errOut << "EXITING because of FATAL ERROR: genome file " << file << " is damaged: " << what
+           << " should be " << expected << " bytes, found " << found << "\n"
+           << "SOLUTION: copy the genome directory again, or re-generate it with --runMode genomeGenerate\n";
+    exitWithError(errOut.str(), std::cerr, P.inOut->logMain, EXIT_CODE_GENOME_FILES, P);
+}
+}
 using namespace std;
 
 // Size fields at the start of the shared genome are written by the loading job
@@ -48,13 +61,32 @@ void Genome::genomeLoad(){//allocate and load Genome
     OpenStream("SAindex",SAiIn,1); //we do not need SAiIn siz, using a dummy value here to prevent from reading its size from the disk
 
     uint64 SAiInBytes=0;
+    const std::string SAiFile=pGe.gDir+"/SAindex";
     SAiInBytes += fstreamReadBig(SAiIn,(char*) &pGe.gSAindexNbases, sizeof(pGe.gSAindexNbases));
+    if (SAiInBytes!=sizeof(pGe.gSAindexNbases))
+        exitDamagedIndex(P, SAiFile, "its header", sizeof(pGe.gSAindexNbases), SAiInBytes);
+    if (pGe.gSAindexNbases>32) {//past any genome; a damaged header would allocate 4^Nbases entries
+        std::ostringstream errOut;
+        errOut << "EXITING because of FATAL ERROR: genome file " << SAiFile << " is damaged: its header gives genomeSAindexNbases="
+               << pGe.gSAindexNbases << "\nSOLUTION: copy the genome directory again, or re-generate it with --runMode genomeGenerate\n";
+        exitWithError(errOut.str(), std::cerr, P.inOut->logMain, EXIT_CODE_GENOME_FILES, P);
+    };
     allocateSAindexStarts(pGe.gSAindexNbases+1);
-    SAiInBytes += fstreamReadBig(SAiIn,(char*) genomeSAindexStart, sizeof(genomeSAindexStart[0])*(pGe.gSAindexNbases+1));
+    const uint64 startsBytes=sizeof(genomeSAindexStart[0])*(pGe.gSAindexNbases+1);
+    const uint64 startsRead=fstreamReadBig(SAiIn,(char*) genomeSAindexStart, startsBytes);
+    if (startsRead!=startsBytes)
+        exitDamagedIndex(P, SAiFile, "the file", SAiInBytes+startsBytes, SAiInBytes+startsRead);
+    SAiInBytes += startsBytes;
     nSAi=genomeSAindexStart[pGe.gSAindexNbases];
     P.inOut->logMain << "Read from SAindex: pGe.gSAindexNbases=" << pGe.gSAindexNbases <<"  nSAi="<< nSAi <<endl;
 
     defineIndexBits();
+    {//the whole SAindex is read later, possibly into shared memory: check its size before allocating
+        std::error_code ec;
+        const uint64 SAiFileBytes=std::filesystem::file_size(SAiFile, ec);
+        if (!ec && SAiFileBytes<SAiInBytes+SAi.lengthByte)
+            exitDamagedIndex(P, SAiFile, "the file", SAiInBytes+SAi.lengthByte, SAiFileBytes);
+    };
 
     uint64 shmSize=SA.lengthByte + nGenome+L+L+SHM_startG+8;
     shmSize+= SAi.lengthByte;
@@ -420,6 +452,8 @@ void Genome::readIndexFiles(ifstream &GenomeIn, ifstream &SAin, ifstream &SAiIn,
             <<" eof="<<GenomeIn.eof()<<" fail="<<GenomeIn.fail()<<" bad="<<GenomeIn.bad()<<"\n"<<flush;
     P.inOut->logMain <<"Loading Genome ... " << flush;
     uint64 genomeReadBytesN=fstreamReadBig(GenomeIn,G,nGenome);
+    if (genomeReadBytesN!=nGenome)
+        exitDamagedIndex(P, pGe.gDir+"/Genome", "the file", nGenome, genomeReadBytesN);
     P.inOut->logMain <<"done! state: good=" <<GenomeIn.good()\
                      <<" eof="<<GenomeIn.eof()<<" fail="<<GenomeIn.fail()<<" bad="<<GenomeIn.bad()<<"; loaded "<<genomeReadBytesN<<" bytes\n" << flush;
     GenomeIn.close();
@@ -433,12 +467,17 @@ void Genome::readIndexFiles(ifstream &GenomeIn, ifstream &SAin, ifstream &SAiIn,
             <<" eof="<<SAin.eof()<<" fail="<<SAin.fail()<<" bad="<<SAin.bad()<<"\n"<<flush;
     P.inOut->logMain <<"Loading SA ... " << flush;
     genomeReadBytesN=fstreamReadBig(SAin,SA.charArray, SA.lengthByte);
+    if (genomeReadBytesN!=SA.lengthByte)
+        exitDamagedIndex(P, pGe.gDir+"/SA", "the file", SA.lengthByte, genomeReadBytesN);
     P.inOut->logMain <<"done! state: good=" <<SAin.good()\
             <<" eof="<<SAin.eof()<<" fail="<<SAin.fail()<<" bad="<<SAin.bad()<<"; loaded "<<genomeReadBytesN<<" bytes\n" << flush;
     SAin.close();
 
     P.inOut->logMain <<"Loading SAindex ... " << flush;
-    SAiInBytes +=fstreamReadBig(SAiIn,SAi.charArray, SAi.lengthByte);
+    const uint64 SAiReadBytes=fstreamReadBig(SAiIn,SAi.charArray, SAi.lengthByte);
+    if (SAiReadBytes!=SAi.lengthByte)
+        exitDamagedIndex(P, pGe.gDir+"/SAindex", "the file", SAiInBytes+SAi.lengthByte, SAiInBytes+SAiReadBytes);
+    SAiInBytes += SAiReadBytes;
     P.inOut->logMain <<"done: "<<SAiInBytes<<" bytes\n" << flush;
 };
 

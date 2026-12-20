@@ -6,6 +6,7 @@
   chimeric_no_overlap old chimeric detection rejects a junction with no exon overlap (§1.9)
   cr4_fixed_clip      CellRanger4 with --clip5pNbases aligns the bases its records describe (§1.7)
   twopass_stream      --twopassMode Basic refuses read files that can be read only once (§4.6)
+  damaged_index       an index cut short or with broken chromosome tables is refused (§4.10)
   literal_file_names  --readFilesCommand gets read file names literally, $ and quotes included (§4.7)
   blank_lines         blank lines may end a read file; reads after one fail the run (§4.8)
   mate_names          mates whose names differ fail the run, apart from a mate suffix (§4.9)
@@ -17,6 +18,7 @@ import os
 from pathlib import Path
 import random
 import re
+import shutil
 import tempfile
 
 from fixture_process import run_fixture
@@ -300,6 +302,42 @@ def check_twopass_stream(fx):
     return found
 
 
+def check_damaged_index(fx):
+    """STAR read the index without checking how much arrived: a short SA mapped with exit 0, a halved SA
+    hung, a cut SAindex or a short chrStart.txt crashed, and a non-numeric chrLength.txt loaded."""
+    index = fx.root / 'index-input'
+    reads = fx.root / 'twopass.fq'
+    def truncate(name, keep):
+        return lambda d: (d / name).write_bytes((d / name).read_bytes()[:keep((d / name).stat().st_size)])
+    def rewrite(name, edit):
+        return lambda d: (d / name).write_text(edit((d / name).read_text()))
+    damage = {'none': (lambda d: None, None),
+              'sa-40-bytes-short': (truncate('SA', lambda n: n - 40), '/SA is damaged'),
+              'sa-half': (truncate('SA', lambda n: n // 2), '/SA is damaged'),
+              'saindex-70pc': (truncate('SAindex', lambda n: n * 7 // 10), '/SAindex is damaged'),
+              'saindex-header': (truncate('SAindex', lambda n: 4), '/SAindex is damaged'),
+              'genome-short': (truncate('Genome', lambda n: n - 1), '/Genome is damaged'),
+              'chrlength-text': (rewrite('chrLength.txt', lambda s: 'abc\n'), 'chrLength.txt is damaged'),
+              'chrstart-short': (rewrite('chrStart.txt', lambda s: s.splitlines()[0] + '\n'), 'chrStart.txt is damaged')}
+    found = {}
+    for name, (spoil, message) in damage.items():
+        copy = fx.root / f'index-damaged-{name}'
+        shutil.copytree(index, copy)
+        spoil(copy)
+        output = fx.root / f'damaged-{name}'
+        output.mkdir()
+        result = run_fixture([str(fx.star), '--genomeDir', str(copy), '--readFilesIn', str(reads), '--runThreadN', '1',
+                              '--outSAMtype', 'None', '--outFileNamePrefix', str(output) + '/'],
+                             output / 'console.log', timeout=60)
+        if message is None:
+            assert result.returncode == 0, result.stdout
+        else:
+            assert result.returncode == 105 and message in result.stdout, (name, result.returncode, result.stdout[-600:])
+        found[name] = result.returncode
+        shutil.rmtree(copy)
+    return found
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--star', required=True)
@@ -316,7 +354,8 @@ def main():
               'chimeric_no_overlap': check_chimeric(fx, random.Random(9142)),
               'input_files': check_input_files(fx, random.Random(4171)),
               'cr4_fixed_clip': check_cr4_fixed_clip(fx, random.Random(2718)),
-              'twopass_stream': check_twopass_stream(fx)}
+              'twopass_stream': check_twopass_stream(fx),
+              'damaged_index': check_damaged_index(fx)}
     (root / 'result.json').write_text(json.dumps({'binary_sha256': hashlib.sha256(star.read_bytes()).hexdigest(),
                                                 'checks': checks, 'status': 'PASS'}, indent=2))
     print('PASS:', json.dumps(checks))

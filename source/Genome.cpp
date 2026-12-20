@@ -182,6 +182,20 @@ void Genome::HandleSharedMemoryException(const SharedMemoryException & exc, uint
 };
 
 //////////////////////////////////////////////////////////////////////////////////////////
+// One number per line of a chromosome table; STAR read them with >> unchecked, so a non-number or a
+// missing line loaded as 0 or garbage and mapped, or crashed.
+static void readChrTable(Parameters &P, std::ifstream &in, const std::string &file, std::vector<uint64> &values, uint64 n) {
+    for (uint64 ii=0; ii<n; ii++) {
+        if (!(in >> values[ii])) {
+            std::ostringstream errOut;
+            errOut << "EXITING because of FATAL ERROR: genome file " << file << " is damaged: it should hold " << n
+                   << " numbers, one per line, but number " << ii+1 << " is missing or not a number\n"
+                   << "SOLUTION: copy the genome directory again, or re-generate it with --runMode genomeGenerate\n";
+            exitWithError(errOut.str(), std::cerr, P.inOut->logMain, EXIT_CODE_GENOME_FILES, P);
+        };
+    };
+}
+
 void Genome::chrInfoLoad() {//find chrStart,Length,nChr from Genome G
 
     //load chr names
@@ -218,9 +232,7 @@ void Genome::chrInfoLoad() {//find chrStart,Length,nChr from Genome G
         exitWithError(errOut.str(),std::cerr, P.inOut->logMain, EXIT_CODE_INPUT_FILES, P);
     };
 
-    for  (uint64 ii=0;ii<nChrReal;ii++) {
-        chrStreamIn >> chrLength[ii];
-    };
+    readChrTable(P, chrStreamIn, pGe.gDir+"/chrLength.txt", chrLength, nChrReal);
     chrStreamIn.close();
 
     //load chr starts
@@ -232,9 +244,7 @@ void Genome::chrInfoLoad() {//find chrStart,Length,nChr from Genome G
         exitWithError(errOut.str(),std::cerr, P.inOut->logMain, EXIT_CODE_INPUT_FILES, P);
     };
 
-    for  (uint64 ii=0;ii<=nChrReal;ii++) {
-        chrStreamIn >> chrStart[ii];
-    };
+    readChrTable(P, chrStreamIn, pGe.gDir+"/chrStart.txt", chrStart, nChrReal+1);
     chrStreamIn.close();
 
     //log
