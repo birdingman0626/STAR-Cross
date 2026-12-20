@@ -4,6 +4,8 @@
   multigene_all       --soloUMIfiltering MultiGeneUMI_All drops a UMI seen in two genes (§1.2)
   complex_homopolymer CB_UMI_Complex rejects poly-C/G/T UMIs, not only poly-A (§1.6)
   chimeric_no_overlap old chimeric detection rejects a junction with no exon overlap (§1.9)
+  cr4_fixed_clip      CellRanger4 with --clip5pNbases aligns the bases its records describe (§1.7)
+  twopass_stream      --twopassMode Basic refuses read files that can be read only once (§4.6)
   literal_file_names  --readFilesCommand gets read file names literally, $ and quotes included (§4.7)
   blank_lines         blank lines may end a read file; reads after one fail the run (§4.8)
   mate_names          mates whose names differ fail the run, apart from a mate suffix (§4.9)
@@ -235,6 +237,69 @@ def check_input_files(fx, rng):
     return {**found, 'paired_suffixes': sorted(pairs)}
 
 
+def sam_mismatches(genome, row):
+    """Mismatches of a SAM record's aligned bases against the genome, from POS, CIGAR and SEQ alone."""
+    pos, seq, mismatches = int(row[3]) - 1, row[9], 0
+    for length, op in ((int(n), op) for n, op in re.findall(r'(\d+)([MIDNS])', row[5])):
+        if op == 'M':
+            mismatches += sum(a != b for a, b in zip(seq[:length], genome[pos:pos + length]))
+        if op in 'MIS':
+            seq = seq[length:]
+        if op in 'MDN':
+            pos += length
+    return mismatches
+
+
+def check_cr4_fixed_clip(fx, rng):
+    """STAR counted CellRanger4's --clip5pNbases bases as clipped but left them in the read: it aligned
+    them, lost as many at the 3' end, and wrote records whose SEQ is shifted against POS."""
+    genome = ''.join(rng.choices('ACGT', k=20000))
+    index = fx.index('cr4', {'chr1': genome}, [exon('chr1', 101, 19900, 'g1')], 90)
+    tso = 'AAGCAGTGGTATCAACGCAGAGTACATGGG'
+    cdna, barcode = fx.root / 'cr4-cdna.fq', fx.root / 'cr4-barcode.fq'
+    inserts = [genome[p:p + 91] for p in (rng.randrange(200, 19700) for _ in range(40))]
+    reads = [(tso + s)[:91] if i % 2 else s for i, s in enumerate(inserts)]  # half carry a TSO
+    fastq(cdna, reads)
+    fastq(barcode, ['ACGTCGTAGCTAGCTA' + ''.join(rng.choices('ACGT', k=12)) for _ in reads])
+    whitelist = fx.root / 'cr4-whitelist.txt'
+    whitelist.write_text('ACGTCGTAGCTAGCTA\n')
+    found = {}
+    for name, extra in {'no-fixed': [], 'fixed5': ['--clip5pNbases', 5],
+                        'after-adapter': ['--clip5pNbases', 5, '--clip5pAfterAdapterNbases', 3]}.items():
+        output, _ = fx.run(f'cr4-{name}', ['--genomeDir', index, '--readFilesIn', cdna, barcode, '--runThreadN', 1,
+            '--soloType', 'CB_UMI_Simple', '--soloCBwhitelist', whitelist, '--soloUMIlen', 12,
+            '--soloCellFilter', 'None', '--clipAdapterType', 'CellRanger4', '--outSAMtype', 'SAM', *extra])
+        rows = [s.split('\t') for s in (output / 'Aligned.out.sam').read_text().splitlines() if not s.startswith('@')]
+        mapped = [r for r in rows if r[5] != '*']
+        bad = [(r[0], r[3], r[5]) for r in mapped if sam_mismatches(genome, r) != 0]
+        assert len(mapped) >= 35 and not bad, (name, len(mapped), bad[:5])
+        found[name] = len(mapped)
+    return found
+
+
+def check_twopass_stream(fx):
+    """STAR's 2nd pass opens the read files again: a FIFO hung forever, <(...) gave 0 reads with exit 0."""
+    reads = fx.root / 'twopass.fq'
+    fastq(reads, ['ACGT' * 20] * 4)
+    index = fx.root / 'index-input'
+    cat = 'type' if os.name == 'nt' else 'cat'
+    fx.run('twopass-command', ['--genomeDir', index, '--readFilesIn', reads, '--readFilesCommand', cat,
+                               '--twopassMode', 'Basic', '--runThreadN', 1, '--outSAMtype', 'None'])
+    found = {'command': 'mapped'}
+    if hasattr(os, 'mkfifo'):
+        fifo = fx.root / 'twopass.fifo'
+        os.mkfifo(fifo)
+        output = fx.root / 'twopass-fifo'
+        output.mkdir()
+        # nothing writes to the FIFO: the run must refuse it before opening it, or it hangs
+        result = run_fixture([str(fx.star), '--genomeDir', str(index), '--readFilesIn', str(fifo),
+                              '--twopassMode', 'Basic', '--runThreadN', '1', '--outSAMtype', 'None',
+                              '--outFileNamePrefix', str(output) + '/'], output / 'console.log', timeout=60)
+        assert result.returncode == 104 and 'not a regular file' in result.stdout, (result.returncode, result.stdout)
+        found['fifo'] = 104
+    return found
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--star', required=True)
@@ -249,7 +314,9 @@ def main():
     solo = solo_fixture(fx, random.Random(5150))
     checks = {'multigene_all': check_multigene(fx, solo), 'complex_homopolymer': check_homopolymer(fx, solo),
               'chimeric_no_overlap': check_chimeric(fx, random.Random(9142)),
-              'input_files': check_input_files(fx, random.Random(4171))}
+              'input_files': check_input_files(fx, random.Random(4171)),
+              'cr4_fixed_clip': check_cr4_fixed_clip(fx, random.Random(2718)),
+              'twopass_stream': check_twopass_stream(fx)}
     (root / 'result.json').write_text(json.dumps({'binary_sha256': hashlib.sha256(star.read_bytes()).hexdigest(),
                                                 'checks': checks, 'status': 'PASS'}, indent=2))
     print('PASS:', json.dumps(checks))

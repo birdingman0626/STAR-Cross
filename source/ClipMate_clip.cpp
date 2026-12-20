@@ -15,7 +15,7 @@ uint32 ClipMate::clip(uint64 &Lread, char *seqNum)
 		if (Lread>N) {
 			Lread -= N; // for 3p this is all
 			clippedN += N;
-			if (type==0) {//5p
+			if (type==0 || type==10) {//5p: Hamming, or CellRanger4, whose TSO clip below starts after these N bases
 				memmove(seqNum, seqNum+N, Lread);
 			};
 		} else {
@@ -64,7 +64,7 @@ uint32 ClipMate::clip(uint64 &Lread, char *seqNum)
     	if (Lread > NafterAd) {
     		Lread -= NafterAd;
     		clippedN += NafterAd;
-			if (type==0) {//5p. For 3p, no need to move sequence
+			if (type==0 || type==10) {//5p. For 3p, no need to move sequence
 				memmove(seqNum, seqNum+NafterAd, Lread);
 			};
     	} else {//0-length after clipping

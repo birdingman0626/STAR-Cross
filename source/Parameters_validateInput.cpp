@@ -173,6 +173,22 @@ void Parameters::validateTwoPass()
             errOut << "SOLUTION: re-run STAR with --genomeLoad NoSharedMemory ; this is the only option compatible with --twopassMode Basic .\n";
             exitWithError(errOut.str(),std::cerr, inOut->logMain, EXIT_CODE_PARAMETER, *this);
         };
+        // Pass 2 opens the read files again (twoPassRunPass1.cpp), which a stream cannot honor: STAR hung
+        // on a FIFO and mapped 0 reads from <(...) with exit code 0. --readFilesCommand is run again, so it may stream.
+        for (const auto &mateFiles : readFiles.names) {
+            for (const auto &name : mateFiles) {
+                struct stat st;
+                if (stat(name.c_str(), &st)!=0)
+                    continue; //missing files are reported when they are opened
+                if ((st.st_mode & S_IFMT)!=S_IFREG || name.rfind("/dev/",0)==0) {
+                    ostringstream errOut;
+                    errOut << "EXITING because of fatal INPUT FILE error: --twopassMode Basic reads the input twice, but read file " << name
+                           << " is not a regular file (a pipe, a process substitution or a device), so it can be read only once\n";
+                    errOut << "SOLUTION: save the reads to a file and give its name in --readFilesIn, or stream them through --readFilesCommand, which is run again for the 2nd pass\n";
+                    exitWithError(errOut.str(),std::cerr, inOut->logMain, EXIT_CODE_INPUT_FILES, *this);
+                };
+            };
+        };
         twoPass.yes=true;
         twoPass.dir=outFileNamePrefix+"_STARpass1/";
         sysRemoveDir (twoPass.dir);
