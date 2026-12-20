@@ -7,6 +7,7 @@
 #include <chrono>
 #include <algorithm>
 #include <cstring>
+#include <string_view>
 #include "ChunkInputPrefetcher.h"
 using namespace std;
 inline uint64 fastqReadOneLine(ifstream&,char*);
@@ -64,6 +65,63 @@ bool fastIgnoreLine(std::istream& in, std::streamsize count) {
 struct InputLock {
     std::lock_guard<std::mutex> lock{g_threadChunks.mutexInRead};
 };
+
+// Skips lines that hold only spaces, tabs and '\r'. False if such a line, one that starts with
+// whitespace, has anything else on it.
+bool skipBlankLines(std::istream& in) {
+    while (in.good()) {
+        const int c=in.peek();
+        if (c!=' ' && c!='\t' && c!='\r' && c!='\n') return true;
+        string line;
+        getline(in,line);
+        if (line.find_first_not_of(" \t\r")!=string::npos) return false;
+    }
+    return true;
+}
+
+// A read name without its leading @ and one mate suffix: /N or _N, .RN, or .N when another '.'
+// comes before it (SRR1.5.1, not SRR1.1, where the number is the read's); N is one digit.
+std::string_view mateName(std::string_view name) {
+    if (!name.empty() && (name[0]=='@' || name[0]=='>')) name.remove_prefix(1);
+    const size_t n=name.size();
+    if (n>=2 && name[n-1]>='0' && name[n-1]<='9') {
+        const char sep=name[n-2];
+        if (sep=='/' || sep=='_') return name.substr(0,n-2);
+        if (sep=='R' && n>=3 && name[n-3]=='.') return name.substr(0,n-3);
+        if (sep=='.' && name.substr(0,n-2).find('.')!=std::string_view::npos) return name.substr(0,n-2);
+    }
+    return name;
+}
+
+// STAR used to align mates whose files are out of step as wrong pairs, with exit code 0.
+void checkMateNames(Parameters& P, const string& name1, std::string_view nameN, uint64 imate) {
+    if (mateName(name1)==mateName(nameN)) return;
+    ostringstream errOut;
+    errOut << ERROR_OUT <<" EXITING because of FATAL ERROR in input reads: the names of mate 1 and mate " << imate+1
+           << " of read # " << P.iReadAll << " differ:\n" << name1 << "   vs   " << nameN << '\n'
+           << "SOLUTION: give the files of each mate in the same order, holding the same reads in the same order."
+           << " Names may differ only by a mate suffix: /1 /2, _1 _2, .R1 .R2, or .1 .2 after another '.'\n";
+    exitWithError(errOut.str(),std::cerr, P.inOut->logMain, EXIT_CODE_INPUT_FILES, P);
+}
+
+// STAR used to stop reading a file at a blank line with exit code 0, losing the reads after it
+// and, in a comma-separated list, the later files. Blank lines may now only end a file.
+// Returns true at the end of the input, false when the next file's FILE marker follows.
+bool skipBlankLinesAtFileEnd(Parameters& P) {
+    for (uint64 imate=0; imate<P.readNends; imate++) {
+        std::istream& in=P.inOut->readIn[imate];
+        const bool blankOnly=skipBlankLines(in);
+        const int next=in.peek();
+        if (!blankOnly || (next!=EOF && next!='F')) {
+            ostringstream errOut;
+            errOut << ERROR_OUT <<" EXITING because of FATAL ERROR in input reads: a blank line is followed by more reads in read file "
+                   << P.readFiles.names.at(imate).at(P.readFilesIndex) << '\n'
+                   << "SOLUTION: remove the blank lines from the file. Only the end of a file may hold blank lines.\n";
+            exitWithError(errOut.str(),std::cerr, P.inOut->logMain, EXIT_CODE_INPUT_FILES, P);
+        };
+    };
+    return !P.inOut->readIn[0].good() || P.inOut->readIn[0].peek()==EOF;
+}
 }
 
 namespace {
@@ -154,6 +212,8 @@ void copyFastqReadID(Parameters& P,char** chunkIn,ChunkSizes& chunkInSizeBytesTo
     const bool headerParsed=fastHeader(P.inOut->readIn[0], readID, headerExtra[0]);
     if (!headerParsed) P.inOut->readIn[0] >> readID;
     removeStringEndControl(readID);
+    string readName1;
+    if (P.readNends>1) readName1=readID;
     if (P.outSAMreadIDnumber) {
         readID="@"+to_string(P.iReadAll);
     };
@@ -164,6 +224,7 @@ void copyFastqReadID(Parameters& P,char** chunkIn,ChunkSizes& chunkInSizeBytesTo
             getline(P.inOut->readIn[imate], headerExtra[imate]);
         removeStringEndControl(headerExtra[imate]);
         const size_t comment = headerExtra[imate].find_first_of(" \t");
+        checkMateNames(P, readName1, std::string_view(headerExtra[imate]).substr(0, comment), imate);
         if (comment == string::npos) headerExtra[imate].clear();
         else headerExtra[imate].erase(0, comment);
     }
@@ -274,6 +335,7 @@ void startNextReadFile(Parameters& P,bool& newFile) {
     P.inOut->logMain << "Starting to map file # " << P.readFilesIndex<<"\n";
     for (uint64 imate=0; imate<P.readFiles.names.size(); imate++) {
         P.inOut->logMain << "mate " <<imate+1 <<":   "<<P.readFiles.names.at(imate).at(P.readFilesIndex) <<"\n";
+        if (imate>0) skipBlankLines(P.inOut->readIn[imate]);//mate 1 may have ended its file without them
         P.inOut->readIn[imate].ignore(numeric_limits<streamsize>::max(),'\n');
     };
     P.inOut->logMain<<flush;
@@ -326,10 +388,13 @@ void fillInputChunk(Parameters& P,char** chunkIn,std::array<uint64,MAX_N_MATES>&
             P.iReadAll++; //increment read number
             readFastaRecord(P,chunkIn,chunkInSizeBytesTotal);
 
-        } else if (nextChar==' ' || nextChar=='\n' || !P.inOut->readIn[0].good()) {//end of stream
-            {std::lock_guard<std::recursive_mutex> logLock(g_threadChunks.mutexLogMain);
-            P.inOut->logMain << "Thread #" <<iThread <<" end of input stream, nextChar="<<int(nextChar) <<endl;}
-            break;
+        } else if (nextChar==' ' || nextChar=='\t' || nextChar=='\r' || nextChar=='\n' || !P.inOut->readIn[0].good()) {
+            if (skipBlankLinesAtFileEnd(P)) {//end of stream
+                std::lock_guard<std::recursive_mutex> logLock(g_threadChunks.mutexLogMain);
+                P.inOut->logMain << "Thread #" <<iThread <<" end of input stream, nextChar="<<int(nextChar) <<endl;
+                break;
+            };//else the FILE marker of the next file follows
+            continue;
         } else {
             readFileMarker(P,newFile);
         };

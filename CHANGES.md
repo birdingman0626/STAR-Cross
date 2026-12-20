@@ -1,3 +1,12 @@
+STAR-Cross --- unreleased
+=========================
+**Behavior changes: input that lost reads now fails or is read in full**
+
+These are bugs inherited from upstream STAR 2.7.11b, documented in [DIVERGENCE.md](https://github.com/scverse/rustar-aligner/blob/main/DIVERGENCE.md) §4.7 to §4.9 of scverse/rustar-aligner. Each ended a run with exit code 0 and fewer reads, or wrong pairs, and nothing in the logs. `scripts/test_upstream_divergence.py` checks each case; input without blank lines whose mate names agree maps as before.
+* A blank line followed by more reads in a read file stops the run with exit code 104 and names the file. Before, STAR stopped reading at the blank line and mapped only the reads before it. Blank lines at the end of a file, including lines of spaces or a `\r\n`, are skipped and the next file of a comma-separated list is read; before, the later files were never read, and a `\r\n` blank line stopped the run with exit code 104.
+* Paired-end FASTQ mates whose names differ stop the run with exit code 104, naming both reads. Names may differ by one mate suffix: `/1` `/2`, `_1` `_2`, `.R1` `.R2`, or `.1` `.2` after another `.` (as in SRA's `SRR1.5.1`). Before, mate files out of step were aligned as wrong pairs: 0% uniquely mapped, exit code 0. This also covers the barcode read of a STARsolo run.
+* `--readFilesCommand` gets each read file name literally. Before, the name was put in double quotes in a shell script, so a `$`, a backtick or `$(...)` in it was expanded by the shell, and could run a command; in the SAM header step it was not quoted at all. On Windows, `%VAR%` in a name was expanded the same way.
+
 STAR-Cross --- 2026/12/19 ::: Upstream bug fixes and bounded sort memory
 ========================================================================
 Changes since the STAR-Cross 4fc60cb release (2026/12/05). With default options, successful runs produce the same alignments, junctions and Solo output as 4fc60cb; the options named below change output, and some failures exit with a different code.

@@ -1,6 +1,7 @@
 #include "Parameters.h"
 #include "streamFuns.h"
 #include "ErrorWarning.h"
+#include "shellWord.h"
 #include <fstream>
 #include <sys/stat.h>
 
@@ -86,9 +87,9 @@ void Parameters::openReadsFilesCommand(uint64 imate)
         };
 
         string fullCommand = "(echo FILE " + std::to_string(ifile) + " & "
-            + readFiles.commandString + "   \"" + readFiles.names[imate][ifile]
-            + "\") " + (ifile == 0 ? ">" : ">>") + " \"" + readFiles.inTmp.at(imate) + "\"";
-        inOut->logMain << "\n   readsCommand: " << fullCommand << endl;
+            + readFiles.commandString + "   " + shellWord(readFiles.names[imate][ifile], "STAR_READ_FILE")
+            + ") " + (ifile == 0 ? ">" : ">>") + " " + shellWord(readFiles.inTmp.at(imate), "STAR_READ_OUTPUT");
+        inOut->logMain << "\n   readsCommand: " << fullCommand << "   with STAR_READ_FILE=" << readFiles.names[imate][ifile] << endl;
         int sysRet = system(fullCommand.c_str());
         if (sysRet != 0) {
             ostringstream errOut;
@@ -135,11 +136,11 @@ void Parameters::writeReadsCommandScript(uint64 imate, const string &readsComman
         readsCommandFile << "#!" <<sysShell <<"\n";
     };
     readsCommandFile << "set -e\n"; // do not conceal an earlier input-command failure
-    readsCommandFile << "exec > \""<<readFiles.inTmp.at(imate)<<"\"\n" ; // redirect stdout to temp fifo files
+    readsCommandFile << "exec > " << shellWord(readFiles.inTmp.at(imate), "") << "\n" ; // redirect stdout to temp fifo files
 
     for (uint32 ifile=0; ifile<readFiles.N; ifile++) {
 
-        if ( system(("ls -lL " + readFiles.names[imate][ifile] + " > "+ outFileTmp+"/readFilesIn.info 2>&1").c_str()) !=0 )
+        if ( system(("ls -lL " + shellWord(readFiles.names[imate][ifile], "") + " > " + shellWord(outFileTmp+"/readFilesIn.info", "") + " 2>&1").c_str()) !=0 )
             warningMessage(" Could not ls " + readFiles.names[imate][ifile], std::cerr, inOut->logMain, *this);
 
         ifstream readFilesIn_info((outFileTmp+"/readFilesIn.info").c_str());
@@ -157,7 +158,7 @@ void Parameters::writeReadsCommandScript(uint64 imate, const string &readsComman
         };
 
         readsCommandFile <<"echo FILE "<< ifile << "\n";
-        readsCommandFile << readFiles.commandString <<"   "<< ("\""+readFiles.names[imate][ifile]+"\"") <<"\n";
+        readsCommandFile << readFiles.commandString <<"   "<< shellWord(readFiles.names[imate][ifile], "") <<"\n";
     };
 
     readsCommandFile.flush();

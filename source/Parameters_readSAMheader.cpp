@@ -1,5 +1,6 @@
 #include "Parameters.h"
 #include "ErrorWarning.h"
+#include "shellWord.h"
 #include <fstream>
 #include <sys/stat.h>
 
@@ -66,7 +67,7 @@ void Parameters::readSAMheader(const string commandString, const vector<string> 
     ifstream tmpFileIn;
     for (uint32 ii=0; ii<fileNames.size(); ii++) {
         remove(tmpFile.c_str());
-        string com1=commandString + "   " + fileNames.at(ii) + " > \"" + tmpFile + "\"";
+        string com1=commandString + "   " + shellWord(fileNames.at(ii), "STAR_READ_FILE") + " > " + shellWord(tmpFile, "STAR_READ_OUTPUT");
         const int status=system(com1.c_str());//synchronous: the command's own exit code
         if (status != 0) exitHeaderCommandFailed(*this, com1, status, errno);
         tmpFileIn.open(tmpFile);
@@ -94,7 +95,7 @@ void Parameters::readSAMheader(const string commandString, const vector<string> 
     ifstream tmpFifoIn;
     for (uint32 ii=0; ii<fileNames.size(); ii++) {
         // Same /bin/sh -c as system(), but in the foreground of a child we can wait for.
-        string com1=commandString + "   " + fileNames.at(ii) + " > " + tmpFifo;
+        string com1=commandString + "   " + shellWord(fileNames.at(ii), "") + " > " + shellWord(tmpFifo, "");
         char* spawnArgv[] = { const_cast<char*>("/bin/sh"), const_cast<char*>("-c"),
                               const_cast<char*>(com1.c_str()), (char*) NULL };
         pid_t pid=0;

@@ -4,10 +4,14 @@
   multigene_all       --soloUMIfiltering MultiGeneUMI_All drops a UMI seen in two genes (§1.2)
   complex_homopolymer CB_UMI_Complex rejects poly-C/G/T UMIs, not only poly-A (§1.6)
   chimeric_no_overlap old chimeric detection rejects a junction with no exon overlap (§1.9)
+  literal_file_names  --readFilesCommand gets read file names literally, $ and quotes included (§4.7)
+  blank_lines         blank lines may end a read file; reads after one fail the run (§4.8)
+  mate_names          mates whose names differ fail the run, apart from a mate suffix (§4.9)
 """
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import random
 import re
@@ -153,6 +157,84 @@ def check_chimeric(fx, rng):
     return expected
 
 
+def input_reads(output):
+    return next(int(s.split('|')[1]) for s in (output / 'Log.final.out').read_text().splitlines()
+                if 'Number of input reads' in s)
+
+
+def check_input_files(fx, rng):
+    genome = ''.join(rng.choices('ACGT', k=20000))
+    index = fx.index('input', {'chr1': genome}, [exon('chr1', 101, 400, 'g1')], 79)
+    records = lambda names: b''.join(
+        f'@{n}\n{genome[p:p+80]}\n+\n{"I"*80}\n'.encode() for n, p in
+        ((n, rng.randrange(0, len(genome) - 80)) for n in names))
+    reads = lambda first, n, suffix='': records(f'r{i}{suffix}' for i in range(first, first + n))
+    # cmd.exe has cat only where Git or Cygwin put it on PATH; type prints one file the same way
+    cat = 'type' if os.name == 'nt' else 'cat'
+
+    def run(name, files, extra=(), success=True):
+        paths = []
+        for mate in files:
+            names = []
+            for i, (file_name, data) in enumerate(mate):
+                path = fx.root / f'{name}-in' / file_name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
+                names.append(str(path))
+            paths.append(','.join(names))
+        output, result = fx.run(name, ['--genomeDir', index, '--readFilesIn', *paths, '--runThreadN', 1,
+                                       '--outSAMtype', 'None', *extra], expect_success=success)
+        if not success:
+            assert result.returncode == 104, (name, result.returncode, result.stdout)
+        return output, result
+
+    found = {}
+    # §4.7: STAR put the name in double quotes in a shell script, so $, ` and $( ) were expanded
+    # (a " cannot be tested: STAR's parameter parser, ParameterInfo.h, ends a quoted value there)
+    literal = "literal $HOME `id` $(echo x) %PATH% 'q.fq"
+    output, _ = run('literal-fastq', [[(literal, reads(0, 20))]], ['--readFilesCommand', cat])
+    found['fastq'] = input_reads(output)
+    sam = ''.join(f'r{i}\t4\t*\t0\t0\t*\t*\t0\t0\t{genome[i*90:i*90+80]}\t{"I"*80}\n' for i in range(20))
+    output, _ = run('literal-sam', [[(literal.replace('.fq', '.sam'), ('@CO\tx\n' + sam).encode())]],
+                    ['--readFilesCommand', cat, '--readFilesType', 'SAM', 'SE'])
+    found['sam'] = input_reads(output)
+    assert found == {'fastq': 20, 'sam': 20}, found
+
+    # §4.8: a blank line ended the file with exit 0; with two files the second was never read
+    _, result = run('blank-middle', [[('a.fq', reads(0, 50) + b'\n' + reads(50, 50))]], success=False)
+    assert 'blank line is followed by more reads' in result.stdout, result.stdout
+    _, result = run('blank-spaces-middle', [[('a.fq', reads(0, 50) + b'  \t\n' + reads(50, 50))]], success=False)
+    assert 'blank line is followed by more reads' in result.stdout, result.stdout
+    output, _ = run('blank-end-of-first-file', [[('a.fq', reads(0, 50) + b'\n\n'), ('b.fq', reads(50, 50))]],
+                    ['--readFilesCommand', cat])
+    found['two_files'] = input_reads(output)
+    output, _ = run('blank-crlf-end', [[('a.fq', reads(0, 50) + b'\r\n')]])
+    found['crlf_end'] = input_reads(output)
+    output, _ = run('blank-end-of-mate2-only', [[('a1.fq', reads(0, 30, '/1')), ('b1.fq', reads(30, 30, '/1'))],
+                                                [('a2.fq', reads(0, 30, '/2') + b'\n'), ('b2.fq', reads(30, 30, '/2'))]],
+                    ['--readFilesCommand', cat])
+    found['mate2_blank_end'] = input_reads(output)
+    assert found['two_files'] == 100 and found['crlf_end'] == 50 and found['mate2_blank_end'] == 60, found
+
+    # §4.9: mates out of step were aligned as wrong pairs with exit 0
+    _, result = run('mates-out-of-step', [[('1.fq', reads(0, 20, '/1'))], [('2.fq', reads(1, 20, '/2'))]], success=False)
+    assert 'the names of mate 1 and mate 2 of read # 1 differ' in result.stdout, result.stdout
+    _, result = run('mates-number-is-read', [[('1.fq', records(['SRR1.1']))], [('2.fq', records(['SRR1.2']))]],
+                    success=False)
+    pairs = {}
+    for name, (s1, s2) in {'slash': ('/1', '/2'), 'underscore': ('_1', '_2'), 'dotR': ('.R1', '.R2'),
+                            'sra': ('.1', '.2'), 'none': ('', ''),
+                            # only the comment differs, as in 10x/CASAVA (with trailing spaces) and SRA dumps
+                            'casava': (' 1:N:0:AACGTTCC+GGAGTACT  ', ' 2:N:0:AACGTTCC+GGAGTACT  '),
+                            'sra_length': (' length=28', ' length=91'), 'sra_comment': (' 1/1', ' 1/2')}.items():
+        prefix = 'SRR1.5' if name == 'sra' else 'r'
+        output, _ = run(f'mates-{name}', [[('1.fq', records(f'{prefix}{i}{s1}' for i in range(10)))],
+                                          [('2.fq', records(f'{prefix}{i}{s2}' for i in range(10)))]])
+        pairs[name] = input_reads(output)
+    assert set(pairs.values()) == {10}, pairs
+    return {**found, 'paired_suffixes': sorted(pairs)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--star', required=True)
@@ -166,7 +248,8 @@ def main():
     fx = Fixture(star, root)
     solo = solo_fixture(fx, random.Random(5150))
     checks = {'multigene_all': check_multigene(fx, solo), 'complex_homopolymer': check_homopolymer(fx, solo),
-              'chimeric_no_overlap': check_chimeric(fx, random.Random(9142))}
+              'chimeric_no_overlap': check_chimeric(fx, random.Random(9142)),
+              'input_files': check_input_files(fx, random.Random(4171))}
     (root / 'result.json').write_text(json.dumps({'binary_sha256': hashlib.sha256(star.read_bytes()).hexdigest(),
                                                 'checks': checks, 'status': 'PASS'}, indent=2))
     print('PASS:', json.dumps(checks))
