@@ -17,7 +17,6 @@ PairedReadMergeResult mergePairedRead(char* bases, size_t capacity,
         result.mateStart[1]=s1;
         if (o1<length1) memmove(bases+length0,bases+length0+1+o1,length1-o1);
     } else {
-        // Preserve the legacy in-place layout, including its temporary copy.
         if (length0>capacity-total)
             throw std::invalid_argument("paired-read merge scratch exceeds buffer capacity");
         result.mateStart[0]=s0;

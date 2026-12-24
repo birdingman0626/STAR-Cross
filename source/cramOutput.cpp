@@ -19,7 +19,7 @@ bool bamToCramReferenceless(const std::string &inBam, const std::string &outCram
         return false;
     };
 
-    samFile *out = sam_open(outCram.c_str(), "wc"); //"wc" = write CRAM
+    samFile *out = sam_open(outCram.c_str(), "wc");
     if (out==NULL) {
         sam_hdr_destroy(hdr);
         sam_close(in);
@@ -27,7 +27,6 @@ bool bamToCramReferenceless(const std::string &inBam, const std::string &outCram
         return false;
     };
 
-    // Referenceless CRAM: encode sequences verbatim, no external reference needed.
     hts_set_opt(out, CRAM_OPT_NO_REF, 1);
     if (P.runThreadN>1)
         hts_set_threads(out, P.runThreadN);
@@ -41,21 +40,21 @@ bool bamToCramReferenceless(const std::string &inBam, const std::string &outCram
             break;
         };
     };
-    if (r < -1) //sam_read1 returns -1 at EOF, < -1 on error
+    if (r < -1)
         ok = false;
 
     bam_destroy1(b);
     sam_hdr_destroy(hdr);
-    if (sam_close(in) < 0) //the BAM may not have been read completely: keep it
+    if (sam_close(in) < 0)
         ok = false;
     if (sam_close(out) < 0)
         ok = false;
 
     if (ok) {
-        remove(inBam.c_str()); //drop the intermediate BAM
+        remove(inBam.c_str());
         P.inOut->logMain << "CRAM conversion: " << inBam << " -> " << outCram << " (referenceless)\n" << std::flush;
     } else {
-        remove(outCram.c_str()); //failed conversion: drop partial CRAM, keep BAM
+        remove(outCram.c_str());
         warningMessage("CRAM conversion failed for "+inBam+" ; keeping BAM output.", std::cerr, P.inOut->logMain, P);
     };
     return ok;

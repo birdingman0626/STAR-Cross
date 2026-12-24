@@ -13,10 +13,10 @@ TEST_CASE("Transcriptome primary by read index is deterministic, in range and sp
             CHECK(pick == transcriptomePrimaryByReadIndex(777, read, n));
             ++hits[pick];
         }
-        for (int h : hits) // every alignment gets roughly its share
+        for (int h : hits)
             CHECK(h > 20000 / (int)n / 2);
     }
-    int differ = 0; // the seed changes the choice
+    int differ = 0;
     for (uint64_t read = 0; read < 1000; ++read)
         differ += transcriptomePrimaryByReadIndex(777, read, 4) != transcriptomePrimaryByReadIndex(778, read, 4);
     CHECK(differ > 500);

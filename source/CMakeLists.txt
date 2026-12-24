@@ -26,10 +26,8 @@ if(NOT STAR_HAS_CXX20_SPAN)
     message(FATAL_ERROR "STAR-Cross requires a C++20 compiler and standard library with std::span")
 endif()
 
-# Export compile_commands.json for LSP/IDE support (clangd, ccls)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-# ---------- Git commit hash for version string ----------
 find_package(Git QUIET)
 if(GIT_FOUND)
     execute_process(
@@ -53,7 +51,6 @@ set(STAR_VERSION_SCRIPT_ARGS
 # STAR-Cross is derived from the preserved upstream boundary b1edc12.
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/StarBuildOptions.cmake)
 
-# ---------- Options ----------
 option(STAR_LONG_READS "Build STARlong variant for long reads" OFF)
 option(STAR_POSIX_SHARED_MEM "Use POSIX rather than SysV shared memory (Unix only)" OFF)
 if(STAR_POSIX_SHARED_MEM AND WIN32)
@@ -122,7 +119,6 @@ else()
 endif()
 target_include_directories(star_sjdb_remap PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
-# ---------- Find or build zlib ----------
 find_package(ZLIB QUIET)
 if(NOT ZLIB_FOUND)
     message(STATUS "System zlib not found, building from source via FetchContent")
@@ -138,11 +134,9 @@ if(NOT ZLIB_FOUND)
     )
     FetchContent_MakeAvailable(zlib)
 
-    # Make zlib headers available
     set(ZLIB_INCLUDE_DIRS "${zlib_SOURCE_DIR}" "${zlib_BINARY_DIR}")
     set(ZLIB_LIBRARIES zlibstatic)
 
-    # Create an alias so ZLIB::ZLIB works
     if(NOT TARGET ZLIB::ZLIB)
         add_library(ZLIB::ZLIB ALIAS zlibstatic)
     endif()
@@ -150,16 +144,14 @@ endif()
 
 include(FetchContent)
 
-# ---------- cpp-httplib (header-only HTTP server) ----------
 FetchContent_Declare(httplib
     URL https://codeload.github.com/yhirose/cpp-httplib/tar.gz/refs/tags/v0.60.0
     URL_HASH SHA256=f8d6bc6e2a958f9f21bde11ca408bd987cdf91b99ed9fc63c3e4ea3439376e71
 )
-set(HTTPLIB_COMPILE OFF CACHE BOOL "" FORCE)   # keep header-only, no separate lib
+set(HTTPLIB_COMPILE OFF CACHE BOOL "" FORCE)
 set(HTTPLIB_REQUIRE_OPENSSL OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(httplib)
 
-# ---------- nlohmann/json (header-only JSON) ----------
 FetchContent_Declare(nlohmann_json
     URL https://codeload.github.com/nlohmann/json/tar.gz/refs/tags/v3.12.0
     URL_HASH SHA256=4b92eb0c06d10683f7447ce9406cb97cd4b453be18d7279320f7b2f025c10187
@@ -184,7 +176,6 @@ add_custom_command(
 )
 add_custom_target(generate_xxd DEPENDS "${PARAM_DEFAULT_XXD}")
 
-# ---------- HTSlib ----------
 option(USE_SYSTEM_HTSLIB "Use system-installed HTSlib instead of bundled" OFF)
 option(STAR_USE_LIBDEFLATE "Enable libdeflate in bundled HTSlib (requires installed development library)" OFF)
 
@@ -203,7 +194,6 @@ else()
 
 set(HTSLIB_DIR "${CMAKE_CURRENT_SOURCE_DIR}/htslib")
 set(HTSLIB_SOURCES
-    # Core htslib 1.24
     ${HTSLIB_DIR}/kfunc.c
     ${HTSLIB_DIR}/kstring.c
     ${HTSLIB_DIR}/bcf_sr_sort.c
@@ -231,7 +221,6 @@ set(HTSLIB_SOURCES
     ${HTSLIB_DIR}/thread_pool.c
     ${HTSLIB_DIR}/vcf.c
     ${HTSLIB_DIR}/vcfutils.c
-    # CRAM
     ${HTSLIB_DIR}/cram/cram_codecs.c
     ${HTSLIB_DIR}/cram/cram_decode.c
     ${HTSLIB_DIR}/cram/cram_encode.c
@@ -243,7 +232,6 @@ set(HTSLIB_SOURCES
     ${HTSLIB_DIR}/cram/open_trace_file.c
     ${HTSLIB_DIR}/cram/pooled_alloc.c
     ${HTSLIB_DIR}/cram/string_alloc.c
-    # htscodecs (bundled)
     ${HTSLIB_DIR}/htscodecs/htscodecs/arith_dynamic.c
     ${HTSLIB_DIR}/htscodecs/htscodecs/fqzcomp_qual.c
     ${HTSLIB_DIR}/htscodecs/htscodecs/htscodecs.c
@@ -280,9 +268,8 @@ if(DEFINED ZLIB_INCLUDE_DIRS)
 endif()
 
 if(MSVC)
-    # Force-include win32_compat.h before every htslib C source
     target_compile_options(hts PRIVATE /FI${HTSLIB_DIR}/win32_compat.h)
-    target_compile_options(hts PRIVATE /W0) # suppress warnings in third-party code
+    target_compile_options(hts PRIVATE /W0)
     target_compile_definitions(hts PRIVATE _CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_DEPRECATE _USE_MATH_DEFINES)
     # Stub headers for POSIX headers that don't exist on Windows
     target_include_directories(hts PRIVATE ${HTSLIB_DIR}/win32_stubs)
@@ -290,9 +277,8 @@ else()
     target_compile_options(hts PRIVATE -w)
 endif()
 
-endif() # USE_SYSTEM_HTSLIB
+endif()
 
-# ---------- STAR sources ----------
 set(STAR_SOURCES
     systemFunctions.cpp
     funPrimaryAlignMark.cpp
@@ -465,7 +451,6 @@ set(STAR_SOURCES
     webui/WebUI_report.cpp
 )
 
-# Prepend source directory
 list(TRANSFORM STAR_SOURCES PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/")
 
 # Write the version source now so the first build has it, then refresh it
@@ -488,15 +473,15 @@ add_dependencies(STAR generate_xxd star_version_info)
 
 target_include_directories(STAR PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
-    ${CMAKE_CURRENT_BINARY_DIR}  # for parametersDefault.xxd
+    ${CMAKE_CURRENT_BINARY_DIR}
 )
 
 # SYSTEM suppresses third-party compiler warnings. It is not a substitute for
 # auditing dependency vulnerabilities or documenting individual CodeQL alerts.
 target_include_directories(STAR SYSTEM PRIVATE
-    ${httplib_SOURCE_DIR}                # httplib.h (cpp-httplib)
-    ${nlohmann_json_SOURCE_DIR}/include  # nlohmann/json.hpp
-    ${HTSLIB_DIR}                        # bundled htslib headers
+    ${httplib_SOURCE_DIR}
+    ${nlohmann_json_SOURCE_DIR}/include
+    ${HTSLIB_DIR}
 )
 
 target_link_libraries(STAR PRIVATE hts ZLIB::ZLIB star_sjdb_remap)
@@ -505,8 +490,6 @@ if(STAR_ENABLE_CUDA)
     target_compile_definitions(STAR PRIVATE STAR_HAVE_CUDA_SEEDS=1)
 endif()
 
-# ---------- Compile-time defines ----------
-# Build date/place
 if(DEFINED ENV{SOURCE_DATE_EPOCH})
     string(TIMESTAMP BUILD_DATE "%Y-%m-%dT%H:%M:%S" UTC)
 else()
@@ -530,14 +513,12 @@ if(STAR_POSIX_SHARED_MEM)
     target_compile_definitions(STAR PRIVATE POSIX_SHARED_MEM)
 endif()
 
-# ---------- Platform-specific settings ----------
 if(MSVC)
     target_compile_definitions(STAR PRIVATE
         _CRT_SECURE_NO_WARNINGS
         _CRT_NONSTDC_NO_DEPRECATE
     )
 
-    # OpenMP
     find_package(OpenMP REQUIRED)
     target_link_libraries(STAR PRIVATE OpenMP::OpenMP_CXX)
 
@@ -547,7 +528,6 @@ if(MSVC)
         set(STAR_RUNTIME_DLLS "${_CLANG_BIN_DIR}/libomp.dll" CACHE INTERNAL "")
     endif()
 
-    # AVX2 SIMD
     if(STAR_USE_AVX2)
         target_compile_options(STAR PRIVATE /arch:AVX2)
     endif()
@@ -556,15 +536,13 @@ if(MSVC)
         target_compile_options(STAR PRIVATE /WX)
     endif()
 
-    # General MSVC-compatible flags (work on both cl.exe and clang-cl)
     target_compile_options(STAR PRIVATE
         /W4 /EHsc /bigobj
-        /wd4244 /wd4267 /wd4100 /wd4389 /wd4018 /wd4456 /wd4457  # suppress noisy warnings in upstream code
+        /wd4244 /wd4267 /wd4100 /wd4389 /wd4018 /wd4456 /wd4457
     )
 
-    # Flags specific to cl.exe (not supported by clang-cl)
     if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
-        target_compile_options(STAR PRIVATE /MP)      # Parallel compilation (Ninja already parallelizes)
+        target_compile_options(STAR PRIVATE /MP)
         target_compile_options(STAR PRIVATE $<$<NOT:$<CONFIG:Debug>>:/GL>)
         target_link_options(STAR PRIVATE $<$<NOT:$<CONFIG:Debug>>:/LTCG>)
     elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
@@ -577,7 +555,6 @@ if(MSVC)
     target_link_options(STAR PRIVATE /DEBUG)
 
 
-    # Link Windows libraries needed by wincompat.h
     target_link_libraries(STAR PRIVATE psapi ws2_32)
 
     # Increase stack size to 16MB (STAR uses large stack arrays for read processing)
@@ -585,7 +562,6 @@ if(MSVC)
     target_link_options(STAR PRIVATE /STACK:16777216)
 
 else()
-    # GCC / Clang
     target_compile_options(STAR PRIVATE -pipe -Wall -Wextra -Wno-register)
     if(STAR_WARNINGS_AS_ERRORS)
         target_compile_options(STAR PRIVATE -Werror)
@@ -637,7 +613,6 @@ else()
 
 endif()
 
-# ---------- Testing ----------
 enable_testing()
 # Compares against the commit checked out when the test runs, so a binary that
 # missed a rebuild after a commit fails here.
@@ -651,7 +626,6 @@ if(STAR_BUILD_TESTS)
     add_subdirectory(${CMAKE_SOURCE_DIR}/../test ${CMAKE_BINARY_DIR}/test)
 endif()
 
-# ---------- Install & Packaging ----------
 install(TARGETS STAR RUNTIME DESTINATION bin COMPONENT STAR)
 if(USE_SYSTEM_HTSLIB)
     set(STAR_HTSLIB_VERSION "${HTS_VERSION}")
@@ -690,12 +664,10 @@ endif()
 
 # Bundle runtime DLLs alongside the binary for Windows release packaging
 if(WIN32)
-    # Copy runtime DLLs next to STAR.exe after build (for local testing)
     add_custom_command(TARGET STAR POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E echo "Bundling runtime DLLs..."
     )
 
-    # clang-cl OpenMP runtime
     if(DEFINED STAR_RUNTIME_DLLS)
         foreach(_dll ${STAR_RUNTIME_DLLS})
             if(EXISTS "${_dll}")

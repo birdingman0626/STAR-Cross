@@ -14,19 +14,18 @@ public:
     ParametersSolo &pSolo;    
 
     
-    uint32 homoPolymer[4];//homopolymer constants
-    uint32 homoPolymerL=0;//UMI length the constants were built for; 0 until known (CB_UMI_Complex)
+    uint32 homoPolymer[4];
+    uint32 homoPolymerL=0;
     std::string cbSeq, umiSeq, cbQual, umiQual, bSeq, bQual;
-    std::vector<std::string> bStrings; //barcode strings from SAM tags
+    std::vector<std::string> bStrings;
     std::string cbSeqCorrected;
-    BarcodeHint hint; //precomputed whitelist lookup for the next read, used only if its key matches
+    BarcodeHint hint;
     uint64 umiB;
-    int32 cbMatch;//-1: no match, 0: exact, 1: 1 match with 1MM, >1: # of matches with 1MM
-    int32 umiCheck;//umi check status
-    std::string cbMatchString;//CB matches and qualities
-    std::vector<uint64> cbMatchInd;//matches
+    int32 cbMatch;
+    int32 umiCheck;
+    std::string cbMatchString;
+    std::vector<uint64> cbMatchInd;
     std::vector<uint32> cbReadCountExact;
-    //map <uint32,uint32> cbReadCountMap;//count read per CB for no WL
 
     std::array<uint64,256> qualHist;
     SoloReadBarcodeStats stats;
@@ -39,7 +38,6 @@ public:
     void matchCBtoWL(std::string &cbSeq1, std::string &cbQual1, std::vector<uint64> &cbWL, int32 &cbMatch1, std::vector<uint64> &cbMatchInd1, std::string &cbMatchString1);
     bool convertCheckUMI();
     void setHomoPolymer(uint32 umiLength);
-    //getCBandUMI steps (SoloReadBarcode_getCBandUMI.cpp)
     std::string samTagValue(const std::string &attributes, const std::string &tag, const char *what, const char *option, const char *readName);
     void barcodeFromSAMtags(const std::string &readNameExtraIn, const char *readName);
     void checkBarcodeLength(const char *readName);

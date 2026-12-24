@@ -5,27 +5,26 @@ using namespace std;
 inline char* findChar(char *arr, char c);
 
 void ClipMate::clipChunk(char *chArr, uint64 chSize)
-{//clipping adapters from a chunk of reads
-    if (type != 10) //type=10 for CellRanger4 5' clipping.
+{
+    if (type != 10)
         return;
     
     char *chA1 = chArr;
-    bool chGood = true; //=true after teh end of the chunk
-    while (chGood) {//cycle over all
+    bool chGood = true;
+    while (chGood) {
         
-        int dbN1 = cr4->dbN; //maybe changed to a smaller value in the loop
+        int dbN1 = cr4->dbN;
         int idb = 0;
         for ( ; idb<cr4->dbN; idb++) {
-            chA1 = findChar(chA1, '\n')+1; //skip read name
+            chA1 = findChar(chA1, '\n')+1;
             
             char *chA2 = findChar(chA1, '\n');
             uint32 rL = (uint32) (chA2-chA1);
             cr4->fillOneSeq(idb, chA1, rL);
             
-            cr4->storeClip[idb] = (uint8*) (chA2+1);//store the position of "+" character - we will record the clipped length there
+            cr4->storeClip[idb] = (uint8*) (chA2+1);
             
-            //before the next one    
-            chA1 = chA2 + 3 + rL + 1; //start of the next read: skip \n+\n, quality=read lengt, \n
+            chA1 = chA2 + 3 + rL + 1;
             if (chA1 > chArr+chSize) {
                 chGood = false;
                 dbN1 = idb+1;
@@ -35,7 +34,7 @@ void ClipMate::clipChunk(char *chArr, uint64 chSize)
 
         cr4->align((uint8_t*) adSeqNum.data(), adSeqNum.size(), dbN1);
 
-        for (int idb=0; idb<dbN1; idb++) {//store results
+        for (int idb=0; idb<dbN1; idb++) {
             int L = cr4->alignRes[idb].endLocationTarget+1;
             int S = cr4->alignRes[idb].score;
             
@@ -55,8 +54,8 @@ void ClipMate::clipChunk(char *chArr, uint64 chSize, const std::function<bool(co
     clipCodes.clear();
     clipStore.clear();
     char *chA1 = chArr;
-    while (true) {//same read walk as clipChunk above
-        chA1 = findChar(chA1, '\n')+1; //skip read name
+    while (true) {
+        chA1 = findChar(chA1, '\n')+1;
         char *chA2 = findChar(chA1, '\n');
         uint32 rL = (uint32) (chA2-chA1);
         size_t at = clipCodes.size();
@@ -79,7 +78,7 @@ void ClipMate::clipChunk(char *chArr, uint64 chSize, const std::function<bool(co
         clipChunk(chArr, chSize);
         return;
     };
-    for (size_t i=0; i<clipStore.size(); i++) {//store results
+    for (size_t i=0; i<clipStore.size(); i++) {
         int L1 = clipResults[2*i+1]+1;
         int S = clipResults[2*i];
         bool L0 = S<20 || (S==20 && L1>26) || (S==21 && L1>30);
@@ -88,7 +87,7 @@ void ClipMate::clipChunk(char *chArr, uint64 chSize, const std::function<bool(co
 };
 
 inline char* findChar(char *arr, char c)
-{//find character in a character array. No check for out of boundary.
+{
     char* cArr=arr;
     while (*cArr != c)
         ++cArr;

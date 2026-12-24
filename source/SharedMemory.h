@@ -113,7 +113,6 @@ public:
             return _needsAllocation;
         };
 
-        // the owner is the first one that created the named shared memory segment
         bool IsAllocator() const
         {
             return _isAllocator;

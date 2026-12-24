@@ -18,11 +18,11 @@ BEGIN {
     ################################
 
     OFS="\t";
-    s=0;  # sequence start in super-contig
-    c=""; # current chr name
-    Seq=""; # chr sequence
+    s=0;
+    c="";
+    Seq="";
 
-    for (ii=1; ii<=60; ii++) P=P "N"; # N-padding string
+    for (ii=1; ii<=60; ii++) P=P "N";
 
     print ">" scName > fShortOut;
 
@@ -31,9 +31,8 @@ BEGIN {
         if (substr($1,1,1)==">")
         {# new chr
            chrFinish();
-           # start new chr
-           c=substr($1,2); # chr name
-           l=0;            # chr length
+           c=substr($1,2);
+           l=0;
            Seq="";
            print c,s > fChrStartOut;
         } else
@@ -65,7 +64,7 @@ function chrFinish()
            } else if (l>0)
            {#short chr
                printf Seq P > fShortOut;
-               S[c]=s;         # chr start in contig
+               S[c]=s;
                s+=l+pN;
            };
 };

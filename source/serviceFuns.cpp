@@ -173,29 +173,15 @@ inline int splitString(const std::string &s, char delim, std::vector<std::string
         maxL=max(maxL, (int)item.size());
         elems.push_back(item);
     };
-    return maxL;//returns max string size
+    return maxL;
 };
-
-/*
- * std::vector<std::string>  splitString(const std::string &s, char delim) {
-    std::stringstream ss(s);
-    std::string item;
-    std::vector<std::string> elems;
-    while (std::getline(ss, item, delim)) {
-        elems.push_back(item);
-    };
-    return elems;
-};
-*/
 
 template <class argType>
 inline uint32 binarySearch1(argType x, argType *X, uint32 N) {
-    //binary search in the sorted list
-    //check the boundaries first
     if (x>X[N-1] || x<X[0]) return (uint32) -1;
 
     uint32 i1=0, i2=N-1, i3=N/2;
-    while (i2>i1+1) {//binary search
+    while (i2>i1+1) {
         i3=(i1+i2)/2;
         if (X[i3]>x) {
             i2=i3;
@@ -204,32 +190,29 @@ inline uint32 binarySearch1(argType x, argType *X, uint32 N) {
         };
     };
 
-    while (i1<N-1 && x==X[i1+1]) ++i1; //go forward to check for equals
+    while (i1<N-1 && x==X[i1+1]) ++i1;
     return i1;
 };
 
 template <class argType>
 inline bool binarySearch_leLeft(argType x, argType *X, uint32 N, uint32 & i1) {
-    //binary search in the sorted list
-    //Retrun false if x is outside of X[0], X[N-1]
-    //Return i1 = index of the element which is <= x, the leftmost element if equal.
     
     if (x>X[N-1] || x<X[0]) 
         return false;
 
     i1=0;
     uint32 i2=N-1, i3=N/2;
-    while (i2>i1+1) {//binary search
+    while (i2>i1+1) {
         i3=(i1+i2)/2;
         if (X[i3]>x) {
             i2=i3;
-        } else {// X[i3] <= x
+        } else {
             i1=i3;
         };
     };
 
     while (i1>0 && x==X[i1-1]) 
-        --i1; //go left to check for equals
+        --i1;
         
     return true;
 };
@@ -237,9 +220,6 @@ inline bool binarySearch_leLeft(argType x, argType *X, uint32 N, uint32 & i1) {
 
 template <class argType>
 inline int32 binarySearch1a(argType x, const argType *X, int32 N) {
-    //binary search in the sorted list
-    //check the boundaries first
-    //1a returns the last X element that is <= x
 
     if (x>X[N-1]) {
         return N-1;
@@ -248,7 +228,7 @@ inline int32 binarySearch1a(argType x, const argType *X, int32 N) {
     };
 
     int32 i1=0, i2=N-1, i3=N/2;
-    while (i2>i1+1) {//binary search
+    while (i2>i1+1) {
         i3=(i1+i2)/2;
         if (X[i3]>x) {
             i2=i3;
@@ -258,18 +238,13 @@ inline int32 binarySearch1a(argType x, const argType *X, int32 N) {
     };
 
     while (i1<N-1 && x==X[i1+1]) 
-        ++i1; //go forward to check for equals
+        ++i1;
     return i1;
 };
 
 template <class argType>
 inline int32 binarySearch1b(argType x, argType *X, int32 N)
 {
-    //binary search in the sorted list
-    //check the boundaries first
-    //1b returns the first X element that is >= x
-    //X are all distinct
-    //if x>X[N-1], -1 is returned
 
     if (x>X[N-1]) {
         return -1;
@@ -278,7 +253,7 @@ inline int32 binarySearch1b(argType x, argType *X, int32 N)
     };
 
     int32 i1=0, i2=N-1, i3=N/2;
-    while (i2>i1+1) {//binary search
+    while (i2>i1+1) {
         i3=(i1+i2)/2;
         if (X[i3]>=x) {
             i2=i3;
@@ -292,17 +267,13 @@ inline int32 binarySearch1b(argType x, argType *X, int32 N)
 
 template <class argType>
 inline int64 binarySearchExact(argType x, argType *X, uint64 N) {
-    //binary search in the sorted list
-    //check the boundaries first
-    //returns -1 if no match found
-    //if X are not all distinct, no guarantee which element is returned
 
     if (x>X[N-1] || x<X[0])
         return -1;
 
 
     int32 i1=0, i2=N-1, i3=N/2;
-    while (i2>i1+1) {//binary search
+    while (i2>i1+1) {
         i3=(i1+i2)/2;
         if (X[i3]>=x) {
             i2=i3;

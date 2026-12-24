@@ -16,23 +16,23 @@ class SeedBatchExecutor;
 void fillInputChunk(Parameters& P,char** chunkIn,std::array<uint64,MAX_N_MATES>& chunkInSizeBytesTotal,
                     std::vector<std::string>& headerExtra,bool& newFile,int iThread,bool& noReadsLeft,uint64& iChunkIn);
 
-class ReadAlignChunk {//chunk of reads and alignments
+class ReadAlignChunk {
 public:
     Parameters& P;
     ReadAlign* RA;
     PhaseSeconds<ChunkPhase> phaseSeconds;
-    unsigned cpuWarmupChunks=0; //chunks mapped on the CPU path while the device index was uploading
-    double inputLockHeldSeconds=0; //time this worker held the input mutex
-    uint64 cpuWarmupReads=0; //reads in those chunks mapped before the device path took over
-    SeedBatchExecutor* seedBatch=nullptr; //borrowed for one joined mapping pass
-    std::shared_ptr<void> mapBuffers; //batch buffers kept across mapChunk calls (see ReadAlignChunk_mapChunk.cpp)
+    unsigned cpuWarmupChunks=0;
+    double inputLockHeldSeconds=0;
+    uint64 cpuWarmupReads=0;
+    SeedBatchExecutor* seedBatch=nullptr;
+    std::shared_ptr<void> mapBuffers;
 
     Transcriptome *chunkTr;
 
-    char **chunkIn; //space for the chunk of input reads
+    char **chunkIn;
     std::array<uint64, MAX_N_MATES> chunkInSizeBytesTotal;    
     
-    char *chunkOutBAM, *chunkOutBAM1;//space for the chunk of output SAM
+    char *chunkOutBAM, *chunkOutBAM1;
     OutSJ *chunkOutSJ, *chunkOutSJ1;
 
     std::unique_ptr<BAMoutput> chunkOutBAMcoord, chunkOutBAMunsorted, chunkOutBAMquant;
@@ -43,10 +43,10 @@ public:
     std::string chunkOutBAMfileName;
 
     bool noReadsLeft;
-    uint64 iChunkIn; //current chunk # as read from .fastq
-    uint64 iChunkOutSAM; //current chunk # writtedn to Aligned.out.sam
-    int iThread; //current thread
-    uint64 chunkOutBAMtotal; //total number of bytes in the write buffer
+    uint64 iChunkIn;
+    uint64 iChunkOutSAM;
+    int iThread;
+    uint64 chunkOutBAMtotal;
 
     ReadAlignChunk(Parameters& Pin, Genome &genomeIn, Transcriptome *TrIn, int iChunk);
     void processChunks();
@@ -58,7 +58,6 @@ public:
 
     Genome &mapGen;
 private:
-    //mapChunk steps (ReadAlignChunk_mapChunk.cpp)
     void clipChunkMates(SeedBatchExecutor* batch);
     void flushChunkSAM(bool lastRead);
     void collapseChunkSJ(OutSJ *sj, const char *name, bool lastRead);

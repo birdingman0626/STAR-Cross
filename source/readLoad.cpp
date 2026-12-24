@@ -14,7 +14,7 @@ namespace {
 struct ChunkLines {
     istream& is;
     FixedInputBuf* buf;
-    std::streamsize count=0; // what gcount() would report for the last getline
+    std::streamsize count=0;
     explicit ChunkLines(istream& s):is(s),buf(dynamic_cast<FixedInputBuf*>(s.rdbuf())) {}
     int peek() {
         if (buf && is.good() && buf->current()<buf->end()) return (unsigned char)*buf->current();
@@ -23,7 +23,7 @@ struct ChunkLines {
     void getline(char* dst, std::streamsize n) {
         if (buf && is.good() && n>1) {
             char* c=buf->current();
-            const size_t limit=std::min<size_t>(buf->end()-c, size_t(n-1)); // newline must come before n-1 stored chars
+            const size_t limit=std::min<size_t>(buf->end()-c, size_t(n-1));
             if (const void* nl=std::memchr(c,'\n',limit)) {
                 const size_t k=static_cast<const char*>(nl)-c;
                 std::memcpy(dst,c,k); dst[k]=0;
@@ -33,7 +33,7 @@ struct ChunkLines {
         }
         is.getline(dst,n); count=is.gcount();
     }
-    void getCharAndSkipOne(char& ch) { // is.get(ch); is.ignore();
+    void getCharAndSkipOne(char& ch) {
         if (buf && is.good() && buf->end()-buf->current()>=2) {
             char* c=buf->current(); ch=c[0]; buf->advanceTo(c+2);
             return;
@@ -45,20 +45,17 @@ struct ChunkLines {
 int readLoad(istream& readInStream, Parameters& P, uint64& Lread, uint64& LreadOriginal, \
             char* readName, char* Seq, char* SeqNum, char* Qual, vector<ClipMate> &clipOneMate, \
             uint64 &iReadAll, uint32 &readFilesIndex, char &readFilter, string &readNameExtra)
-{//load one read from a stream
+{
     int readFileType=0;
 
     ChunkLines in(readInStream);
     const int first=in.peek();
     if (first!='@' && first!='>')
-        return -1; //end of the stream
+        return -1;
 
-    // Read header line directly into readName buffer, then parse fields with char* arithmetic
-    // This avoids std::string + istringstream heap allocations per read
     static thread_local char line1buf[DEF_readNameLengthMax + 256];
     in.getline(line1buf, sizeof(line1buf));
 
-    // Parse readName (first token)
     char *p = line1buf;
     char *dst = readName;
     while (*p && *p != ' ' && *p != '\t' && *p != '\n' && *p != '\r' && dst - readName < (int)DEF_readNameLengthMax - 1)
@@ -72,7 +69,6 @@ int readLoad(istream& readInStream, Parameters& P, uint64& Lread, uint64& LreadO
         exitWithError(errOut.str(),std::cerr, P.inOut->logMain, EXIT_CODE_INPUT_FILES, P);
     };
 
-    // Parse iReadAll, readFilter, readFilesIndex from remaining fields
     while (*p == ' ' || *p == '\t') ++p;
     iReadAll = (uint64)strtoull(p, &p, 10);
     while (*p == ' ' || *p == '\t') ++p;
@@ -81,13 +77,12 @@ int readLoad(istream& readInStream, Parameters& P, uint64& Lread, uint64& LreadO
     readFilesIndex = (uint32)strtoul(p, &p, 10);
     while (*p == ' ' || *p == '\t') ++p;
 
-    // Rest of line is readNameExtra
     char *extraStart = p;
     char *extraEnd = p;
     while (*extraEnd && *extraEnd != '\n' && *extraEnd != '\r') ++extraEnd;
     readNameExtra.assign(extraStart, extraEnd - extraStart);
 
-    in.getline(Seq,DEF_readSeqLengthMax+1); //extract sequence
+    in.getline(Seq,DEF_readSeqLengthMax+1);
 
     Lread=in.count-1;
 
@@ -108,17 +103,17 @@ int readLoad(istream& readInStream, Parameters& P, uint64& Lread, uint64& LreadO
 
     convertNucleotidesToNumbers(Seq,SeqNum,Lread);
     
-    if (readName[0]=='@') {//fastq format: read the '+' line
+    if (readName[0]=='@') {
         readFileType=2;
-        in.getCharAndSkipOne(clipOneMate[0].clippedInfo); //clip info char (used if clipChunk is activated, only 5' for now), then \n
+        in.getCharAndSkipOne(clipOneMate[0].clippedInfo);
     };
 
-    clipOneMate[0].clip(Lread, SeqNum); //5p clip
-    clipOneMate[1].clip(Lread, SeqNum); //3p clip
+    clipOneMate[0].clip(Lread, SeqNum);
+    clipOneMate[1].clip(Lread, SeqNum);
 
-    if (readName[0]=='@') {//fastq format, read qualities
-        in.getline(Qual,DEF_readSeqLengthMax);//read qualities
-        if ((uint64) in.count != LreadOriginal+1) {//inconsistent read sequence and quality
+    if (readName[0]=='@') {
+        in.getline(Qual,DEF_readSeqLengthMax);
+        if ((uint64) in.count != LreadOriginal+1) {
             ostringstream errOut;
             errOut << "EXITING because of FATAL ERROR in reads input: quality string length is not equal to sequence length\n";
             errOut << readName <<'\n'<< Seq <<'\n'<< Qual <<'\n'<< "SOLUTION: fix your fastq file\n";
@@ -136,20 +131,19 @@ int readLoad(istream& readInStream, Parameters& P, uint64& Lread, uint64& LreadO
             };
         };
     
-    } else if (readName[0]=='>') {//fasta format, assign Qtop to all qualities
+    } else if (readName[0]=='>') {
         readFileType=1;
         for (uint64 ii=0;ii<LreadOriginal;ii++) 
             Qual[ii]='A';
         Qual[LreadOriginal]=0;
-    } else {//wrong header
+    } else {
         ostringstream errOut;
         errOut <<"Unknown reads file format: header line does not start with @ or > : "<< readName<<"\n";
         exitWithError(errOut.str(),std::cerr, P.inOut->logMain, EXIT_CODE_INPUT_FILES, P);
     };
 
-    //trim read name TODO this is needed only for one mate
     for (uint64 ii=0; ii<P.readNameSeparatorChar.size(); ii++) {
-        char* pSlash=strchr(readName,P.readNameSeparatorChar.at(ii)); //trim everything after ' '
+        char* pSlash=strchr(readName,P.readNameSeparatorChar.at(ii));
         if (pSlash!=NULL) *pSlash=0;
     };
     return readFileType;

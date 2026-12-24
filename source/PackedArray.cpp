@@ -14,7 +14,6 @@ PackedArray::PackedArray(const PackedArray& other) : PackedArray() {
 
 PackedArray& PackedArray::operator=(const PackedArray& other) {
     if (this == &other) return *this;
-    // Releasing an owner here could invalidate the source borrowed view.
     if (storage) throw std::logic_error("Cannot overwrite PackedArray owner with borrowed view");
     bitRecMask=other.bitRecMask; wordCompLength=other.wordCompLength;
     wordLength=other.wordLength; length=other.length; lengthByte=other.lengthByte;
@@ -58,7 +57,7 @@ void PackedArray::writePacked( uint64 jj, uint64 x) {
    uint64 S=b%8LLU;
 
    x = x << S;
-   uint64 a1 = loadUintLE(charArray+B); // little-endian byte stream (native load on LE)
+   uint64 a1 = loadUintLE(charArray+B);
    a1 = ( a1 & ~(bitRecMask<<S) ) | x;
    storeUintLE(charArray+B, a1);
 };
@@ -74,7 +73,7 @@ void PackedArray::allocateArray() {
         throw std::logic_error("PackedArray already owns storage");
     storage=makeUninitArray<char>(lengthByte);
     charArray=storage.get();
-    adviseHugePages(charArray,lengthByte); // before the first write below
+    adviseHugePages(charArray,lengthByte);
     memset(charArray+lengthByte-sizeof(uint64),0,sizeof(uint64));//set the last 8 bytes to zero, since some of them may lnever be written
 };
 

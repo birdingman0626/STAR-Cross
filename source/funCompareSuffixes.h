@@ -20,28 +20,27 @@ struct CompareSuffixes {
         const char *gb=((G-7LLU)+b) - 8*wordStart;
 
         for (uint64 jj=0; jj+wordStart < L; jj++) {
-            uint64 va=loadUintLE(ga-8*jj); // little-endian 8-byte load (native on LE)
+            uint64 va=loadUintLE(ga-8*jj);
             uint64 vb=loadUintLE(gb-8*jj);
 
-            if (has5(va) && has5(vb)) {//there is 5 in the sequence - only compare bytes before 5
-                for (int ii=7;ii>=0;ii--) {//extract byte ii via shift: portable regardless of host byte order
+            if (has5(va) && has5(vb)) {
+                for (int ii=7;ii>=0;ii--) {
                     uchar va1=(uchar)((va>>(8*ii))&0xffLLU);
                     uchar vb1=(uchar)((vb>>(8*ii))&0xffLLU);
                     if (va1>vb1) {
                         return 1;
                     } else if (va1<vb1) {
                         return -1;
-                    } else if (va1==5) {//va=vb at the end of chr
-                        return a>b ? -1 : 1;//anti-stable order, since indexes are sorted in the reverse order
+                    } else if (va1==5) {
+                        return a>b ? -1 : 1;
                     };
                 };
-            } else if (va!=vb) {//no 5, simple comparison
+            } else if (va!=vb) {
                 return va>vb ? 1 : -1;
             };
         };
 
-        //suffixes are equal up to L, simply compare the indexes
-        return a>b ? -1 : 1;//anti-stable order, since indexes are sorted in the reverse order
+        return a>b ? -1 : 1;
     };
     bool operator()(uint64 a, uint64 b) const {
         return a!=b && compare(a,b)<0;

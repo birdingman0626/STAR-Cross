@@ -11,7 +11,6 @@
 // One producer serves bounded requests from persistent logical mapping workers.
 // Each caller waits for completion before reading/reusing its own chunk buffer.
 class ChunkInputDispatcher {
-    // Lives on the caller's stack until the producer marks it done.
     struct Request {
         std::function<void()> read;
         std::exception_ptr error;
@@ -60,9 +59,9 @@ public:
             changed.wait(lock,[this]{return closing || requests.size()<capacity;});
             if (closing) throw std::logic_error("input dispatcher is closed");
             requests.push_back(&request);changed.notify_all();
-            changed.wait(lock,[&request]{return request.done;}); // queued requests run even after finish()
+            changed.wait(lock,[&request]{return request.done;});
         }
-        if (request.error) std::rethrow_exception(request.error); // exceptions reach the requesting worker
+        if (request.error) std::rethrow_exception(request.error);
     }
     void finish() {
         {std::lock_guard<std::mutex> lock(mutex);closing=true;changed.notify_all();}

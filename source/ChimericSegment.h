@@ -7,16 +7,16 @@
 #include "ParametersChimeric.h"
 
 class ChimericSegment
-{//
+{
     public:
         Parameters &P;
         ParametersChimeric &pCh;
 
-        Transcript  &align;     //alignment
-        uint64 roS,roE,str;     //start/end/strand in original read coordinates
+        Transcript  &align;
+        uint64 roS,roE,str;
 
-        ChimericSegment(Parameters &Pin, Transcript &alignIn); //allocate
-        bool segmentCheck();//check if chimeric segment is good
+        ChimericSegment(Parameters &Pin, Transcript &alignIn);
+        bool segmentCheck();
     private:
 };
 

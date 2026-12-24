@@ -7,7 +7,7 @@
 
 class SoloRead {
 public:
-    SoloReadBarcode *readBar=nullptr; //borrowed views of per-read owners below
+    SoloReadBarcode *readBar=nullptr;
     SoloReadFeature **readFeat=nullptr;
     
     SoloRead(Parameters &Pin, int32 iChunkIn);

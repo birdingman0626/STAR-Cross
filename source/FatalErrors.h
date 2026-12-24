@@ -23,7 +23,7 @@ public:
     ~FatalErrorScope();
     FatalErrorScope(const FatalErrorScope&) = delete;
     FatalErrorScope& operator=(const FatalErrorScope&) = delete;
-    static FatalErrorAction current(); // this thread's setting
+    static FatalErrorAction current();
 private:
     FatalErrorAction previous;
 };

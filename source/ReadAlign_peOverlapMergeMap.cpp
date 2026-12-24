@@ -4,39 +4,35 @@
 using namespace std;
 void ReadAlign::peOverlapMergeMap() {
 
-    if (!P.peOverlap.yes || P.readNmates!=2 ) {//no peOverlap //not readNends: this is alignment
+    if (!P.peOverlap.yes || P.readNmates!=2) {
         peOv.yes=false;
         return;
     };
 
 
-    //merge PE mates into SE
     peMergeRA->copyRead(*this);
     peMergeRA->peMergeMates();
     peOv=peMergeRA->peOv;
     peOv.yes=false;
 
-    if (peOv.nOv==0) {//check if mates can be merged, if not - return
+    if (peOv.nOv==0) {
         return;
     };
 
-    //map SE
     peMergeRA->mapOneRead();
-    if (peMergeRA->nW==0) { // || peMergeRA->trBest->maxScore+peOv.nOv < trBest->maxScore) {//no windows, score of the merged align is less. This is a preliminary check, more accurate check is done with alignment score calculated after transforming the SE back to PE
+    if (peMergeRA->nW==0) {
         return;
     };
 
     intScore peScore=trBest->maxScore;
 
-    //convert SE to PE *this ReadAlign
     peMergeRA->peOv=peOv;
     peOverlapSEtoPE(*peMergeRA);
 
 
-    //chimeric detection for SE
     chimericDetectionPEmerged(*peMergeRA);
 
-    if (peScore<=trBest->maxScore || chimRecord) {//otherwise peOv.yes=false
+    if (peScore<=trBest->maxScore || chimRecord) {
         peOv.yes=true;
     };
 
@@ -56,29 +52,28 @@ void ReadAlign::peMergeMates() {
     readLength[1]=0;
     readLengthOriginal[0]=Lread;
     readLengthOriginal[1]=0;
-    readNmates=1; //not readNends: this is alignment
+    readNmates=1;
 
-    //fill Read1[1,2]
-    complementSeqNumbers(Read1[0],Read1[1],Lread); //returns complement of Reads[ii]
-    for (uint64 ii=0;ii<Lread;ii++) {//reverse
+    complementSeqNumbers(Read1[0],Read1[1],Lread);
+    for (uint64 ii=0;ii<Lread;ii++) {
         Read1[2][Lread-ii-1]=Read1[1][ii];
     };
 
     return;
 };
 
-void Transcript::peOverlapSEtoPE(uint64* mateStart, const Transcript &t) {//convert alignment from merged-SE to PE
+void Transcript::peOverlapSEtoPE(uint64* mateStart, const Transcript &t) {
 
     uint64 mLen[2];
     mLen[0]=readLength[t.Str];
     mLen[1]=readLength[1-t.Str];
 
     uint64 mSta2[2];
-    mSta2[0]=0;//mates starts in the PE read
+    mSta2[0]=0;
     mSta2[1]=mLen[0]+1;
 
     uint64 mSta[2];
-    mSta[0]=mateStart[0];//mates starts in the merged SE read
+    mSta[0]=mateStart[0];
     mSta[1]=mateStart[1];
     if (t.Str==1) {
 	for (uint64 ii=0;ii<2;ii++) {
@@ -92,9 +87,9 @@ void Transcript::peOverlapSEtoPE(uint64* mateStart, const Transcript &t) {//conv
     mEnd[1]=mSta[1]+mLen[1];
 
     nExons=0;
-    for (uint64 imate=0; imate<2; imate++) {//cycle over mate 1,2
-        for (uint64 iex=0; iex<t.nExons; iex++) {//cycle through the exons
-            if (t.exons[iex][EX_R] >= mEnd[imate] || t.exons[iex][EX_R]+t.exons[iex][EX_L] <= mSta[imate]) {//this exon is only in mate2, do not record here
+    for (uint64 imate=0; imate<2; imate++) {
+        for (uint64 iex=0; iex<t.nExons; iex++) {
+            if (t.exons[iex][EX_R] >= mEnd[imate] || t.exons[iex][EX_R]+t.exons[iex][EX_L] <= mSta[imate]) {
                 continue;
             };
 
@@ -107,42 +102,39 @@ void Transcript::peOverlapSEtoPE(uint64* mateStart, const Transcript &t) {//conv
                 shiftSJ[nExons][0]=t.shiftSJ[iex][0];
                 shiftSJ[nExons][1]=t.shiftSJ[iex][1];
             };
-            //record these exons for mate2
-            if (t.exons[iex][EX_R]>=mSta[imate]) {//exon left is inside the mate
+            if (t.exons[iex][EX_R]>=mSta[imate]) {
                 exons[nExons][EX_G]=t.exons[iex][EX_G];
                 exons[nExons][EX_L]=t.exons[iex][EX_L];
                 exons[nExons][EX_R]=t.exons[iex][EX_R]-mSta[imate]+mSta2[imate];
-            } else {//need to split the exon
-                exons[nExons][EX_R]=mSta2[imate];//exon starts at the mate start
-                uint64 delta=mSta[imate]-t.exons[iex][EX_R]; //shorten exon by this length
+            } else {
+                exons[nExons][EX_R]=mSta2[imate];
+                uint64 delta=mSta[imate]-t.exons[iex][EX_R];
                 exons[nExons][EX_L]=t.exons[iex][EX_L]-delta;
                 exons[nExons][EX_G]=t.exons[iex][EX_G]+delta;
             };
 
-            if (t.exons[iex][EX_R]+t.exons[iex][EX_L] > mEnd[imate]) {//exon right is to the left of the mate end, shorten the exon
+            if (t.exons[iex][EX_R]+t.exons[iex][EX_L] > mEnd[imate]) {
                 exons[nExons][EX_L]-=t.exons[iex][EX_R]+t.exons[iex][EX_L]-mEnd[imate];
             };
 
             ++nExons;
-            if (nExons>MAX_N_EXONS) {//cannot transform this alignment to PE, too many exons
+            if (nExons>MAX_N_EXONS) {
                 maxScore=0;
                 nExons=0;
                 return;
             };
         };
-        canonSJ[nExons-1]=-3; //marks "junction" between mates
+        canonSJ[nExons-1]=-3;
         sjAnnot[nExons-1]=0;
         sjStr[nExons-1]=0;
         shiftSJ[nExons-1][0]=0;
         shiftSJ[nExons-1][1]=0;
     };
 
-    //copy scalar variables
     for (uint64 ii=0;ii<3;ii++) {
         intronMotifs[ii]=t.intronMotifs[ii];
     };
     sjMotifStrand=t.sjMotifStrand;
-    //iFrag; //do not need it
     Chr=t.Chr;
     Str=t.Str;
     roStr=t.roStr;
@@ -151,14 +143,12 @@ void Transcript::peOverlapSEtoPE(uint64* mateStart, const Transcript &t) {//conv
     cStart=t.cStart;
 
     rLength=0;
-    for (uint64 iex=0;iex<nExons;iex++) {//caclulate total mapped length
+    for (uint64 iex=0;iex<nExons;iex++) {
         rLength += exons[iex][EX_L];
     };
     mappedLength=rLength ;
     rStart = exons[0][EX_R];
     roStart = (roStr == 0) ? rStart : Lread - rStart - rLength;
-
-    //extendL; //do not need
 
     nGap=t.nGap;
     lGap=t.lGap;
@@ -173,22 +163,22 @@ void Transcript::peOverlapSEtoPE(uint64* mateStart, const Transcript &t) {//conv
     return;
 };
 
-void ReadAlign::peOverlapSEtoPE(ReadAlign &seRA) {//ReAdAlign: convert SE to PE and copy
+void ReadAlign::peOverlapSEtoPE(ReadAlign &seRA) {
 
     uint64 trNtotal=0;
     intScore bestScore=-10*Lread;
-    trBest=trArray;//just to initialize - to the 0th spot in the trArray
+    trBest=trArray;
     
     uint64 iW1=0;
-    for (uint64 iW=0; iW<seRA.nW; iW++) {//scan windows
+    for (uint64 iW=0; iW<seRA.nW; iW++) {
         trAll[iW1]=trArrayPointer+trNtotal;
         uint64 iTr1=0;
-        for (uint64 iTr=0; iTr<seRA.nWinTr[iW]; iTr++) {//scan transcripts
+        for (uint64 iTr=0; iTr<seRA.nWinTr[iW]; iTr++) {
             *trAll[iW1][iTr1]=*trInit;
             
             trAll[iW1][iTr1]->peOverlapSEtoPE(peOv.mateStart, *seRA.trAll[iW][iTr]);
             if (trAll[iW1][iTr1]->nExons==0)
-                continue; //conversion did not work
+                continue;
             
             trAll[iW1][iTr1]->alignScore(Read1,mapGen.G,P);
             if (trAll[iW1][iTr1]->maxScore > trAll[iW1][0]->maxScore) {
@@ -198,7 +188,7 @@ void ReadAlign::peOverlapSEtoPE(ReadAlign &seRA) {//ReAdAlign: convert SE to PE 
             ++iTr1;
             ++trNtotal;            
         };
-        if (iTr1>0) {//if conversion worked for at least one align
+        if (iTr1>0) {
             nWinTr[iW1]=iTr1;
             if (trAll[iW1][0]->maxScore > bestScore) {
                 trBest=trAll[iW1][0];
@@ -214,17 +204,16 @@ void ReadAlign::peOverlapSEtoPE(ReadAlign &seRA) {//ReAdAlign: convert SE to PE 
 
 void ReadAlign::peOverlapChimericSEtoPE(const Transcript *seTrIn1, const Transcript *seTrIn2, Transcript *peTrOut1, Transcript *peTrOut2) {
 
-    //convert merged into PE
     Transcript tempTrChim[2];
     tempTrChim[0]=*trInit;
     tempTrChim[1]=*trInit;
     tempTrChim[0].peOverlapSEtoPE(peOv.mateStart,*seTrIn1);
     tempTrChim[1].peOverlapSEtoPE(peOv.mateStart,*seTrIn2);
 
-    uint64 segLen[2][2]; //segment length [tempTrChim][mate]
-    uint64 segEx[2];//last exon of the mate0 [tempTrChim]
-    uint64 i1=0,i2=0; //indices of mate to eliminate i1=[tempTrChim], i2=[mate]
-    uint64 posOfJunctionInRead=0; //position of chimeric junction in read
+    uint64 segLen[2][2];
+    uint64 segEx[2];
+    uint64 i1=0,i2=0;
+    uint64 posOfJunctionInRead=0;
     for (uint64 ii=0; ii<2; ii++) {
         segLen[ii][0]=0;
         segLen[ii][1]=0;
@@ -237,23 +226,21 @@ void ReadAlign::peOverlapChimericSEtoPE(const Transcript *seTrIn1, const Transcr
             };
         };
 
-        //find mate with shortest mapped segment
-        //in case of tie, use longest mate as tie-breaker (where posOfJunctionInRead is highest)
         uint64 readLen0=readLengthOriginal[tempTrChim[ii].exons[0][EX_iFrag]];
         uint64 readLen1=readLengthOriginal[1-tempTrChim[ii].exons[0][EX_iFrag]];
         for (uint64 jj=0; jj<2; jj++) {
             uint64 curPosOfJunctionInRead = tempTrChim[ii].exons[jj][EX_R]>readLen0 ? readLen0+readLen1+1-tempTrChim[ii].exons[jj][EX_R] : tempTrChim[ii].exons[jj][EX_R];
             if (segLen[ii][jj]<segLen[i1][i2] || (segLen[ii][jj]==segLen[i1][i2] && curPosOfJunctionInRead>posOfJunctionInRead)) {
                 posOfJunctionInRead=curPosOfJunctionInRead;
-                i1=ii;//tempTrChim of the shortest segment length
-                i2=jj;//mate of the shortest segment length
+                i1=ii;
+                i2=jj;
             };
         };
     };
 
-    if (i2==1) {//eliminate mate1: simply cut the exons that belong to mate1
+    if (i2==1) {
         tempTrChim[i1].nExons=segEx[i1]+1;
-    } else {//eliminate mate 0: shift mate1 exon to the beginning
+    } else {
         for (uint64 iex=0; iex<tempTrChim[i1].nExons; iex++) {
             uint64 iex1=iex+segEx[i1]+1;
             for (uint64 ii=0; ii<EX_SIZE; ii++) {

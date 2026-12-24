@@ -24,22 +24,21 @@ void ReadAlign::calcCIGAR(Transcript const &trOut, uint64 nMates, uint64 iExMate
 
         uint64 trimL1 = trimL + trOut.exons[iEx1][EX_R] - (trOut.exons[iEx1][EX_R]<readLength[leftMate] ? 0 : readLength[leftMate]+1);
         if (trimL1>0) {
-            samStreamCIGAR << trimL1 << "S"; //initial trimming
+            samStreamCIGAR << trimL1 << "S";
         };
 
         for (uint64 ii=iEx1;ii<=iEx2;ii++) {
-            if (ii>iEx1) {//record gaps
+            if (ii>iEx1) {
                 uint64 gapG=trOut.exons[ii][EX_G]-(trOut.exons[ii-1][EX_G]+trOut.exons[ii-1][EX_L]);
                 uint64 gapR=trOut.exons[ii][EX_R]-trOut.exons[ii-1][EX_R]-trOut.exons[ii-1][EX_L];
-                //it's possible to have a D or N and I at the same time
                 if (gapR>0){
                     samStreamCIGAR << gapR;
                     samStreamCIGAR << "I";
                 };
-                if (trOut.canonSJ[ii-1]>=0 || trOut.sjAnnot[ii-1]==1) {//junction: N
+                if (trOut.canonSJ[ii-1]>=0 || trOut.sjAnnot[ii-1]==1) {
                     samStreamCIGAR << gapG;
                     samStreamCIGAR << "N";
-                } else if (gapG>0) {//deletion: N
+                } else if (gapG>0) {
                     samStreamCIGAR << gapG;
                     samStreamCIGAR << "D";
                 };
@@ -51,7 +50,7 @@ void ReadAlign::calcCIGAR(Transcript const &trOut, uint64 nMates, uint64 iExMate
             readLengthOriginal[leftMate] : readLength[leftMate]+1+readLengthOriginal[Mate]) \
             - trOut.exons[iEx2][EX_R]-trOut.exons[iEx2][EX_L] - trimL;
         if ( trimR1 > 0 ) {
-            samStreamCIGAR << trimR1 << "S"; //final trimming
+            samStreamCIGAR << trimR1 << "S";
         };
         matesCIGAR.push_back(samStreamCIGAR.str());
     };

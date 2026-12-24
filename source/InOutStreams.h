@@ -20,7 +20,6 @@ class InOutStreams {
     std::ofstream outChimSAM, outChimJunction, logMain, logProgress, logFinal, outUnmappedReadsStream[MAX_N_MATES];
     std::ifstream readIn[MAX_N_MATES];
 
-    //compilation-optional streams
     std::ofstream outLocalChains;
 
     InOutStreams();

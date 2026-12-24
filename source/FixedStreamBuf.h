@@ -1,6 +1,4 @@
-// FixedStreamBuf.h - A streambuf wrapper for external fixed-size buffers
-// Replaces pubsetbuf which is a no-op on MSVC's stringstream.
-// Used by STAR to make istringstream/ostringstream use pre-allocated buffers.
+// pubsetbuf is a no-op on MSVC's stringstream, hence these streambufs over external buffers.
 
 #ifndef FIXED_STREAM_BUF_H
 #define FIXED_STREAM_BUF_H
@@ -9,30 +7,26 @@
 #include <istream>
 #include <ostream>
 
-// Input streambuf that wraps an external char buffer (no copy)
 class FixedInputBuf : public std::streambuf {
 public:
     FixedInputBuf() {}
 
-    // Point to external buffer. Can be called repeatedly to update content.
     void setBuffer(char *buf, std::streamsize size) {
         setg(buf, buf, buf + size);
     }
 
-    // Reset read position to beginning
     void rewind() {
         if (eback())
             setg(eback(), eback(), egptr());
     }
 
-    // Direct access for parsers that scan the buffer themselves (see readLoad).
     char* current() const {return gptr();}
     char* end() const {return egptr();}
     void advanceTo(char* p) {setg(eback(), p, egptr());}
 
 protected:
     pos_type seekoff(off_type off, std::ios_base::seekdir dir,
-                     std::ios_base::openmode /*which*/ = std::ios_base::in) override {
+                     std::ios_base::openmode  = std::ios_base::in) override {
         char *newpos;
         if (dir == std::ios_base::beg)
             newpos = eback() + off;
@@ -53,7 +47,6 @@ protected:
     }
 };
 
-// Output streambuf that wraps an external char buffer (no copy)
 class FixedOutputBuf : public std::streambuf {
 public:
     FixedOutputBuf() {}
@@ -67,14 +60,13 @@ public:
             setp(pbase(), epptr());
     }
 
-    // How many bytes have been written
     std::streamsize written() const {
         return pptr() - pbase();
     }
 
 protected:
     pos_type seekoff(off_type off, std::ios_base::seekdir dir,
-                     std::ios_base::openmode /*which*/ = std::ios_base::out) override {
+                     std::ios_base::openmode  = std::ios_base::out) override {
         char *newpos;
         if (dir == std::ios_base::beg)
             newpos = pbase() + off;
@@ -96,7 +88,6 @@ protected:
     }
 };
 
-// istream that reads from a fixed external buffer
 class FixedIStream : public std::istream {
     FixedInputBuf _buf;
 public:
@@ -113,7 +104,6 @@ public:
     }
 };
 
-// ostream that writes to a fixed external buffer
 class FixedOStream : public std::ostream {
     FixedOutputBuf _buf;
 public:
@@ -134,4 +124,4 @@ public:
     }
 };
 
-#endif // FIXED_STREAM_BUF_H
+#endif

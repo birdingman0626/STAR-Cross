@@ -11,25 +11,24 @@ void ReadAlign::mapOneReadSpliceGraph()
         return;
     #endif
 
-    if (Lread<P.alignFilter.matchMin) {//read is too short (trimmed too much?)
+    if (Lread<P.alignFilter.matchMin) {
         mapMarker=MARKER_READ_TOO_SHORT;
-        trBest->rLength=0; //min good piece length
+        trBest->rLength=0;
         nW=0;
         return;
     };       
         
-    resetN(); //reset aligns counters to 0
+    resetN();
 
-    //reset/initialize a transcript
     trInit->reset();
-    trInit->Chr=0;    trInit->Str=0; trInit->roStr=0;    trInit->cStart=0;     trInit->gLength=0; //to generate nice output of 0 for non-mapped reads
+    trInit->Chr=0;    trInit->Str=0; trInit->roStr=0;    trInit->cStart=0;     trInit->gLength=0;
     trInit->iRead=iRead;
     trInit->Lread=Lread;
     trInit->nExons=0;
     trInit->readLengthOriginal=readLengthOriginal;
     trInit->readLengthPairOriginal=readLengthPairOriginal;
     trInit->readLength=readLength;
-    trInit->readNmates=readNmates; //not readNends: this is alignment
+    trInit->readNmates=readNmates;
     trInit->readName=readName;
 
     trBest=trInit;

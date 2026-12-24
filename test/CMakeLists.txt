@@ -3,7 +3,6 @@ if(POLICY CMP0135)
     cmake_policy(SET CMP0135 NEW)
 endif()
 
-# ---------- doctest (single-header, fetched at configure time) ----------
 include(FetchContent)
 FetchContent_Declare(
     doctest
@@ -63,9 +62,9 @@ star_target_build_options(star_tests)
 star_target_sanitizers(star_tests)
 
 target_include_directories(star_tests PRIVATE
-    ${STAR_SOURCE_DIR}          # IncludeDefine.h, PackedArray.h, UMIgraph.h, etc.
-    ${CMAKE_CURRENT_SOURCE_DIR} # test-local headers
-    ${doctest_SOURCE_DIR}       # provides doctest/doctest.h
+    ${STAR_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${doctest_SOURCE_DIR}
 )
 
 # IncludeDefine.h includes <omp.h>; the test binary must link OpenMP
@@ -112,7 +111,6 @@ if(STAR_ENABLE_CUDA)
     target_link_libraries(star_seed_benchmark PRIVATE star_seed_search)
 endif()
 
-# ---------- Platform-specific settings (mirrors source/CMakeLists.txt) ----------
 if(MSVC)
     target_compile_definitions(star_tests PRIVATE
         _CRT_SECURE_NO_WARNINGS
@@ -130,7 +128,6 @@ endif()
 
 # Build and sanitizer flags share the production target's helpers.
 
-# ---------- Register with CTest ----------
 include(${doctest_SOURCE_DIR}/scripts/cmake/doctest.cmake)
 doctest_discover_tests(star_tests)
 add_test(NAME seed_search_properties COMMAND star_seed_properties)

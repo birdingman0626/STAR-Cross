@@ -7,13 +7,13 @@ uint32 ClipMate::clip(uint64 &Lread, char *seqNum)
 	clippedN=0;
 
 	if (type<0)
-		return 0; //no clip for this mate
+		return 0;
 
 	uint64 LreadOld=Lread;
 
-	if (N>0) {//clip N bases
+	if (N>0) {
 		if (Lread>N) {
-			Lread -= N; // for 3p this is all
+			Lread -= N;
 			clippedN += N;
 			if (type==0 || type==10) {//5p: Hamming, or CellRanger4, whose TSO clip below starts after these N bases
 				memmove(seqNum, seqNum+N, Lread);
@@ -24,34 +24,18 @@ uint32 ClipMate::clip(uint64 &Lread, char *seqNum)
 		}
 	};
 
-	if (adSeq.length()>0) {//clip adapter
+	if (adSeq.length()>0) {
         switch (type) {
-            /* not implemented yet
-            case 0: {//5p - not tested yet
-                vector<uint32> vecMM({20, 22, 24, 30, 40, 50, 60, 70, 80, 90});
-                clippedAdN = localSearchGeneral(seqNum, Lread, adSeqNum, -(int32)adSeqNum.size()+1, (int32)Lread-(int32)adSeqNum.size(), adMMp, vecMM,   clippedAdMM);     
-                memmove(seqNum, seqNum+clippedAdN, Lread-clippedAdN);
-                break;
-            };
-            */
-            case 1: {//3p            
+            case 1: {
                 clippedAdN = Lread-localSearch(seqNum, Lread, adSeqNum.data(), adSeqNum.size(), adMMp);
                 break;
-                /* new way, not tested properly
-                uint64 clippedAdN1 = Lread-localSearch(seqNum, Lread, adSeqNum.data(), adSeqNum.size(), adMMp);
-                
-                vector<uint32> vecMM({20, 23, 26, 30, 40, 50, 60, 70, 80, 90});
-                clippedAdN = localSearchGeneral(seqNum, Lread, adSeqNum, Lread-1, -1, adMMp, vecMM,   clippedAdMM);
-                
-                Lread=Lread;
-                */
             };
-            case 10: {//5p: CR4
+            case 10: {
                 clippedAdN = min( (uint32)clippedInfo, (uint32)Lread );
                 memmove(seqNum, seqNum+clippedAdN, Lread-clippedAdN);
                 break;
             };
-            case 11: {//3p: CR4, polyA
+            case 11: {
                 clippedAdN = ClipCR4::polyTail3p(seqNum, Lread);
             };
 		};
@@ -64,10 +48,10 @@ uint32 ClipMate::clip(uint64 &Lread, char *seqNum)
     	if (Lread > NafterAd) {
     		Lread -= NafterAd;
     		clippedN += NafterAd;
-			if (type==0 || type==10) {//5p. For 3p, no need to move sequence
+			if (type==0 || type==10) {
 				memmove(seqNum, seqNum+NafterAd, Lread);
 			};
-    	} else {//0-length after clipping
+    	} else {
     		Lread=0;
 			clippedN=LreadOld;
     	};

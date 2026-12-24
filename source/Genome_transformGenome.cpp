@@ -38,7 +38,7 @@ void Genome::transformGenome(GTF *gtf)
     P.inOut->logMain << "transformGenome: processing VCF" << endl;
         
     vector<map<string,vector<VariantInfo>>> vcfVariants(pGe.transform.type);
-    {//load VCF file: per chromosome, 1 or 2 haplotypes
+    {
         ifstream vcfStream = ifstrOpenOwned(pGe.transform.vcfFile, ERROR_OUT, "SOLUTION: check the path and permissions of the VCF file: "+pGe.transform.vcfFile, P);
         string vcfLine;
         while (std::getline (vcfStream, vcfLine)) {
@@ -50,7 +50,7 @@ void Genome::transformGenome(GTF *gtf)
             
             if (chr.at(0)=='#')
                 continue;
-            if (chrNameIndex.count(chr)==0) {//chr not in Genome
+            if (chrNameIndex.count(chr)==0) {
                 P.inOut->logMain << "WARNING: while processing varVCFfile file=" << P.var.vcfFile <<": chromosome '"<<chr<<"' not found in Genome fasta file\n";
                 continue;
             };
@@ -60,24 +60,22 @@ void Genome::transformGenome(GTF *gtf)
             };
             
             vcfLineStream >> pos >> id >> ref >> alt >> dummy >> dummy >> dummy >> dummy >> sample;
-            //we assume ref can only be one sequence
 
             vector <string> altV;
             splitString(alt,',',altV);
             
-            if (pGe.transform.type==1) {//use first alt allele TODO make warning if there are 2 alts?
+            if (pGe.transform.type==1) {
                 alt=altV[0];
                 VariantInfo var1={pos, (int32)alt.size()-(int32)ref.size(), {ref,alt}};
                 vcfVariants[0][chr].push_back(var1);
-            } else if (pGe.transform.type==2) {//diploid genome
+            } else if (pGe.transform.type==2) {
                 for (uint32 ih=0; ih<2; ih++) {
-                    //TODO check that sample has proper format (i.e. 0|1 or 0/1 etc)
-                    int32 gt=atoi(&sample.at(ih*2)); //process genotype info in the form of 0|1, i.e. 0th char and 2nd char
+                    int32 gt=atoi(&sample.at(ih*2));
                     
-                    if (gt==0) //ref haplotype - do not record
+                    if (gt==0)
                         continue;
                     
-                    alt=altV[gt-1];//select alt
+                    alt=altV[gt-1];
                     VariantInfo var1={pos, (int32)alt.size()-(int32)ref.size(), {ref,alt}};
                     vcfVariants[ih][chr].push_back(var1);
                 };
@@ -90,7 +88,7 @@ void Genome::transformGenome(GTF *gtf)
     char *Gnew=NULL, *G1new=NULL;
     std::unique_ptr<char[]> transformedStorage;
         
-    if (pGe.transform.type==1) {//haploid: insert alternative alleles into genome sequence, create conversion-block file
+    if (pGe.transform.type==1) {
         vector<uint64> chrStart1, chrLength1;
         transformChrLenStart(vcfVariants[0], chrStart1, chrLength1);
 
@@ -107,7 +105,7 @@ void Genome::transformGenome(GTF *gtf)
         
         transformBlocksWrite(transformBlocks);
         
-    } else if (pGe.transform.type==2) {//diploid: duplicate chromosomes, insert genotypes into sequence
+    } else if (pGe.transform.type==2) {
         
         vector<uint64> chrStart1[2], chrLength1[2];
         for (uint32 ih=0; ih<2; ih++)
@@ -120,16 +118,14 @@ void Genome::transformGenome(GTF *gtf)
         P.inOut->logMain << "Old/new genome sizes: " << nGenome <<" "<< nGenome1 <<endl;        
         transformedStorage=genomeSequenceAllocate(nGenome1, nG1allocNew, Gnew, G1new);
 
-        //genome sequence and transform blocks
         vector<array<uint64,3>> transformBlocks[2];
-        transformGandBlocks(vcfVariants[0], chrStart1[0], chrLength1[0], transformBlocks[0], Gnew);//fill first haplotype sequence
-        transformGandBlocks(vcfVariants[1], chrStart1[1], chrLength1[1], transformBlocks[1], Gnew);//fill second haplotype sequence
+        transformGandBlocks(vcfVariants[0], chrStart1[0], chrLength1[0], transformBlocks[0], Gnew);
+        transformGandBlocks(vcfVariants[1], chrStart1[1], chrLength1[1], transformBlocks[1], Gnew);
 
-        //annotations
         vector<array<uint64,exL>> exonLoci1[2];
         exonLoci1[0]=gtf->exonLoci;
         exonLoci1[1]=gtf->exonLoci;
-        for (auto & exon : exonLoci1[1]) {//shift gene/tanscript IDs for 2nd haplotype
+        for (auto & exon : exonLoci1[1]) {
             exon[exT] += gtf->transcriptID.size();
             exon[exG] += gtf->geneID.size();
         };
@@ -142,7 +138,6 @@ void Genome::transformGenome(GTF *gtf)
         transformExonLoci(exonLoci1[0], transformBlocks[0]);
         transformExonLoci(exonLoci1[1], transformBlocks[1]);
         
-        //concatenate all vectors       
         chrName = concatenateVectors( appendString(chrName, "_h1"), appendString(chrName, "_h2") );
         nChrReal=chrName.size();
         
@@ -150,7 +145,7 @@ void Genome::transformGenome(GTF *gtf)
             chrNameIndex[chrName[ii]]=ii;
         };
         
-        chrStart1[0].pop_back(); //remove last element which shows the beginning of the next chr
+        chrStart1[0].pop_back();
         chrStart = concatenateVectors( chrStart1[0], chrStart1[1] );
         
         chrLength=concatenateVectors( chrLength1[0], chrLength1[1] );
@@ -161,7 +156,6 @@ void Genome::transformGenome(GTF *gtf)
         transformBlocksWrite(transformBlocks[0]);
     };
 
-    //assign transformed genome
     sequenceStorage=std::move(transformedStorage);
     G1=G1new;
     G=Gnew;
@@ -170,7 +164,7 @@ void Genome::transformGenome(GTF *gtf)
 };
 
 void Genome::transformChrLenStart(map<string,vector<VariantInfo>> &vcfVariants, vector<uint64> &chrStart1, vector<uint64> &chrLength1)
-{//recalculate chrLength/Start
+{
     chrStart1=chrStart;
     chrLength1=chrLength;
     for (uint32 ichr=0; ichr<chrLength.size(); ichr++) {
@@ -185,10 +179,9 @@ void Genome::transformChrLenStart(map<string,vector<VariantInfo>> &vcfVariants, 
                  return vi1.pos < vi2.pos;
             });
 
-        //filter: remove variants overlapping deletions
         vector<VariantInfo> vV1;
         vV1.reserve(vV.size());
-        uint64 g0=0; //first base after variant
+        uint64 g0=0;
         for (const auto &v : vV) {
             if (v.pos>=g0)
                 vV1.push_back(v);
@@ -203,10 +196,9 @@ void Genome::transformChrLenStart(map<string,vector<VariantInfo>> &vcfVariants, 
         P.inOut->logMain << "Transformed chr length difference: " <<chrName[ichr] <<" "<< (int64)chrLength1[ichr]-(int64)chrLength[ichr] <<'\n';
     };
 
-    //recalculate chrStart
     chrStart1[0] = 0;
     for (uint32 ichr=0; ichr<chrLength.size(); ichr++) {
-        chrStart1[ichr+1]=chrStart1[ichr]+((chrLength1[ichr]+1)/genomeChrBinNbases+1)*genomeChrBinNbases;//+1 makes sure that there is at least one spacer base between chromosomes
+        chrStart1[ichr+1]=chrStart1[ichr]+((chrLength1[ichr]+1)/genomeChrBinNbases+1)*genomeChrBinNbases;
         P.inOut->logMain << "Transformed chr start difference: " << chrName[ichr] <<" "<< chrStart1[ichr]-chrStart[ichr] <<'\n';
     };
 };
@@ -215,7 +207,7 @@ void Genome::transformGandBlocks(map<string,vector<VariantInfo>> &vcfVariants, v
 {
     for (uint32 ichr=0; ichr<chrLength.size(); ichr++) {
 
-        if (vcfVariants.count(chrName[ichr])==0) {//simple copy
+        if (vcfVariants.count(chrName[ichr])==0) {
             memcpy(Gnew+chrStart1[ichr], G+chrStart[ichr], chrLength[ichr]);
             transformBlocks.push_back({chrStart[ichr], chrLength[ichr], chrStart1[ichr]});
             continue;
@@ -224,18 +216,16 @@ void Genome::transformGandBlocks(map<string,vector<VariantInfo>> &vcfVariants, v
         vector<VariantInfo> &vV = vcfVariants[chrName[ichr]];
 
         uint64 iv=0, g1=chrStart1[ichr],  g0=chrStart[ichr];
-        transformBlocks.push_back({g0, 0, g1});//first block for the chromosome
+        transformBlocks.push_back({g0, 0, g1});
         while (g0<chrStart[ichr]+chrLength[ichr]) {
-            if (g0==vV[iv].pos-1+chrStart[ichr]) {//VCF records 1-based positions
+            if (g0==vV[iv].pos-1+chrStart[ichr]) {
 
                 array<string,2> &seq = vV[iv].seq;
 
-                //debug
                 vector<char> s0(seq[0].size());
                 convertNucleotidesToNumbers(seq[0].c_str(), s0.data(), seq[0].size());
                 if (memcmp(G+g0, s0.data(), seq[0].size()))
                     cerr <<g0<<" "<<seq[0]<<" "<<G+g0<<endl;
-                //debug
 
                 vector<char> s1(seq[1].size());
                 convertNucleotidesToNumbers(seq[1].c_str(), s1.data(), seq[1].size());
@@ -243,13 +233,12 @@ void Genome::transformGandBlocks(map<string,vector<VariantInfo>> &vcfVariants, v
                 g0 += seq[0].size();
                 g1 += seq[1].size();
 
-                if (vV[iv].len!=0) {//new block
-                    //length of the previous block:
+                if (vV[iv].len!=0) {
                     transformBlocks.back()[1] = g0-seq[0].size() + min(seq[0].size(), seq[1].size()) - transformBlocks.back()[0];
                     transformBlocks.push_back({g0, 0, g1});
                 };
 
-                if (iv<vV.size()-1) //do not overshoot vV
+                if (iv<vV.size()-1)
                     ++iv;
 
             } else {
@@ -268,20 +257,18 @@ void Genome::transformGandBlocks(map<string,vector<VariantInfo>> &vcfVariants, v
 };
 
 void Genome::transformBlocksWrite(vector<array<uint64,3>> &transformBlocks)
-{//write out transformBlocks
+{
     ofstream convStream = ofstrOpenOwned(P.pGe.gDir+"/transformGenomeBlocks.tsv",ERROR_OUT, P);
-    convStream << transformBlocks.size() <<'\t'<< "-1" <<'\n'; //no -strand
+    convStream << transformBlocks.size() <<'\t'<< "-1" <<'\n';
 
     for (auto &tb : transformBlocks) {
-        convStream << tb[2] <<'\t'<< tb[1] <<'\t'<< tb[0] <<'\n'; //revert old new for reverse conversion
+        convStream << tb[2] <<'\t'<< tb[1] <<'\t'<< tb[0] <<'\n';
     };
     ofstrClose(convStream, P.pGe.gDir+"/transformGenomeBlocks.tsv", ERROR_OUT, P);
 };
 
 void Genome::transformExonLoci(vector<array<uint64,exL>> &exonLoci, vector<array<uint64,3>> &transformBlocks)
-{//transform exonLoci with transformBlocks
-    //simple point transformation for start and end
-    //start in the gap moves to the right, end in the gap moves to the left
+{
     auto exonLoci1(exonLoci);
     exonLoci1.clear();
     for (auto & exon : exonLoci) {
@@ -294,23 +281,23 @@ void Genome::transformExonLoci(vector<array<uint64,exL>> &exonLoci, vector<array
                           return t1[0] < t2[0];
                        });
 
-       --tBit; //tBit is last block start on the left of exonS
+       --tBit;
        auto tB=*tBit;
 
-       if (exonS < tB[0]+tB[1]) {//exonS inside block
+       if (exonS < tB[0]+tB[1]) {
            exon[exS]=tB[2]+exonS-tB[0];
        } else {
-           exon[exS]=tBit[1][2];//exon start shifts to the next block
+           exon[exS]=tBit[1][2];
        };
 
-       while ( exonE > (*tBit)[0]+(*tBit)[1] ) //until exonE is not past the end of the block
+       while ( exonE > (*tBit)[0]+(*tBit)[1] )
            ++tBit;
 
        tB=*tBit;
-       if (exonE >= tB[0]) {//exonE inside block
+       if (exonE >= tB[0]) {
            exon[exE]=tB[2]+exonE-tB[0];
        } else {
-           exon[exE]=tBit[-1][2]+tBit[-1][1]-1;//exon end shifts to the end of the previous block
+           exon[exE]=tBit[-1][2]+tBit[-1][1]-1;
        };
 
        if (exon[exS]<=exon[exE])

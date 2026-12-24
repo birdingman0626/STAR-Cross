@@ -14,43 +14,42 @@ class Transcriptome {
 public:
     std::string trInfoDir;
 
-    std::vector <std::string> trID, geID, geName, geBiotype; //transcript/gene IDs
-    uint32 nTr=0, nGe=0; //number of transcript/genes
+    std::vector <std::string> trID, geID, geName, geBiotype;
+    uint32 nTr=0, nGe=0;
 
-    uint64 *trS=nullptr, *trE=nullptr, *trEmax=nullptr; //transcripts start,end,end-max
+    uint64 *trS=nullptr, *trE=nullptr, *trEmax=nullptr;
 
-    uint32 nEx=0; //number of exons
-    uint16 *trExN=nullptr; //number of exons per transcript
-    uint32 *trExI=nullptr; //index of the first exon for each transcript in exSE
-    uint8 *trStr=nullptr; //transcript strand
-    uint32 *exSE=nullptr; //exons start/end
-    uint32 *exLenCum=nullptr; //cumulative length of previous exons
-    uint32 *trGene=nullptr; //transcript to gene correspondence
-    uint32 *trLen=nullptr; //transcript lengths
+    uint32 nEx=0;
+    uint16 *trExN=nullptr;
+    uint32 *trExI=nullptr;
+    uint8 *trStr=nullptr;
+    uint32 *exSE=nullptr;
+    uint32 *exLenCum=nullptr;
+    uint32 *trGene=nullptr;
+    uint32 *trLen=nullptr;
 
-    struct {//exon-gene structure for GeneCounts
-       uint64 nEx;//number of exons/genes
-       uint64 *s,*e, *eMax;  //exon start/end
-       uint8  *str;   //strand
-       uint32 *g, *t; //gene/transcript IDs
+    struct {
+       uint64 nEx;
+       uint64 *s,*e, *eMax;
+       uint8  *str;
+       uint32 *g, *t;
     } exG{};
 
-    struct {//geneFull structure
+    struct {
         uint64 *s, *e, *eMax;
         uint8 *str;
         uint32 *g;
     } geneFull{};
 
-    Quantifications *quants=nullptr; //metadata copies borrow; chunk owns its newly allocated counts
+    Quantifications *quants=nullptr;
 
-    //methods:
-    Transcriptome (Parameters &Pin, bool load=true); //load=false creates a valid inactive placeholder
-    Transcriptome(const Transcriptome&) = default; // metadata shared; counts still chunk-local
+    Transcriptome (Parameters &Pin, bool load=true);
+    Transcriptome(const Transcriptome&) = default;
     Transcriptome& operator=(const Transcriptome&) = delete;
-    uint32 quantAlign (Transcript &aG, Transcript *aTall);//transform coordinates for all aligns from genomic in RA to transcriptomic in RAtr
-    void geneCountsAddAlign(uint64 nA, Transcript **aAll, std::vector<int32> &gene1); //add one alignment to gene counts
-    void quantsAllocate(); //allocate quants structure
-    void quantsOutput(); //output quantification files
+    uint32 quantAlign (Transcript &aG, Transcript *aTall);
+    void geneCountsAddAlign(uint64 nA, Transcript **aAll, std::vector<int32> &gene1);
+    void quantsAllocate();
+    void quantsOutput();
     void geneFullAlignOverlap(uint64 nA, Transcript **aAll, int32 strandType, ReadAnnotFeature &annFeat);
     void geneFullAlignOverlap_ExonOverIntron(uint64 nA, Transcript **aAll, int32 strandType, ReadAnnotFeature &annFeat, ReadAnnotFeature &annFeatGeneConcordant);
     void classifyAlign(Transcript **alignG, uint64 nAlignG, ReadAnnotations &readAnnot);
@@ -67,7 +66,7 @@ private:
         std::unique_ptr<uint32[]> exonGene, exonTranscript, geneIndex;
     };
     std::shared_ptr<MetadataStorage> metadataStorage;
-    Parameters &P; //normal "genomic" parameters
+    Parameters &P;
 
 };
 

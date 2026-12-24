@@ -1,6 +1,6 @@
 # usage awk soloExtractFiltCells.awk barcodes.tsv barcodes_filtered.tsv matrix.mtx > matrix_filtered.mtx
 BEGIN {
-    nSkip=1; # number of cells to skip after comments
+    nSkip=1;
 }
 
 {
@@ -8,7 +8,7 @@ BEGIN {
         CBind[$1]=NR;
     } else if (ARGIND==2) {
         n++;
-        CB[CBind[$1]]=n; # new indexes
+        CB[CBind[$1]]=n;
     } else if ($1~/^%/){
         print;
         next;

@@ -8,7 +8,6 @@
 class PackedArray {
     private:
         uint64 bitRecMask, wordCompLength;
-        // Storage ownership is independent of charArray, which may be a view.
         std::unique_ptr<char[]> storage;
     public:
         uint64 wordLength, length, lengthByte;
@@ -33,8 +32,8 @@ inline uint64 PackedArray::operator [] (uint64 ii) const {
    uint64 B=b/8;
    uint64 S=b%8;
 
-   uint64 a1 = loadUintLE(charArray+B); // little-endian byte stream (native load on LE)
-   a1 = (a1>>S) & bitRecMask; // bitmask instead of double-shift (upstream PR #791)
+   uint64 a1 = loadUintLE(charArray+B);
+   a1 = (a1>>S) & bitRecMask;
    return a1;
 };
 

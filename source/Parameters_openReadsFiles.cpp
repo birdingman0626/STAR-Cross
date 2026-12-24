@@ -23,21 +23,20 @@
 extern char **environ;
 #endif
 using namespace std;
-// Large read buffer for ifstream to reduce system call overhead
-// Persistent: must outlive the ifstream that uses it
-static char s_readInBuf[MAX_N_MATES][4 * 1024 * 1024]; // 4MB per mate
+// must outlive the ifstream that uses it
+static char s_readInBuf[MAX_N_MATES][4 * 1024 * 1024];
 
 void Parameters::openReadsFiles()
 {
-    if (readFiles.commandString=="") {//read from file
+    if (readFiles.commandString=="") {
         openReadsFilesPlain();
-    } else {//create fifo files, execute pre-processing command
-         for (uint64 imate=0;imate<readFiles.names.size();imate++) //open readIn files
+    } else {
+         for (uint64 imate=0;imate<readFiles.names.size();imate++)
             openReadsFilesCommand(imate);
     };
     readFilesIndex=0;
 
-    if (readFiles.typeN==10) {//SAM file - skip header lines
+    if (readFiles.typeN==10) {
         readSAMheader(readFiles.commandString, readFiles.names.at(0));
     };
 
@@ -45,14 +44,14 @@ void Parameters::openReadsFiles()
 
 void Parameters::openReadsFilesPlain()
 {
-    for (uint64 ii=0;ii<readFiles.in.size();ii++) {//open readIn files
-        readFiles.commandPID[ii]=0;//no command process IDs
+    for (uint64 ii=0;ii<readFiles.in.size();ii++) {
+        readFiles.commandPID[ii]=0;
         if ( inOut->readIn[ii].is_open() ) inOut->readIn[ii].close();
 
         string rfName=readFiles.prefixFinal + readFiles.in.at(ii);
 
-        inOut->readIn[ii].open(rfName.c_str()); //try to open the Sequences file right away, exit if failed
-        inOut->readIn[ii].rdbuf()->pubsetbuf(s_readInBuf[ii], sizeof(s_readInBuf[ii])); // 4MB read buffer
+        inOut->readIn[ii].open(rfName.c_str());
+        inOut->readIn[ii].rdbuf()->pubsetbuf(s_readInBuf[ii], sizeof(s_readInBuf[ii]));
         if (inOut->readIn[ii].fail()) {
             ostringstream errOut;
             errOut <<"EXITING because of fatal input ERROR: could not open readFilesIn=" << rfName <<"\n";
@@ -61,11 +60,9 @@ void Parameters::openReadsFilesPlain()
     };
 };
 
-//run --readFilesCommand for one mate; its output is read through inOut->readIn[imate]
 void Parameters::openReadsFilesCommand(uint64 imate)
 {
 #ifdef _WIN32
-    // Windows: use temp files + system() instead of FIFO + vfork/exec
     ostringstream sysCom;
     sysCom << outFileTmp << "tmp.read" << imate+1;
     readFiles.inTmp.push_back(sysCom.str());
@@ -75,7 +72,7 @@ void Parameters::openReadsFilesCommand(uint64 imate)
 
     // Match POSIX file-boundary markers and retain every file's output.
     for (uint32 ifile=0; ifile<readFiles.N; ifile++) {
-        {//try to open the files - throw an error if a file cannot be opened
+        {
             ifstream rftry(readFiles.names[imate][ifile].c_str());
             if (!rftry.good()){
                 exitWithError("EXITING: because of fatal INPUT file error: could not open read file: " + \
@@ -101,7 +98,6 @@ void Parameters::openReadsFilesCommand(uint64 imate)
 
     inOut->readIn[imate].open(readFiles.inTmp.at(imate).c_str());
 #else
-    // POSIX: use FIFO + vfork/exec
     ostringstream sysCom;
     sysCom << outFileTmp <<"tmp.fifo.read"<<imate+1;
     readFiles.inTmp.push_back(sysCom.str());
@@ -125,18 +121,16 @@ void Parameters::openReadsFilesCommand(uint64 imate)
 };
 
 #ifndef _WIN32
-//shell script that writes all files of one mate, each preceded by a FILE marker, into the FIFO
 void Parameters::writeReadsCommandScript(uint64 imate, const string &readsCommandFileName)
 {
     fstream readsCommandFile( readsCommandFileName.c_str(), ios::out);
     readsCommandFile.close();
     readsCommandFile.open( readsCommandFileName.c_str(), ios::in | ios::out);
-    //first line in the commands file
-    if (sysShell!="-") {//executed via specified shell
+    if (sysShell!="-") {
         readsCommandFile << "#!" <<sysShell <<"\n";
     };
     readsCommandFile << "set -e\n"; // do not conceal an earlier input-command failure
-    readsCommandFile << "exec > " << shellWord(readFiles.inTmp.at(imate), "") << "\n" ; // redirect stdout to temp fifo files
+    readsCommandFile << "exec > " << shellWord(readFiles.inTmp.at(imate), "") << "\n" ;
 
     for (uint32 ifile=0; ifile<readFiles.N; ifile++) {
 
@@ -146,7 +140,7 @@ void Parameters::writeReadsCommandScript(uint64 imate, const string &readsComman
         ifstream readFilesIn_info((outFileTmp+"/readFilesIn.info").c_str());
         inOut->logMain <<readFilesIn_info.rdbuf();
 
-        {//try to open the files - throw an error if a file cannot be opened
+        {
             ifstream rftry(readFiles.names[imate][ifile].c_str());
             if (!rftry.good()){
                 exitWithError("EXITING: because of fatal INPUT file error: could not open read file: " + \
@@ -173,17 +167,8 @@ void Parameters::spawnReadsCommand(uint64 imate, const string &readsCommandFileN
 {
     readFiles.commandPID[imate]=0;
 
-    // Run the generated readsCommand script through a shell using
-    // posix_spawnp. Invoking it explicitly as "<shell> <script>" means
-    // the script does not need a #! shebang line (none is written by
-    // default, i.e. when --sysShell is "-") and we do not rely on
-    // execvp's ENOEXEC -> /bin/sh fallback, which posix_spawn does not
-    // provide. This fixes "Failed spawning readFilesCommand" on macOS
-    // (upstream issue #2663). posix_spawnp also avoids the undefined
-    // behavior of the previous vfork()+exit(0): calling exit() in a
-    // vfork child flushes the parent's stdio buffers and runs atexit
-    // handlers in the shared address space, and reported success even
-    // when exec failed.
+    // Run as "<shell> <script>": the script has no #! line when --sysShell is "-", and
+    // posix_spawn has no ENOEXEC -> /bin/sh fallback.
     ostringstream errOut;
     string readsCommandShell = (sysShell!="-" ? sysShell : "/bin/sh");
     char* spawnArgv[] = { const_cast<char*>(readsCommandShell.c_str()),
@@ -197,6 +182,6 @@ void Parameters::spawnReadsCommand(uint64 imate, const string &readsCommandFileN
         errOut << spawnErr << ": " << strerror(spawnErr) << "\n";
         exitWithError(errOut.str(), std::cerr, inOut->logMain, EXIT_CODE_INPUT_FILES, *this);
     };
-    readFiles.commandPID[imate]=PID; //record PID of the child
+    readFiles.commandPID[imate]=PID;
 };
 #endif

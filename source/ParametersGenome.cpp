@@ -10,7 +10,6 @@ void ParametersGenome::initialize(Parameters *pPin)
         gDir += '/';
     };
     
-    //genome transformation
     if (transform.typeString=="None") {
         transform.type=0;
     } else if (transform.typeString=="Haploid") {
@@ -26,7 +25,6 @@ void ParametersGenome::initialize(Parameters *pPin)
     
     transform.outYes = transform.outSAM = transform.outSJ = transform.outQuant = false;
     if (transform.output.at(0) == "None") {
-        //nothing to do
     } else {
         for (auto &ot: transform.output) {
             if (ot == "SAM") {
@@ -50,7 +48,7 @@ void ParametersGenome::initialize(Parameters *pPin)
         exitWithError(errOut.str(),std::cerr, pP->inOut->logMain, EXIT_CODE_PARAMETER, *pP);
     };
 
-    if (gLoad!="LoadAndKeep" && gLoad!="LoadAndRemove" && gLoad!="Remove" && gLoad!="LoadAndExit" && gLoad!="NoSharedMemory") {// find shared memory fragment
+    if (gLoad!="LoadAndKeep" && gLoad!="LoadAndRemove" && gLoad!="Remove" && gLoad!="LoadAndExit" && gLoad!="NoSharedMemory") {
         ostringstream errOut;
         errOut << "EXITING because of FATAL INPUT ERROR: --genomeLoad=" << gLoad << "\n" <<flush;
         errOut << "SOLUTION: use one of the allowed values for --genomeLoad : NoSharedMemory,LoadAndKeep,LoadAndRemove,LoadAndExit,Remove.\n" <<flush;

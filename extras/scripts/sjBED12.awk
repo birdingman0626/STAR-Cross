@@ -9,7 +9,6 @@ BEGIN {
 {
     if ($1=="")
         next;
-    #################### input
     chrom=$1;
     chromStart1=$2;
     chromEnd1=$3;
@@ -25,7 +24,6 @@ BEGIN {
 
     itemRgb="180,0,0";
 
-    #################### BED12
     chromStart = chromStart1-blockLen;
     chromEnd = chromEnd1+blockLen;
     thickStart = chromStart;
@@ -36,7 +34,6 @@ BEGIN {
 
     print chrom, chromStart, chromEnd, name, score, strand, thickStart, thickEnd, itemRgb, blockCount, blockSizes, blockStarts > FILENAME ".bed12";
 
-    ####### GTF
     source = "STAR_SJ";
     feature = "exon";
     frame = ".";

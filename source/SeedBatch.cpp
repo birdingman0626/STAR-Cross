@@ -37,17 +37,17 @@ struct SeedBatchExecutor::State {
     std::unique_ptr<GpuWhitelist> whitelist;
 #endif
     bool windowFilter=false;
-    std::thread setup;                    // device setup, overlapped with the first CPU-mapped chunks
+    std::thread setup;
     std::atomic<bool> settled{true};
     std::exception_ptr setupError;
-    std::ostringstream setupLog;          // written to Log.out by report(), not from the setup thread
+    std::ostringstream setupLog;
     ~State() {if(setup.joinable()) setup.join();}
     State(Parameters& parameters,Genome& genome):p(parameters),
         index{static_cast<SeedIndexView>(genome),genome.SAi,genome.genomeSAindexStart,p.pGe.gSAindexNbases,p.pGe.gSAsparseD,
               genome.SAiMarkAbsentMaskC,genome.SAiMarkNmaskC,genome.SAiMarkNmask},
         config{p.maxNsplit,p.seed.splitMin,p.seed.mapMin,p.seed.searchStartLmax,p.seed.searchLmax,p.seed.searchStartLmaxOverLread,
                p.seed.multimapNmax,p.seed.perReadNmax},
-        stats(2*size_t(p.runThreadN)) {} // two seed slots per worker
+        stats(2*size_t(p.runThreadN)) {}
 };
 SeedBatchExecutor::SeedBatchExecutor(Parameters& p,Genome& genome):state(std::make_unique<State>(p,genome)) {
     if(p.seed.searchBackend!="cpu" && p.seed.searchBackend!="auto" && p.seed.searchBackend!="required")
@@ -68,10 +68,9 @@ SeedBatchExecutor::SeedBatchExecutor(Parameters& p,Genome& genome):state(std::ma
       try {
         auto start=Clock::now();
         try {
-            // Projected hits per device round; a batch whose hits exceed it is projected in several rounds.
             const char* hitEnv=std::getenv("STAR_GPU_HIT_CAPACITY");
             const size_t hitCapacity=hitEnv ? std::strtoull(hitEnv,nullptr,10)
-                : std::min<size_t>(4194304,std::max<size_t>(262144,512*size_t(p.seed.batchSize))); // ~1 round per batch
+                : std::min<size_t>(4194304,std::max<size_t>(262144,512*size_t(p.seed.batchSize)));
             state->gpu=std::make_unique<GpuSeedIndex>(genome.G,genome.nGenome,genome.SA.charArray,genome.SA.lengthByte,
                 genome.nSA,genome.GstrandBit,p.seed.batchSize,4*1024*1024,2*size_t(p.runThreadN));
             state->gpu->configureAdaptive(genome.SAi.charArray,genome.SAi.lengthByte,genome.SAi.length,
@@ -100,7 +99,7 @@ SeedBatchExecutor::SeedBatchExecutor(Parameters& p,Genome& genome):state(std::ma
                 g.sjdbEnd=reinterpret_cast<const uint64_t*>(genome.sjdbEnd);
                 g.sjdbMotif=genome.sjdbMotif; g.sjdbShiftLeft=genome.sjdbShiftLeft;
                 g.sjdbShiftRight=genome.sjdbShiftRight; g.sjdbStrand=genome.sjdbStrand;
-                state->stitcher=std::make_unique<GpuStitcher>(g,stitchcore::paramsFrom(p),2*size_t(p.runThreadN), // two batches in flight per worker
+                state->stitcher=std::make_unique<GpuStitcher>(g,stitchcore::paramsFrom(p),2*size_t(p.runThreadN),
                     static_cast<unsigned>(p.seed.perWindowNmax+1));
             } catch(const std::exception& error) {
                 state->stitcher.reset();
@@ -290,7 +289,7 @@ bool SeedBatchExecutor::stitchEnabled() const {
 void SeedBatchExecutor::stitch(const StitchBatch& batch,StitchResults& results,unsigned worker) {
 #ifdef STAR_HAVE_CUDA_SEEDS
     if(!state->stitcher) throw std::logic_error("GPU stitch without device owner");
-    state->stitcher->run(batch,results,worker); // worker: a stitch slot, 2*thread+parity
+    state->stitcher->run(batch,results,worker);
 #else
     (void)batch;(void)results;(void)worker;
     throw std::logic_error("GPU stitch in CPU-only build");

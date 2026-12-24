@@ -193,8 +193,7 @@ def check_input_files(fx, rng):
         return output, result
 
     found = {}
-    # §4.7: STAR put the name in double quotes in a shell script, so $, ` and $( ) were expanded
-    # (a " cannot be tested: STAR's parameter parser, ParameterInfo.h, ends a quoted value there)
+    # a " cannot be tested: STAR's parameter parser (ParameterInfo.h) ends a quoted value there
     literal = "literal $HOME `id` $(echo x) %PATH% 'q.fq"
     output, _ = run('literal-fastq', [[(literal, reads(0, 20))]], ['--readFilesCommand', cat])
     found['fastq'] = input_reads(output)
@@ -204,7 +203,7 @@ def check_input_files(fx, rng):
     found['sam'] = input_reads(output)
     assert found == {'fastq': 20, 'sam': 20}, found
 
-    # §4.8: a blank line ended the file with exit 0; with two files the second was never read
+    # a blank line may only end a file; otherwise the reads after it would be lost
     _, result = run('blank-middle', [[('a.fq', reads(0, 50) + b'\n' + reads(50, 50))]], success=False)
     assert 'blank line is followed by more reads' in result.stdout, result.stdout
     _, result = run('blank-spaces-middle', [[('a.fq', reads(0, 50) + b'  \t\n' + reads(50, 50))]], success=False)
@@ -220,7 +219,7 @@ def check_input_files(fx, rng):
     found['mate2_blank_end'] = input_reads(output)
     assert found['two_files'] == 100 and found['crlf_end'] == 50 and found['mate2_blank_end'] == 60, found
 
-    # §4.9: mates out of step were aligned as wrong pairs with exit 0
+    # mates out of step would align as wrong pairs
     _, result = run('mates-out-of-step', [[('1.fq', reads(0, 20, '/1'))], [('2.fq', reads(1, 20, '/2'))]], success=False)
     assert 'the names of mate 1 and mate 2 of read # 1 differ' in result.stdout, result.stdout
     _, result = run('mates-number-is-read', [[('1.fq', records(['SRR1.1']))], [('2.fq', records(['SRR1.2']))]],
@@ -303,8 +302,7 @@ def check_twopass_stream(fx):
 
 
 def check_damaged_index(fx):
-    """STAR read the index without checking how much arrived: a short SA mapped with exit 0, a halved SA
-    hung, a cut SAindex or a short chrStart.txt crashed, and a non-numeric chrLength.txt loaded."""
+    """A truncated or malformed index file must exit 105 instead of loading."""
     index = fx.root / 'index-input'
     reads = fx.root / 'twopass.fq'
     def truncate(name, keep):

@@ -9,7 +9,7 @@ void ParametersChimeric::initialize(Parameters *pPin)
     out.bam=false;
     out.junctions=false;
     out.samOld=false;
-    out.bamHardClip=true;//default
+    out.bamHardClip=true;
     legacyScoring = (pPin->legacyIn != "None");
 
     if (segmentMin==0)
@@ -45,7 +45,6 @@ void ParametersChimeric::initialize(Parameters *pPin)
         ofstrOpenText(pP->inOut->outChimJunction, pP->outFileNamePrefix + "Chimeric.out.junction", ERROR_OUT, *pP);
         
         if (multimapNmax>0)
-            // column headers for Chimeric.out.junction file
             pP->inOut->outChimJunction <<
                                         "chr_donorA" <<"\t"<<
                                         "brkpt_donorA" <<"\t"<<
@@ -105,7 +104,6 @@ void ParametersChimeric::initialize(Parameters *pPin)
         if (filter.stringIn.at(ii)=="banGenomicN") {
             filter.genomicN=true;
         } else if (filter.stringIn.at(ii)=="None") {
-            //nothing to do
         }
         else{
             ostringstream errOut;

@@ -12,13 +12,13 @@ struct StitchReadDesc {
     unsigned windowBegin=0, windowCount=0;
 };
 struct StitchWindowDesc {
-    unsigned long long Chr=0, Str=0, roStr=0, nA=0, waOffset=0;  // waOffset in rows
+    unsigned long long Chr=0, Str=0, roStr=0, nA=0, waOffset=0;
 };
 struct StitchBatch {
     std::vector<StitchReadDesc> reads;
-    std::vector<char> seq;                 // per read: forward then reverse-complement, Lread each
-    std::vector<StitchWindowDesc> windows; // non-empty windows in stitchPieces order
-    std::vector<unsigned long long> wa;    // rows of WA_SIZE values, last anchor marked
+    std::vector<char> seq;
+    std::vector<StitchWindowDesc> windows;
+    std::vector<unsigned long long> wa;
     void clear() {reads.clear(); seq.clear(); windows.clear(); wa.clear();}
 };
 enum StitchStatus : int {
@@ -27,19 +27,19 @@ enum StitchStatus : int {
 struct StitchReadResult {
     int status=stitchNotRun;
     int mates[stitchcore::maxMates]={0,0,0};
-    unsigned long long resultBase=0;       // first transcript of this read in `transcripts`
+    unsigned long long resultBase=0;
     unsigned resultCount=0;
-    unsigned windowBegin=0, windowCount=0;  // copied from the batch on the host
+    unsigned windowBegin=0, windowCount=0;
 };
 struct StitchWindowResult {
-    unsigned count=0, first=0;             // nWinTr and its first transcript (relative to resultBase)
+    unsigned count=0, first=0;
 };
 struct StitchResults {
     std::vector<StitchReadResult> reads;
-    std::vector<StitchWindowResult> windows;  // parallel to StitchBatch::windows
-    std::vector<stitchcore::TrHead> transcripts; // packed: header per transcript
-    std::vector<stitchcore::TrRow> rows;         // live exon rows, addressed by TrHead::row
-    const StitchBatch* batch=nullptr;            // the collected windows these results belong to
+    std::vector<StitchWindowResult> windows;
+    std::vector<stitchcore::TrHead> transcripts;
+    std::vector<stitchcore::TrRow> rows;
+    const StitchBatch* batch=nullptr;
     void clear() {reads.clear(); windows.clear(); transcripts.clear(); rows.clear();}
     void get(size_t i,stitchcore::Tr& out) const {stitchcore::unpackTr(transcripts.at(i),rows.data(),out);}
 };

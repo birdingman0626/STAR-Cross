@@ -31,13 +31,12 @@ struct BufferedLine : std::streambuf {
         begin=g; length=size_t(static_cast<const char*>(nl)-g);
         return true;
     }
-    static void consume(std::istream& in, size_t n) {//n<=line length+1, all inside the get area
+    static void consume(std::istream& in, size_t n) {
         std::streambuf* b=in.rdbuf();
         (b->*(&BufferedLine::gbump))(static_cast<int>(n));
     }
 };
 inline bool isFormattedSpace(char c) {return c==' '||c=='\t'||c=='\n'||c=='\v'||c=='\f'||c=='\r';}
-// in>>word; getline(in,rest);  for a header line that is fully buffered and starts with a non-space
 bool fastHeader(std::istream& in, std::string& word, std::string& rest) {
     const char* p; size_t n;
     if (!BufferedLine::find(in,size_t(-1),p,n) || n==0 || isFormattedSpace(p[0])) return false;
@@ -47,7 +46,6 @@ bool fastHeader(std::istream& in, std::string& word, std::string& rest) {
     BufferedLine::consume(in,n+1);
     return true;
 }
-// getline(in,line)
 bool fastGetline(std::istream& in, std::string& line) {
     const char* p; size_t n;
     if (!BufferedLine::find(in,size_t(-1),p,n)) return false;
@@ -55,10 +53,9 @@ bool fastGetline(std::istream& in, std::string& line) {
     BufferedLine::consume(in,n+1);
     return true;
 }
-// in.ignore(count,'\n')
 bool fastIgnoreLine(std::istream& in, std::streamsize count) {
     const char* p; size_t n;
-    if (count<1 || !BufferedLine::find(in,size_t(count),p,n)) return false; // '\n' must be among the first count chars
+    if (count<1 || !BufferedLine::find(in,size_t(count),p,n)) return false;
     BufferedLine::consume(in,n+1);
     return true;
 }
@@ -66,8 +63,6 @@ struct InputLock {
     std::lock_guard<std::mutex> lock{g_threadChunks.mutexInRead};
 };
 
-// Skips lines that hold only spaces, tabs and '\r'. False if such a line, one that starts with
-// whitespace, has anything else on it.
 bool skipBlankLines(std::istream& in) {
     while (in.good()) {
         const int c=in.peek();
@@ -93,7 +88,6 @@ std::string_view mateName(std::string_view name) {
     return name;
 }
 
-// STAR used to align mates whose files are out of step as wrong pairs, with exit code 0.
 void checkMateNames(Parameters& P, const string& name1, std::string_view nameN, uint64 imate) {
     if (mateName(name1)==mateName(nameN)) return;
     ostringstream errOut;
@@ -104,9 +98,8 @@ void checkMateNames(Parameters& P, const string& name1, std::string_view nameN, 
     exitWithError(errOut.str(),std::cerr, P.inOut->logMain, EXIT_CODE_INPUT_FILES, P);
 }
 
-// STAR used to stop reading a file at a blank line with exit code 0, losing the reads after it
-// and, in a comma-separated list, the later files. Blank lines may now only end a file.
-// Returns true at the end of the input, false when the next file's FILE marker follows.
+// Blank lines may only end a file. Returns true at the end of the input, false when the
+// next file's FILE marker follows.
 bool skipBlankLinesAtFileEnd(Parameters& P) {
     for (uint64 imate=0; imate<P.readNends; imate++) {
         std::istream& in=P.inOut->readIn[imate];
@@ -127,24 +120,23 @@ bool skipBlankLinesAtFileEnd(Parameters& P) {
 namespace {
 using ChunkSizes = std::array<uint64,MAX_N_MATES>;
 
-// SAM input: copy one read (all its mate lines) into the chunk as FASTQ records
 void readSamRecord(Parameters& P,char** chunkIn,ChunkSizes& chunkInSizeBytesTotal,bool& newFile) {
     string str1;
     P.inOut->readIn[0] >> str1;
     if (str1=="FILE") {
         newFile=true;
     } else {
-        P.iReadAll++; //increment read number
+        P.iReadAll++;
 
         uint64 flag1;
         P.inOut->readIn[0] >> flag1;
         uint64 imate1=0;
-        for (uint64 imate=0;imate<P.readNmates;imate++) {//not readNends: this is SAM input
+        for (uint64 imate=0;imate<P.readNmates;imate++) {
             if (imate>0) {
                 string str2;
                 uint64 flag2;
-                P.inOut->readIn[0] >> str2; //for imate=0 str1 was already read
-                P.inOut->readIn[0] >> flag2; //read name and flag
+                P.inOut->readIn[0] >> str2;
+                P.inOut->readIn[0] >> flag2;
 
                 if ( str1 != str2 ) {
                     ostringstream errOut;
@@ -163,52 +155,47 @@ void readSamRecord(Parameters& P,char** chunkIn,ChunkSizes& chunkInSizeBytesTota
                     exitWithError(errOut.str(),std::cerr, P.inOut->logMain, EXIT_CODE_INPUT_FILES, P);
                 };
 
-                str1 = str2;   //used below for both mates
-                flag1 = flag2; //used below for both mates
+                str1 = str2;
+                flag1 = flag2;
             };
             char passFilterIllumina=(flag1 & 0x800 ? 'Y' : 'N');
 
-            if (imate==1) {//2nd line is always opposite of the 1st one
+            if (imate==1) {
                 imate1=1-imate1;
-            } else if (P.readNmates==2 && (flag1 & 0x80)) {//not readNends: this is SAM input
+            } else if (P.readNmates==2 && (flag1 & 0x80)) {
                 imate1=1;
             } else {
                 imate1=0;
             };
 
-            //read ID or number
             if (P.outSAMreadID=="Number") {
                 chunkInSizeBytesTotal[imate1] += snprintf(chunkIn[imate1] + chunkInSizeBytesTotal[imate1], P.chunkInSizeBytesArray - chunkInSizeBytesTotal[imate1], "@%llu", P.iReadAll);
             } else {
                 chunkInSizeBytesTotal[imate1] += snprintf(chunkIn[imate1] + chunkInSizeBytesTotal[imate1], P.chunkInSizeBytesArray - chunkInSizeBytesTotal[imate1], "@%s", str1.c_str());
             };
 
-            //iReadAll, passFilterIllumina, passFilterIllumina
             chunkInSizeBytesTotal[imate1] += snprintf(chunkIn[imate1] + chunkInSizeBytesTotal[imate1], P.chunkInSizeBytesArray - chunkInSizeBytesTotal[imate1], " %llu %c %i", P.iReadAll, passFilterIllumina, P.readFilesIndex);
 
             string dummy;
             for (int ii=3; ii<=9; ii++)
-                P.inOut->readIn[0] >> dummy; //skip fields until sequence
+                P.inOut->readIn[0] >> dummy;
 
             string seq1,qual1;
             P.inOut->readIn[0]  >> seq1 >> qual1;
-            if (flag1 & 0x10) {//sequence reverse-coomplemented
+            if (flag1 & 0x10) {
                 revComplementNucleotides(seq1);
                 reverse(qual1.begin(),qual1.end());
             };
 
             string attrs;
-            getline(P.inOut->readIn[0], attrs); //rest of the SAM line: str1 is now all SAM attributes - it's added to the read ID line (1st "fastq" line)
+            getline(P.inOut->readIn[0], attrs);
             chunkInSizeBytesTotal[imate1] += snprintf(chunkIn[imate1] + chunkInSizeBytesTotal[imate1], P.chunkInSizeBytesArray - chunkInSizeBytesTotal[imate1], "%s\n%s\n+\n%s\n", attrs.c_str(), seq1.c_str(), qual1.c_str());
         };
     };
 }
 
-// FASTQ, 1st stage: read the ID line of every mate and write the shared read ID line
 void copyFastqReadID(Parameters& P,char** chunkIn,ChunkSizes& chunkInSizeBytesTotal,std::vector<std::string>& headerExtra) {
     string readID;
-    // Preserve each mate's original comment after STAR's internal
-    // bookkeeping fields (including Illumina sample indexes).
     const bool headerParsed=fastHeader(P.inOut->readIn[0], readID, headerExtra[0]);
     if (!headerParsed) P.inOut->readIn[0] >> readID;
     removeStringEndControl(readID);
@@ -236,10 +223,8 @@ void copyFastqReadID(Parameters& P,char** chunkIn,ChunkSizes& chunkInSizeBytesTo
             passFilterIllumina='Y';
     };
 
-    //add extra information to readID line
     readID += ' '+ to_string(P.iReadAll)+' '+passFilterIllumina+' '+to_string(P.readFilesIndex);
 
-    //copy the same readID to both mates
     for (uint64 imate=0; imate<P.readNends; imate++) {
         if (readID.size() + headerExtra[imate].size() >= DEF_readNameLengthMax)
             exitWithError("EXITING: FASTQ header including comment is too long\n", std::cerr, P.inOut->logMain, EXIT_CODE_INPUT_FILES, P);
@@ -250,38 +235,30 @@ void copyFastqReadID(Parameters& P,char** chunkIn,ChunkSizes& chunkInSizeBytesTo
     };
 }
 
-// FASTQ: copy 3 (4 for stage 2) lines of every mate: sequence, dummy, quality
 void copyFastqBodies(Parameters& P,char** chunkIn,ChunkSizes& chunkInSizeBytesTotal) {
     for (uint64 imate=0; imate<P.readNends; imate++) {
-        // read 1st line for 2nd stage only
         if (P.outFilterBySJoutStage == 2)
             chunkInSizeBytesTotal[imate] += fastqReadOneLine(P.inOut->readIn[imate], chunkIn[imate] + chunkInSizeBytesTotal[imate]);
-        //sequence
         chunkInSizeBytesTotal[imate] += fastqReadOneLine(P.inOut->readIn[imate], chunkIn[imate] + chunkInSizeBytesTotal[imate]);
-        //skip 3rd line, record '+'
         if (!fastIgnoreLine(P.inOut->readIn[imate], DEF_readNameSeqLengthMax))
             P.inOut->readIn[imate].ignore(DEF_readNameSeqLengthMax, '\n');
         chunkIn[imate][chunkInSizeBytesTotal[imate]] = '+';
         chunkIn[imate][chunkInSizeBytesTotal[imate]+1] = '\n';
         chunkInSizeBytesTotal[imate] += 2;
-        //quality
         uint64 lenIn = fastqReadOneLine(P.inOut->readIn[imate], chunkIn[imate] + chunkInSizeBytesTotal[imate]);
         chunkInSizeBytesTotal[imate] += lenIn;
     };
 }
 
-// FASTA, can be multiline, which is converted to single line
 void readFastaRecord(Parameters& P,char** chunkIn,ChunkSizes& chunkInSizeBytesTotal) {
     for (uint64 imate=0; imate<P.readNends; imate++) {
-        if (P.outFilterBySJoutStage!=2) {//not the 2nd stage of the 2-stage mapping
+        if (P.outFilterBySJoutStage!=2) {
 
             if (P.outSAMreadID=="Number") {
                 chunkInSizeBytesTotal[imate] += snprintf(chunkIn[imate] + chunkInSizeBytesTotal[imate], P.chunkInSizeBytesArray - chunkInSizeBytesTotal[imate], ">%llu", P.iReadAll);
             } else {
                 string fastaReadID;
                 P.inOut->readIn[imate] >> fastaReadID;
-                // C++20 removes unbounded char* extraction. Reserve room
-                // for the internal numeric/filter/file suffix as well.
                 if (fastaReadID.size() + 64 >= DEF_readNameLengthMax)
                     exitWithError("EXITING: FASTA header is too long\n", std::cerr, P.inOut->logMain, EXIT_CODE_INPUT_FILES, P);
                 chunkInSizeBytesTotal[imate] += fastaReadID.copy(
@@ -293,15 +270,14 @@ void readFastaRecord(Parameters& P,char** chunkIn,ChunkSizes& chunkInSizeBytesTo
             chunkInSizeBytesTotal[imate] += snprintf(chunkIn[imate] + chunkInSizeBytesTotal[imate], P.chunkInSizeBytesArray - chunkInSizeBytesTotal[imate], " %llu %c %i \n", P.iReadAll, 'N', P.readFilesIndex);
         };
 
-        //read multi-line fasta
         char nextChar=P.inOut->readIn[imate].peek();
         while (nextChar!='@' && nextChar!='>' && nextChar!=' ' && nextChar!='\n' && P.inOut->readIn[imate].good()) {
             P.inOut->readIn[imate].getline(chunkIn[imate] + chunkInSizeBytesTotal[imate], DEF_readSeqLengthMax + 1 );
             if (P.inOut->readIn[imate].gcount()<2)
-                break; //no more input
+                break;
 
-            chunkInSizeBytesTotal[imate] += P.inOut->readIn[imate].gcount()-1; //-1 because \n was counted, bu wee need to remove it
-            if ( int(chunkIn[imate][chunkInSizeBytesTotal[imate]-1]) < 33 ) {//remove control char at the end if present
+            chunkInSizeBytesTotal[imate] += P.inOut->readIn[imate].gcount()-1;
+            if ( int(chunkIn[imate][chunkInSizeBytesTotal[imate]-1]) < 33) {
                 chunkInSizeBytesTotal[imate]--;
             };
 
@@ -316,9 +292,9 @@ void readFastaRecord(Parameters& P,char** chunkIn,ChunkSizes& chunkInSizeBytesTo
 void readFileMarker(Parameters& P,bool& newFile) {
     string word1;
     P.inOut->readIn[0] >> word1;
-    if (word1=="FILE") {//new file marker
+    if (word1=="FILE") {
         newFile=true;
-    } else {//error
+    } else {
         ostringstream errOut;
         string str1;
         std::getline(P.inOut->readIn[0], str1);
@@ -335,19 +311,17 @@ void startNextReadFile(Parameters& P,bool& newFile) {
     P.inOut->logMain << "Starting to map file # " << P.readFilesIndex<<"\n";
     for (uint64 imate=0; imate<P.readFiles.names.size(); imate++) {
         P.inOut->logMain << "mate " <<imate+1 <<":   "<<P.readFiles.names.at(imate).at(P.readFilesIndex) <<"\n";
-        if (imate>0) skipBlankLines(P.inOut->readIn[imate]);//mate 1 may have ended its file without them
+        if (imate>0) skipBlankLines(P.inOut->readIn[imate]);
         P.inOut->readIn[imate].ignore(numeric_limits<streamsize>::max(),'\n');
     };
     P.inOut->logMain<<flush;
     newFile=false;
 }
 
-// number the chunk and terminate every mate's buffer
 void finishInputChunk(Parameters& P,char** chunkIn,const ChunkSizes& chunkInSizeBytesTotal,bool& noReadsLeft,uint64& iChunkIn) {
-    //TODO: check here that both mates are zero or non-zero
     if (chunkInSizeBytesTotal[0]==0) {
-        noReadsLeft=true; //true if there no more reads left in the file
-        iChunkIn=g_threadChunks.chunkInN;//to keep things consistent
+        noReadsLeft=true;
+        iChunkIn=g_threadChunks.chunkInN;
         g_threadChunks.chunkInN++;
     } else {
         noReadsLeft=false;
@@ -356,7 +330,7 @@ void finishInputChunk(Parameters& P,char** chunkIn,const ChunkSizes& chunkInSize
     };
 
     for (uint64 imate=0; imate<P.readNends; imate++)
-        chunkIn[imate][chunkInSizeBytesTotal[imate]]='\n';//extra empty line at the end of the chunks
+        chunkIn[imate][chunkInSizeBytesTotal[imate]]='\n';
 }
 }
 
@@ -367,33 +341,33 @@ void fillInputChunk(Parameters& P,char** chunkIn,std::array<uint64,MAX_N_MATES>&
 
     while (chunkInSizeBytesTotal[0] < P.chunkInSizeBytes && chunkInSizeBytesTotal[1] < P.chunkInSizeBytes && P.inOut->readIn[0].good() && P.inOut->readIn[1].good()) {
         char nextChar=P.inOut->readIn[0].peek();
-        if (P.iReadAll==P.readMapNumber) {//do not read any more reads
+        if (P.iReadAll==P.readMapNumber) {
             break;
 
-        } else if (P.readFiles.typeN==10 && P.inOut->readIn[0].good() && P.outFilterBySJoutStage!=2) {//SAM input && not eof && not 2nd stage
-            if (nextChar=='@') {//with SAM input linest that start with @ are headers
-                P.inOut->readIn[0].ignore(DEF_readNameSeqLengthMax,'\n'); //read line and skip it
+        } else if (P.readFiles.typeN==10 && P.inOut->readIn[0].good() && P.outFilterBySJoutStage!=2) {
+            if (nextChar=='@') {
+                P.inOut->readIn[0].ignore(DEF_readNameSeqLengthMax,'\n');
                 continue;
             };
             readSamRecord(P,chunkIn,chunkInSizeBytesTotal,newFile);
 
-        } else if (nextChar=='@') {//fastq, not multi-line
-            P.iReadAll++; //increment read number
-            if (P.outFilterBySJoutStage!=2) {//not the 2nd stage of the 2-stage mapping, read ID from the 1st read
+        } else if (nextChar=='@') {
+            P.iReadAll++;
+            if (P.outFilterBySJoutStage!=2) {
                 copyFastqReadID(P,chunkIn,chunkInSizeBytesTotal,headerExtra);
             };
             copyFastqBodies(P,chunkIn,chunkInSizeBytesTotal);
 
-        } else if (nextChar=='>') {//fasta, can be multiline, which is converted to single line
-            P.iReadAll++; //increment read number
+        } else if (nextChar=='>') {
+            P.iReadAll++;
             readFastaRecord(P,chunkIn,chunkInSizeBytesTotal);
 
         } else if (nextChar==' ' || nextChar=='\t' || nextChar=='\r' || nextChar=='\n' || !P.inOut->readIn[0].good()) {
-            if (skipBlankLinesAtFileEnd(P)) {//end of stream
+            if (skipBlankLinesAtFileEnd(P)) {
                 std::lock_guard<std::recursive_mutex> logLock(g_threadChunks.mutexLogMain);
                 P.inOut->logMain << "Thread #" <<iThread <<" end of input stream, nextChar="<<int(nextChar) <<endl;
                 break;
-            };//else the FILE marker of the next file follows
+            };
             continue;
         } else {
             readFileMarker(P,newFile);
@@ -407,10 +381,10 @@ void fillInputChunk(Parameters& P,char** chunkIn,std::array<uint64,MAX_N_MATES>&
 }
 
 void ReadAlignChunk::readChunk() {
-        if (P.outFilterBySJoutStage<2 && P.inOut->chunkInputPrefetcher) {//chunk already read by the input producer
+        if (P.outFilterBySJoutStage<2 && P.inOut->chunkInputPrefetcher) {
             P.inOut->chunkInputPrefetcher->take(inputStorage,chunkInSizeBytesTotal,noReadsLeft,iChunkIn);
             for (uint64 imate=0; imate<P.readNends; imate++) chunkIn[imate]=inputStorage[imate].get();
-        } else if (P.outFilterBySJoutStage<2) {//read chunks from input file
+        } else if (P.outFilterBySJoutStage<2) {
 
             #ifdef STAR_CAPTURE_SEEDS
             const auto lockRequested=std::chrono::steady_clock::now();
@@ -433,7 +407,7 @@ void ReadAlignChunk::readChunk() {
                 w->inputLockHeldNs+=std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now()-lockAcquired).count();
             #endif
 
-        } else {//read from one file per thread
+        } else {
             noReadsLeft=true;
             for (uint64 imate=0; imate<P.readNends; imate++) {
                 RA->chunkOutFilterBySJoutFiles[imate].flush();
@@ -448,32 +422,30 @@ inline uint64 fastqReadOneLine(ifstream &streamIn, char *arrIn)
 {
     uint64 lenIn;
     const char* line; size_t n;
-    if (BufferedLine::find(streamIn, DEF_readNameSeqLengthMax, line, n)) {//same as getline(arrIn,DEF_readNameSeqLengthMax+1) below
+    if (BufferedLine::find(streamIn, DEF_readNameSeqLengthMax, line, n)) {
         std::memcpy(arrIn, line, n); arrIn[n]=0;
         BufferedLine::consume(streamIn, n+1);
         lenIn = n+1;
     } else {
         streamIn.getline(arrIn, DEF_readNameSeqLengthMax+1 );
-        lenIn = streamIn.gcount(); //=seqLength+1: includes \0 but not \n. We will replace \0 with \n
+        lenIn = streamIn.gcount();
     };
 
     if (lenIn < 2) {
-        // Empty line (1) or nothing read (0, end of input): store nothing. The
-        // previous code reached the same result by rewriting the preceding '\n'
-        // through arrIn[-1], and could return (uint64)-1 at end of input.
+        // Empty line (1) or end of input (0): store nothing, arrIn[-1] must not be touched.
         return 0;
     };
 
-    if ( int(arrIn[lenIn-2]) < 33 ) {//remove control char at the end if present
+    if ( int(arrIn[lenIn-2]) < 33) {
         --lenIn;
     };
 
-    arrIn[lenIn-1]='\n'; //replace \0 with \n
-    return lenIn; //lenIn contains \n at the end
+    arrIn[lenIn-1]='\n';
+    return lenIn;
 };
 
 inline void removeStringEndControl(string &str)
-{//removes control character (including space) from the end of the string
+{
     if (!str.empty() && int(str.back())<33)
         str.pop_back();
 };

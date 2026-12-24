@@ -1,7 +1,7 @@
 #include "ReadAlign.h"
 #include "AlignmentFilter.h"
 using namespace std;
-void ReadAlign::mappedFilter() {//filter mapped read, add to stats
+void ReadAlign::mappedFilter() {
     AlignmentFilterInput read{};
     read.windows=nW;
     if (nW) {

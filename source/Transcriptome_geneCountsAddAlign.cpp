@@ -8,36 +8,33 @@ void Transcriptome::geneCountsAddAlign(uint64 nA, Transcript **aAll, vector<int3
      if (nA>1) {
          quants->geneCounts.cMulti++;
      } else {
-         Transcript& a=*aAll[0];//one unique alignment only
+         Transcript& a=*aAll[0];
 
          int64 e1=-1;
 
-         for (int ib=a.nExons-1; ib>=0; ib--) {//scan through all blocks of the alignments
+         for (int ib=a.nExons-1; ib>=0; ib--) {
 
-             uint64 g1=a.exons[ib][EX_G]+a.exons[ib][EX_L]-1;//end of the block
+             uint64 g1=a.exons[ib][EX_G]+a.exons[ib][EX_L]-1;
 
-//              if ((uint64)ib==a.nExons-1)
-//              {//binary search for the first time: end of the block among the starts of exons
                  e1=binarySearch1a<uint64>(g1, exG.s, (int32) exG.nEx);
 
-             while (e1>=0 && exG.eMax[e1]>=a.exons[ib][EX_G]) {//these exons may overlap this block
-                 if (exG.e[e1]>=a.exons[ib][EX_G]) {//this exon overlaps the block
+             while (e1>=0 && exG.eMax[e1]>=a.exons[ib][EX_G]) {
+                 if (exG.e[e1]>=a.exons[ib][EX_G]) {
                      uint64 str1=(uint64)exG.str[e1]-1;
                      for (int itype=0; itype<quants->geneCounts.nType; itype++) {
-                         //str1<2 (i.e. strand=0) requirement means that genes w/o strand will accept reads from both strands
-                         if ( itype==1 && a.Str!=str1 && str1<2) continue; //same strand
-                         if ( itype==2 && a.Str==str1 && str1<2) continue; //reverse strand
+                         if ( itype==1 && a.Str!=str1 && str1<2) continue;
+                         if ( itype==2 && a.Str==str1 && str1<2) continue;
 
-                         if (gene1.at(itype)==-1) {//first gene overlapping this read
+                         if (gene1.at(itype)==-1) {
                              gene1[itype]=exG.g[e1];
                          } else if (gene1.at(itype)==-2) {
-                             continue;//this align was already found to be ambig for this strand
-                         } else if (gene1.at(itype)!=(int32)exG.g[e1]) {//another gene overlaps this read
-                             gene1[itype]=-2;//mark ambiguous
-                         };//otherwise it's the same gene
+                             continue;
+                         } else if (gene1.at(itype)!=(int32)exG.g[e1]) {
+                             gene1[itype]=-2;
+                         };
                      };
                  };
-                 --e1;// go to the previous exon
+                 --e1;
              };
          };
 

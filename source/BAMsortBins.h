@@ -4,7 +4,7 @@
 #include <mutex>
 #include <vector>
 
-using sortStart_t = unsigned long long; // STAR uint64; uint64_t is a different type on LP64
+using sortStart_t = unsigned long long;
 
 // Genomic start of each coordinate-sorting bin. Bin n-1 holds unmapped reads.
 // The first mapping worker whose sample has mapped reads chooses the starts;
@@ -25,7 +25,6 @@ public:
         determined_ = false;
     }
 
-    // Held while a worker checks determined() and calls choose().
     std::unique_lock<std::mutex> lock() { return std::unique_lock<std::mutex>(mutex_); }
     bool determined() const { return determined_; }
 

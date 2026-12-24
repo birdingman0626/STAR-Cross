@@ -1,12 +1,10 @@
 #include "binarySearch2.h"
 using namespace std;
 int binarySearch2(uint64 x, uint64 y, const uint64 *X, const uint64 *Y, int N) {
-    //binary search in the sorted list to find the junction
-    //check the boundaries first
     if (N==0 || x>X[N-1] || x<X[0]) return -1;
 
     int i1=0, i2=N-1, i3=N/2;
-    while (i2>i1+1) {//binary search
+    while (i2>i1+1) {
         i3=(i1+i2)/2;
         if (X[i3]>x) {
             i2=i3;
@@ -23,15 +21,15 @@ int binarySearch2(uint64 x, uint64 y, const uint64 *X, const uint64 *Y, int N) {
         return -1;
     };
 
-    for (int jj=i3;jj>=0;jj--) {//go back
+    for (int jj=i3;jj>=0;jj--) {
         if (x!=X[jj]) {
-            break;//next try forward
+            break;
         } else if (y==Y[jj]) {
             return jj;
         };
     };
 
-    for (int jj=i3;jj<N;jj++) {//go forward
+    for (int jj=i3;jj<N;jj++) {
         if (x!=X[jj]) {
             return -1;
         } else if (y==Y[jj]) {
@@ -39,5 +37,5 @@ int binarySearch2(uint64 x, uint64 y, const uint64 *X, const uint64 *Y, int N) {
         };
     };
 
-    return -2; //this will happen if jj went past N
+    return -2;
 };

@@ -1,19 +1,14 @@
-/*
- * Created by Fahimeh Mirhaj on 6/18/19.
- */
-
 #include "SpliceGraph.h"
 #define macro_CompareScore(score1,scoreMax,dirInd,dirIndMax)	if(score1>scoreMax){dirIndMax=dirInd;scoreMax=score1;}
 using namespace std;
 SpliceGraph::typeAlignScore SpliceGraph::swScoreSpliced
                             (const char *readSeq, const uint32 readLen, const SuperTranscript &superTr, vector<array<uint32,2>> &cigar)
-{//Smith-Waterman alignment with splices
+{
     typeAlignScore scoreMaxGlobal = swFillMatrix(readSeq, readLen, superTr);
     swTraceback(readSeq, readLen, superTr, cigar);
     return scoreMaxGlobal;
 };
 
-//fill score/direction matrices; records the best cell in alignInfo.aEnd and returns its score
 SpliceGraph::typeAlignScore SpliceGraph::swFillMatrix(const char *readSeq, const uint32 readLen, const SuperTranscript &superTr)
 {
     
@@ -21,55 +16,51 @@ SpliceGraph::typeAlignScore SpliceGraph::swFillMatrix(const char *readSeq, const
 
     typeAlignScore scoreMaxGlobal = 0;
     
-    int32 iDonor=0; //current donor in the donor list
-    int32 iAcceptor=0;//current acceptor in the sjC list (sorted by acceptors
-    bool sjYes=superTr.sjC.size() > 0; //spliced superTr
+    int32 iDonor=0;
+    int32 iAcceptor=0;
+    bool sjYes=superTr.sjC.size() > 0;
     
-    typeAlignScore *scoreColumn, *scoreColumnPrev;//pointer to column and prev column    
-    uint32 iTwoColumn = 0;//selects the column from scoreTwoColumn 2-col matrix
+    typeAlignScore *scoreColumn, *scoreColumnPrev;
+    uint32 iTwoColumn = 0;
     scoreColumn = scoreTwoColumns[iTwoColumn];
-    for(uint32 ii = 0; ii <= readLen; ii++){//fill 0th column
+    for(uint32 ii = 0; ii <= readLen; ii++){
         scoreColumn[ii] = 0;
     };
     
-	uint32 matIndex=0;//current matIndex: starting from 1st column (not 0th)
+	uint32 matIndex=0;
     
-    for(uint32 col=0; col<superTrLen; col++) {//main cycle over columns: note that columns are counted from 0!
-        scoreColumnPrev = scoreColumn;//prev column pointer
-        iTwoColumn = iTwoColumn==0 ? 1 : 0; //switch columns      
+    for(uint32 col=0; col<superTrLen; col++) {
+        scoreColumnPrev = scoreColumn;
+        iTwoColumn = iTwoColumn==0 ? 1 : 0;
         scoreColumn = scoreTwoColumns[iTwoColumn];
         
-        //find the splice junction connected donor columns, if any
         uint32 sjN=0;
-        if (sjYes) {//col matches acceptor column
-            while (iAcceptor < (int32) superTr.sjC.size() && col==superTr.sjC[iAcceptor][1]) {//col matches acceptor column: find all donors
-                sjDindex[sjN]=superTr.sjC[iAcceptor][2];//index of donor
+        if (sjYes) {
+            while (iAcceptor < (int32) superTr.sjC.size() && col==superTr.sjC[iAcceptor][1]) {
+                sjDindex[sjN]=superTr.sjC[iAcceptor][2];
                 ++sjN;
                 ++iAcceptor;
             };
             
-            if (iDonor < (int32) superTr.sjDonor.size() && col==superTr.sjDonor[iDonor]) {//donor column, has to be recorded
-                scoreColumn=scoringMatrix[iDonor];//point to the stored columns
-                ++iDonor; //advance for the next donor column
+            if (iDonor < (int32) superTr.sjDonor.size() && col==superTr.sjDonor[iDonor]) {
+                scoreColumn=scoringMatrix[iDonor];
+                ++iDonor;
             };
         };
         
-        scoreColumn[0] = 0; //initialize top row
-        for(uint64 row = 1; row <= readLen; row++) {//rows are counte from 1, 0th row is filled with 0
+        scoreColumn[0] = 0;
+        for(uint64 row = 1; row <= readLen; row++) {
 			
-			uint8 dirIndMax = 0 ; //direction index
-			typeAlignScore scoreMax = 0; //max score for this cell
-			typeAlignScore score1; //calculated score
+			uint8 dirIndMax = 0 ;
+			typeAlignScore scoreMax = 0;
+			typeAlignScore score1;
 			
-            //down
 			score1 = scoreColumn[row-1] + gapPenalty;
 			macro_CompareScore(score1,scoreMax,1,dirIndMax);
 			
-            //right
 			score1 = scoreColumnPrev[row] + gapPenalty;
 			macro_CompareScore(score1,scoreMax,2,dirIndMax);
 			
-            //diagonal
 			score1 = scoreColumnPrev[row-1] + (readSeq[row-1] == superTr.seqP[col] ? matchScore : misMatchPenalty);
 			macro_CompareScore(score1,scoreMax,3,dirIndMax);
 			
@@ -82,7 +73,7 @@ SpliceGraph::typeAlignScore SpliceGraph::swFillMatrix(const char *readSeq, const
             };
 			
 			directionMatrix[matIndex]=dirIndMax;
-            ++matIndex;//matIndex stride is (readLen)
+            ++matIndex;
 
             scoreColumn[row] = scoreMax;
             if(scoreMaxGlobal < scoreMax) {
@@ -90,20 +81,18 @@ SpliceGraph::typeAlignScore SpliceGraph::swFillMatrix(const char *readSeq, const
                 alignInfo.aEnd[0] = row;                
                 alignInfo.aEnd[1] = col;
             };
-        }; // row for loop
-    }; // col for loop
-    alignInfo.aEnd[0]--;//true row
+        };
+    };
+    alignInfo.aEnd[0]--;
     return scoreMaxGlobal;
 };
 
-//traceback from alignInfo.aEnd: cigar, alignInfo counts and start
 void SpliceGraph::swTraceback(const char *readSeq, const uint32 readLen, const SuperTranscript &superTr, vector<array<uint32,2>> &cigar)
 {
-    ///////////traceback
     
     cigar.clear();
     cigar.reserve(readLen);
-    int32 row = alignInfo.aEnd[0];//true row
+    int32 row = alignInfo.aEnd[0];
     int32 col = alignInfo.aEnd[1];
     
     alignInfo.nMap=0;
@@ -111,9 +100,9 @@ void SpliceGraph::swTraceback(const char *readSeq, const uint32 readLen, const S
     alignInfo.nI=0;
     alignInfo.nD=0;
     alignInfo.nSJ=0;
-    int32 iAcceptor=superTr.sjC.size()-1; //= last junction
+    int32 iAcceptor=superTr.sjC.size()-1;
     
-    if (row!=(int32)readLen-1) //soft-clip
+    if (row!=(int32)readLen-1)
         cigar.push_back({BAM_CIGAR_S, readLen-1-row}); 
     
     uint32 cigarOp=0, cigarLen=0, cigarOpPrev=(uint32)-1;
@@ -121,7 +110,7 @@ void SpliceGraph::swTraceback(const char *readSeq, const uint32 readLen, const S
     while(col >= 0 && row >= 0) {
         uint32 dir1= (uint32) directionMatrix[row+col*readLen];
         
-        if (dir1==0) //reached scoringMatrix==0
+        if (dir1==0)
             break;
         
         switch (dir1) 
@@ -143,14 +132,13 @@ void SpliceGraph::swTraceback(const char *readSeq, const uint32 readLen, const S
                 --row;
                 --col;                  
                 break;
-            default: //junction jump
+            default:
                 alignInfo.nSJ++;
-                while (iAcceptor+1!=0 && col <= (int32)superTr.sjC[iAcceptor][1]) {//find (acceptor-1) that matches this column
+                while (iAcceptor+1!=0 && col <= (int32)superTr.sjC[iAcceptor][1]) {
                     --iAcceptor;
                 };
                 
-                //row: same or -1
-                if ((dir1-4)%2 == 1) {//diagonal-like
+                if ((dir1-4)%2 == 1) {
                     alignInfo.nMap++;
                     alignInfo.nMM+=(uint32)(readSeq[row]!=superTr.seqP[col]);
                     --row;
@@ -160,13 +148,12 @@ void SpliceGraph::swTraceback(const char *readSeq, const uint32 readLen, const S
                     cigarOp=BAM_CIGAR_D;
                 };
                 
-                //column: jump to donor
                 sjGap=col;
                 col=superTr.sjDonor[ superTr.sjC[iAcceptor+1+(dir1-4)/2][2] ];
                 sjGap=sjGap-col-1;
         };
         
-        if (cigarOp!=cigarOpPrev) {//changed direction - record new cigar op
+        if (cigarOp!=cigarOpPrev) {
             if (cigarLen>0)
                 cigar.push_back({cigarOpPrev, cigarLen});
             cigarLen=0;
@@ -174,9 +161,9 @@ void SpliceGraph::swTraceback(const char *readSeq, const uint32 readLen, const S
         };
         ++cigarLen;
         if (sjGap>0) {
-            cigar.push_back({cigarOp, cigarLen});//record previous opeartion
-            cigar.push_back({BAM_CIGAR_N, sjGap});//record N
-            cigarLen=0; //keep cigarLen=0: after SJ, the blocks start anew
+            cigar.push_back({cigarOp, cigarLen});
+            cigar.push_back({BAM_CIGAR_N, sjGap});
+            cigarLen=0;
             cigarOpPrev=(uint32)-1;
             sjGap=0;
         };

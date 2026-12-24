@@ -9,7 +9,7 @@ void require(bool value,const char* message) {if(!value) throw std::runtime_erro
 void adaptiveSlots() {
     const char genome[]={0,1,2,3,4,5,0,1},sa[8]={};
     std::array<char,12> prefixes{};
-    for(unsigned word=1;word<4;++word) { // Only A has a prefix interval.
+    for(unsigned word=1;word<4;++word) {
         const unsigned bit=word*11+10;
         prefixes[bit/8]|=char(1u<<(bit%8));
     }
@@ -102,7 +102,7 @@ void adaptiveSlots() {
 int main() try {
     adaptiveSlots();
     const char genome[]={0,1,2,3,4,5,0,1};
-    const char sa[8]={}; // one nine-bit packed record, forward coordinate zero
+    const char sa[8]={};
     GpuSeedIndex index(genome,sizeof(genome),sa,sizeof(sa),1,8,7,32,2);
     const auto worker=[&](size_t slot) {
         for(unsigned iteration=0;iteration<64;++iteration) {

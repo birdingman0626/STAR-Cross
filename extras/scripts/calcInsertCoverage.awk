@@ -15,8 +15,6 @@ BEGIN {
     l=T[$3];
     n=substr($12,6);
 
-    #print s,i,l,n > "alignTr.txt"; 
-
     iN[i]+=1/n; 
 
     t1=int((s-1)/l*100)+1;t2=int((s+i-2)/l*100)+1; 

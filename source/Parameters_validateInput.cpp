@@ -5,16 +5,13 @@
 #include "streamFuns.h"
 #include SAMTOOLS_BGZF_H
 
-//for mkdir
 #include <sys/stat.h>
 using namespace std;
-// Validate all user-supplied parameter values and compute derived flags.
 // Must be called after inputParameters_runtimeSetup().
 void Parameters::inputParameters_validate() {
 
     validateRunParameters();
 
-    //read parameters
     readFilesInit();
 
     validateTwoPass();
@@ -22,18 +19,14 @@ void Parameters::inputParameters_validate() {
     validateMapqAndWASP();
     validateQuantification();
 
-    //SAM attributes
     samAttributes();
 
-    //solo
     pSolo.initialize(this);
 
-    //clipping
     pClip.initialize(this);
 
     validateAlignEnds();
 
-    //open compilation-dependent streams
     #ifdef OUTPUT_localChains
             ofstrOpenText(inOut->outLocalChains, outFileNamePrefix + "LocalChains.out.tab", ERROR_OUT, *this);
     #endif
@@ -48,8 +41,7 @@ void Parameters::inputParameters_validate() {
 }
 
 void Parameters::validateRunParameters()
-{//version, run, SJ filter, SAM filter and multimapper order
-    //versions
+{
     for (uint64 ii=0;ii<1;ii++) {
         if (parArray[ii]->inputLevel>0) {
             ostringstream errOut;
@@ -59,7 +51,6 @@ void Parameters::validateRunParameters()
         };
     };
 
-    //run
     if(gpuSjdbRemapMode!="off" && gpuSjdbRemapMode!="auto" && gpuSjdbRemapMode!="required")
         exitWithError("FATAL: gpuSjdbRemap must be off, auto or required\n",std::cerr,inOut->logMain,EXIT_CODE_PARAMETER,*this);
     if (runThreadN<=0) {
@@ -68,7 +59,6 @@ void Parameters::validateRunParameters()
         exitWithError(errOut.str(), std::cerr, inOut->logMain, EXIT_CODE_PARAMETER, *this);
     };
 
-    //
     if (outFilterType=="BySJout" && outSAMorder=="PairedKeepInputOrder") {
         ostringstream errOut;
         errOut <<"EXITING: fatal input ERROR: --outFilterType=BySJout is not presently compatible with --outSAMorder=PairedKeepInputOrder\n";
@@ -81,7 +71,6 @@ void Parameters::validateRunParameters()
         errOut <<"SOLUTION: re-run STAR without --outSAMorder=PairedKeepInputOrder, or with --outSAMorder=PairedKeepInputOrder --outSMAtype SAM .\n";
         exitWithError(errOut.str(), std::cerr, inOut->logMain, EXIT_CODE_PARAMETER, *this);
     };
-    //SJ filtering
     for (int ii=0;ii<4;ii++) {
         if (outSJfilter.overhangMin.at(ii)<0) outSJfilter.overhangMin.at(ii)=numeric_limits<int32>::max();
         if (outSJfilter.countUniqueMin.at(ii)<0) outSJfilter.countUniqueMin.at(ii)=numeric_limits<int32>::max();
@@ -91,10 +80,10 @@ void Parameters::validateRunParameters()
         if (align.SJstitchMismatchNmax.at(ii)<0) align.SJstitchMismatchNmax.at(ii)=numeric_limits<int32>::max();
     };
 
-    if (limit.genomeGenerateRAM==0) {//must be >0
+    if (limit.genomeGenerateRAM==0) {
         exitWithError("EXITING because of FATAL PARAMETER ERROR: limitGenomeGenerateRAM=0\nSOLUTION: please specify a >0 value for limitGenomeGenerateRAM\n",
                       std::cerr, inOut->logMain, EXIT_CODE_PARAMETER, *this);
-    } else if (limit.genomeGenerateRAM>1000000000000) {//
+    } else if (limit.genomeGenerateRAM>1000000000000) {
         inOut->logMain <<"WARNING: specified limitGenomeGenerateRAM="<<limit.genomeGenerateRAM<<" bytes appears to be too large, if you do not have enough memory the code will crash!\n"<<flush;
     };
 
@@ -135,8 +124,7 @@ void Parameters::validateRunParameters()
 };
 
 void Parameters::validateTwoPass()
-{//2-pass mode and its pass1 directory
-    //two-pass
+{
     if (parArray.at(twoPass.pass1readsN_par)->inputLevel>0  && twoPass.mode=="None") {
         ostringstream errOut;
         errOut << "EXITING because of fatal PARAMETERS error: --twopass1readsN is defined, but --twoPassMode is not defined\n";
@@ -145,7 +133,7 @@ void Parameters::validateTwoPass()
 
     twoPass.yes=false;
     twoPass.pass2=false;
-    if (twoPass.mode!="None") {//2-pass parameters
+    if (twoPass.mode!="None") {
         if (runMode!="alignReads") {
             ostringstream errOut;
             errOut << "EXITING because of fatal PARAMETERS error: 2-pass mapping option  can only be used with --runMode alignReads\n";
@@ -173,13 +161,13 @@ void Parameters::validateTwoPass()
             errOut << "SOLUTION: re-run STAR with --genomeLoad NoSharedMemory ; this is the only option compatible with --twopassMode Basic .\n";
             exitWithError(errOut.str(),std::cerr, inOut->logMain, EXIT_CODE_PARAMETER, *this);
         };
-        // Pass 2 opens the read files again (twoPassRunPass1.cpp), which a stream cannot honor: STAR hung
-        // on a FIFO and mapped 0 reads from <(...) with exit code 0. --readFilesCommand is run again, so it may stream.
+        // Pass 2 opens the read files again, which a stream cannot honor. --readFilesCommand is
+        // run again, so it may stream.
         for (const auto &mateFiles : readFiles.names) {
             for (const auto &name : mateFiles) {
                 struct stat st;
                 if (stat(name.c_str(), &st)!=0)
-                    continue; //missing files are reported when they are opened
+                    continue;
                 if ((st.st_mode & S_IFMT)!=S_IFREG || name.rfind("/dev/",0)==0) {
                     ostringstream errOut;
                     errOut << "EXITING because of fatal INPUT FILE error: --twopassMode Basic reads the input twice, but read file " << name
@@ -202,19 +190,18 @@ void Parameters::validateTwoPass()
 };
 
 void Parameters::openReadsAndUnmappedFiles()
-{//open read files (needs twoPass for the SAM header) and Unmapped.out.mate*
-    // openReadFiles depends on twoPass for reading SAM header
-    if (runMode=="alignReads" && pGe.gLoad!="Remove" && pGe.gLoad!="LoadAndExit") {//open reads files to check if they are present
+{
+    if (runMode=="alignReads" && pGe.gLoad!="Remove" && pGe.gLoad!="LoadAndExit") {
         openReadsFiles();
 
-        if (readNends > 2 && pSolo.typeStr=="None") {//could have >2 mates only for Solo
+        if (readNends > 2 && pSolo.typeStr=="None") {
             ostringstream errOut;
             errOut <<"EXITING: because of fatal input ERROR: number of read mates files > 2: " <<readNends << "\n";
             errOut <<"SOLUTION:specify only one or two files in the --readFilesIn option. If file names contain spaces, use quotes: \"file name\"\n";
             exitWithError(errOut.str(), std::cerr, inOut->logMain, EXIT_CODE_PARAMETER, *this);
         };
 
-        if ( runMode=="alignReads" && outReadsUnmapped=="Fastx" ) {//open unmapped reads file
+        if ( runMode=="alignReads" && outReadsUnmapped=="Fastx" ) {
             for (uint64 imate=0;imate<readNends;imate++) {
                 ostringstream ff;
                 ff << outFileNamePrefix << "Unmapped.out.mate" << imate+1;
@@ -225,7 +212,7 @@ void Parameters::openReadsAndUnmappedFiles()
 };
 
 void Parameters::validateMapqAndWASP()
-{//MAPQ range, variation and WASP
+{
     if (output.uniqueMapq<0 || output.uniqueMapq>255) {
             ostringstream errOut;
             errOut <<"EXITING because of FATAL input ERROR: out of range value for outSAMmapqUnique=" << output.uniqueMapq <<"\n";
@@ -233,13 +220,11 @@ void Parameters::validateMapqAndWASP()
             exitWithError(errOut.str(), std::cerr, inOut->logMain, EXIT_CODE_PARAMETER, *this);
     };
 
-    //variation
     var.yes=false;
     if (var.vcfFile!="-") {
         var.yes=true;
     };
 
-    //WASP
     wasp.yes=false;
     wasp.SAMtag=false;
     if (wasp.outputMode=="SAMtag") {
@@ -247,7 +232,6 @@ void Parameters::validateMapqAndWASP()
         wasp.SAMtag=true;
         var.heteroOnly=true;
     } else if (wasp.outputMode=="None") {
-        //nothing to do
     } else {
         ostringstream errOut;
         errOut <<"EXITING because of FATAL INPUT ERROR: unknown/unimplemented --waspOutputMode option: "<<wasp.outputMode <<"\n";
@@ -262,13 +246,10 @@ void Parameters::validateMapqAndWASP()
         exitWithError(errOut.str(), std::cerr, inOut->logMain, EXIT_CODE_PARAMETER, *this);
     };
 
-    // WASP vW tag is now emitted for SAM as well as BAM/CRAM output (upstream PR #2617),
-    // so --waspOutputMode no longer requires BAM.
 };
 
 void Parameters::validateQuantification()
-{//quantMode, transcriptome BAM and outSAMstrandField
-    //quantification parameters
+{
     quant.yes=false;
     quant.geCount.yes=false;
     quant.trSAM.yes=false;
@@ -325,12 +306,11 @@ void Parameters::validateQuantification()
             };
         };
     };
-    //these may be set in STARsolo or in SAM attributes
     quant.geneFull.yes=false;
     quant.gene.yes=false;
 
 
-    outSAMstrandField.type=0; //none
+    outSAMstrandField.type=0;
     if (outSAMstrandField.in=="None") {
         outSAMstrandField.type=0;
     } else if (outSAMstrandField.in=="intronMotif") {
@@ -344,8 +324,7 @@ void Parameters::validateQuantification()
 };
 
 void Parameters::validateAlignEnds()
-{//alignEndsType extension flags
-    //alignEnds
+{
     align.endsType.ext[0][0]=false;
     align.endsType.ext[0][1]=false;
     align.endsType.ext[1][0]=false;
@@ -364,7 +343,6 @@ void Parameters::validateAlignEnds()
     } else if (align.endsType.in=="Extend3pOfRead1" ) {
         align.endsType.ext[0][1]=true;
     } else if (align.endsType.in=="Local") {
-        //nothing to do for now
     } else {
         ostringstream errOut;
         errOut <<"EXITING because of FATAL INPUT ERROR: unknown/unimplemented value for --alignEndsType: "<<align.endsType.in <<"\n";
@@ -374,12 +352,11 @@ void Parameters::validateAlignEnds()
 };
 
 void Parameters::validateSjdbInsert()
-{//on-the-fly junction insertion and BAM sort RAM
-   //sjdb insert on the fly
+{
     sjdbInsert.pass1=false;
     sjdbInsert.pass2=false;
     sjdbInsert.yes=false;
-    if (pGe.sjdbFileChrStartEnd.at(0)!="-" || pGe.sjdbGTFfile!="-") {//will insert annotated sjdb on the fly
+    if (pGe.sjdbFileChrStartEnd.at(0)!="-" || pGe.sjdbGTFfile!="-") {
        sjdbInsert.pass1=true;
        sjdbInsert.yes=true;
     };
@@ -396,7 +373,7 @@ void Parameters::validateSjdbInsert()
     };
 
     if (runMode=="alignReads" && sjdbInsert.yes )
-    {//run-time genome directory, this is needed for genome files generated on the fly
+    {
         if (pGe.sjdbOverhang<=0) {
             ostringstream errOut;
             errOut << "EXITING because of fatal PARAMETERS error: pGe.sjdbOverhang <=0 while junctions are inserted on the fly with --sjdbFileChrStartEnd or/and --sjdbGTFfile\n";
@@ -413,7 +390,7 @@ void Parameters::validateSjdbInsert()
         };
     };
 
-    if (outBAMcoord && limit.BAMsortRAM==0) {//check limitBAMsortRAM
+    if (outBAMcoord && limit.BAMsortRAM==0) {
         if (pGe.gLoad!="NoSharedMemory") {
             ostringstream errOut;
             errOut <<"EXITING because of fatal PARAMETERS error: limitBAMsortRAM=0 (default) cannot be used with --genomeLoad="<<pGe.gLoad <<", or any other shared memory options\n";
@@ -425,12 +402,11 @@ void Parameters::validateSjdbInsert()
 };
 
 void Parameters::validateReadAndAlignOptions()
-{//read name separators, unmapped output, end protrusion, flush, overlap, soft-clip, read ID
+{
     for (uint64 ii=0; ii<readNameSeparator.size(); ii++) {
         if (readNameSeparator.at(ii)=="space") {
             readNameSeparatorChar.push_back(' ');
         } else if (readNameSeparator.at(ii)=="none") {
-            //nothing to do
         } else if (readNameSeparator.at(ii).size()==1) {
             readNameSeparatorChar.push_back(readNameSeparator.at(ii).at(0));
         } else{
@@ -441,19 +417,17 @@ void Parameters::validateReadAndAlignOptions()
         };
     };
 
-    //outSAMunmapped
     outSAMunmapped.yes=false;
     outSAMunmapped.within=false;
     outSAMunmapped.keepPairs=false;
     if (outSAMunmapped.mode.at(0)=="None" && outSAMunmapped.mode.size()==1) {
-        //nothing to do, all false
     } else if (outSAMunmapped.mode.at(0)=="Within" && outSAMunmapped.mode.size()==1) {
         outSAMunmapped.yes=true;
         outSAMunmapped.within=true;
     } else if (outSAMunmapped.mode.at(0)=="Within" && outSAMunmapped.mode.at(1)=="KeepPairs") {
         outSAMunmapped.yes=true;
         outSAMunmapped.within=true;
-        if (readNmates==2) //not readNends, since this control output of alignments
+        if (readNmates==2)
             outSAMunmapped.keepPairs=true;
     } else {
         ostringstream errOut;
@@ -465,7 +439,7 @@ void Parameters::validateReadAndAlignOptions()
 
     align.endsProtrude.nBasesMax=stoi(align.endsProtrude.in.at(0),nullptr);
     align.endsProtrude.concordantPair=false;
-    if (align.endsProtrude.nBasesMax>0) {//allow ends protrusion
+    if (align.endsProtrude.nBasesMax>0) {
         if (align.endsProtrude.in.at(1)=="ConcordantPair") {
             align.endsProtrude.concordantPair=true;
         } else if (align.endsProtrude.in.at(1)=="DiscordantPair") {
@@ -489,14 +463,12 @@ void Parameters::validateReadAndAlignOptions()
         exitWithError(errOut.str(),std::cerr, inOut->logMain, EXIT_CODE_PARAMETER, *this);
     };
 
-    //peOverlap
     if (peOverlap.NbasesMin>0) {
         peOverlap.yes=true;
     } else {
         peOverlap.yes=false;
     };
 
-    //alignSoftClipAtReferenceEnds.in
     if (align.softClipAtReferenceEnds.in=="Yes") {
         align.softClipAtReferenceEnds.yes=true;
     } else if (align.softClipAtReferenceEnds.in=="No") {
@@ -515,14 +487,14 @@ void Parameters::validateReadAndAlignOptions()
 };
 
 void Parameters::validateBuffersAndOutSJ()
-{//I/O buffer sizes, outSJ and outFilterType
+{
     if (limit.IObufferSize.size() != 2)
         exitWithError("EXITING because of FATAL input ERROR: --limitIObufferSize requires 2 numbers since 2.7.9a.\n"
                       "SOLUTION: specify 2 numbers in --limitIObufferSize : size of input and output buffers in bytes.\n"
                         , std::cerr, inOut->logMain, EXIT_CODE_PARAMETER, *this);
 
-    chunkInSizeBytesArray = limit.IObufferSize[0]/readNends; //array size
-    {//the array must hold the fill limit plus one maximal read; a smaller buffer made the unsigned limit wrap and the chunk copy overrun the array
+    chunkInSizeBytesArray = limit.IObufferSize[0]/readNends;
+    {//must hold the fill limit plus one maximal read: the limit is unsigned and would wrap in a smaller array
         const uint64 oneReadReserve = 2*(DEF_readSeqLengthMax+1)+2*DEF_readNameLengthMax;
         if (chunkInSizeBytesArray <= oneReadReserve) {
             ostringstream errOut;
@@ -532,11 +504,10 @@ void Parameters::validateBuffersAndOutSJ()
             exitWithError(errOut.str(), std::cerr, inOut->logMain, EXIT_CODE_PARAMETER, *this);
         };
     };
-    chunkInSizeBytes = chunkInSizeBytesArray-2*(DEF_readSeqLengthMax+1)-2*DEF_readNameLengthMax; //to prevent overflow - array is bigger to allow loading one read
+    chunkInSizeBytes = chunkInSizeBytesArray-2*(DEF_readSeqLengthMax+1)-2*DEF_readNameLengthMax;
     chunkOutBAMsizeBytes = limit.IObufferSize[1];
 
 
-    ///////////////////////////////////////////////////////// outSJ
     if (outSJ.type[0] == "None") {
         outSJ.yes = false;
     } else if (outSJ.type[0] == "Standard") {

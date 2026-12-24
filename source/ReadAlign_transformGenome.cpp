@@ -3,28 +3,28 @@
 #include "funPrimaryAlignMark.h"
 using namespace std;
 void ReadAlign::transformGenome() 
-{//convert to new genome
+{
     
-    alignsGenOut.alBest = trBest; //it will be redefined below if alignment passes mapping filter
+    alignsGenOut.alBest = trBest;
     
     if (!mapGen.genomeOut.convYes || mapGen.pGe.transform.type==0 || nTr > P.alignFilter.multimapMax || nTr==0)
-        return; //no transformation necessary
+        return;
     
     uint32 nTr1=0;
     
-    for (uint32 iTr=0; iTr<nTr; iTr++) {//convert output transcripts into new genome
+    for (uint32 iTr=0; iTr<nTr; iTr++) {
         
         trMult[iTr]->haploType = ( trMult[iTr]->Chr < mapGen.nChrReal/2 ? 1 : 2 );
         
-        *alignsGenOut.alMult[nTr1]=*trMult[iTr];//copy information before conversion
+        *alignsGenOut.alMult[nTr1]=*trMult[iTr];
         if (trMult[iTr]->transformGenome(*mapGen.genomeOut.g, *alignsGenOut.alMult[nTr1])) {        
             if (trBest == trMult[iTr])
-                alignsGenOut.alBest = alignsGenOut.alMult[nTr1]; //mark the best transcript
+                alignsGenOut.alBest = alignsGenOut.alMult[nTr1];
             ++nTr1;
         };
     };
         
-    if (mapGen.pGe.transform.type==2) {//diploid genome, remove identical transcripts
+    if (mapGen.pGe.transform.type==2) {
         std::vector<bool> keepTr(nTr1);
         for (uint32 ia1=0; ia1<nTr1; ia1++)
             keepTr[ia1]=true;
@@ -32,7 +32,7 @@ void ReadAlign::transformGenome()
         for (uint32 ia1=0; ia1<nTr1; ia1++) {
             if (!keepTr[ia1])
                 continue;
-            for (uint32 ia2=ia1+1; ia2<nTr1; ia2++) {//compare to all previous ones
+            for (uint32 ia2=ia1+1; ia2<nTr1; ia2++) {
                 
                 if (!keepTr[ia1])
                     continue;
@@ -43,10 +43,10 @@ void ReadAlign::transformGenome()
                 if ( a1.Chr==a2.Chr && a1.Str==a2.Str 
                       && a1.exons[0][EX_G]-a1.exons[0][EX_R] == a2.exons[0][EX_G]-a2.exons[0][EX_R]
                       && a1.exons[a1.nExons][EX_G]+a1.exons[a1.nExons][EX_L]-a1.exons[a1.nExons][EX_R] == a2.exons[a2.nExons][EX_G]+a2.exons[a2.nExons][EX_L]-a2.exons[a2.nExons][EX_R] 
-                    ) {//matching ends, remove one of the transcripts
-                    alignsGenOut.alMult[ia1]->haploType = 0; //undefined haplotype
+                    ) {
+                    alignsGenOut.alMult[ia1]->haploType = 0;
                     alignsGenOut.alMult[ia2]->haploType = 0;
-                    if (a1.maxScore>a2.maxScore) {//keep the transcript with higher score
+                    if (a1.maxScore>a2.maxScore) {
                         keepTr[ia2]=false;
                     } else {
                         keepTr[ia1]=false;
@@ -63,9 +63,7 @@ void ReadAlign::transformGenome()
             };
         };
             
-    } else {//haploid genome
-    //         for (uint32 iTr=0; iTr<nTr1; iTr++)
-    //             trMult[iTr] = alignsGenOut.alMult[iTr]; //point to new transcsript
+    } else {
         alignsGenOut.alN=nTr1;
     };
 

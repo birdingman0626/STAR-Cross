@@ -5,23 +5,22 @@
 #include "TimeFunctions.h"
 using namespace std;
 namespace {
-//GTF attributes of one exon line: trID, gID, gName, gBiotype ("" if absent)
 vector<string> exonAttributes(istringstream &oneLineStream, const ParametersGenome &pGe)
 {
     string oneLine1;
-    getline(oneLineStream, oneLine1);//get the last field     
-    replace(oneLine1.begin(),oneLine1.end(),';',' ');//to separate attributes
-    replace(oneLine1.begin(),oneLine1.end(),'=',' ');//for GFF3 processing
-    replace(oneLine1.begin(),oneLine1.end(),'\t',' ');//replace tabs
-    replace(oneLine1.begin(),oneLine1.end(),'\"',' ');//now the only separator is space
+    getline(oneLineStream, oneLine1);
+    replace(oneLine1.begin(),oneLine1.end(),';',' ');
+    replace(oneLine1.begin(),oneLine1.end(),'=',' ');
+    replace(oneLine1.begin(),oneLine1.end(),'\t',' ');
+    replace(oneLine1.begin(),oneLine1.end(),'\"',' ');
     
-    vector<vector<string>> exAttrNames({ {pGe.sjdbGTFtagExonParentTranscript}, {pGe.sjdbGTFtagExonParentGene}, pGe.sjdbGTFtagExonParentGeneName, pGe.sjdbGTFtagExonParentGeneType }); //trID, gID, gName, gBiotype
-    vector<string> exAttr; //trID, gID, gName, gBiotype
+    vector<vector<string>> exAttrNames({ {pGe.sjdbGTFtagExonParentTranscript}, {pGe.sjdbGTFtagExonParentGene}, pGe.sjdbGTFtagExonParentGeneName, pGe.sjdbGTFtagExonParentGeneType });
+    vector<string> exAttr;
     exAttr.resize(exAttrNames.size());
     
     for (uint32 ii=0; ii<exAttrNames.size(); ii++) {
-        for (auto &attr1 : exAttrNames[ii]) {//scan through possible names
-            size_t pos1=oneLine1.find(" " + attr1 + " "); //attribute name is separated by spaces
+        for (auto &attr1 : exAttrNames[ii]) {
+            size_t pos1=oneLine1.find(" " + attr1 + " ");
             if (pos1!=string::npos)
                 pos1=oneLine1.find_first_not_of(" ", pos1+attr1.size()+1);
             if (pos1!=string::npos) {
@@ -31,13 +30,13 @@ vector<string> exonAttributes(istringstream &oneLineStream, const ParametersGeno
     };
     return exAttr;
 };
-} // namespace
+}
 
 GTF::GTF(Genome &genome, Parameters &P, const string &dirOut, SjdbClass &sjdbLoci) 
                  : genome(genome), P(P), dirOut(dirOut), sjdbLoci(sjdbLoci), superTrome(P)
- {//initialize; load gtf file; returns number of added junctions
+ {
                      
-    if (genome.sjdbOverhang==0 || genome.pGe.sjdbGTFfile=="-") {//no GTF
+    if (genome.sjdbOverhang==0 || genome.pGe.sjdbGTFfile=="-") {
         gtfYes=false;
         return;
     };
@@ -67,7 +66,7 @@ GTF::GTF(Genome &genome, Parameters &P, const string &dirOut, SjdbClass &sjdbLoc
 
     exonLoci.resize(exonN);
     
-    exonN=0;//will re-calculate
+    exonN=0;
     sjdbStreamIn.clear();
     sjdbStreamIn.seekg(0,ios::beg);
     gtfLoadExons(sjdbStreamIn);
@@ -79,16 +78,15 @@ GTF::GTF(Genome &genome, Parameters &P, const string &dirOut, SjdbClass &sjdbLoc
         exitWithError(errOut.str(),std::cerr, P.inOut->logMain, EXIT_CODE_INPUT_FILES, P);
     };
     
-    exonLoci.resize(exonN); //previous exonLoci.size() was an estimate, need to reszie to the actual value
+    exonLoci.resize(exonN);
     
     return;
 };
 
-//count the exon lines, to allocate exonLoci
 void GTF::gtfCountExons(ifstream &sjdbStreamIn)
 {
     exonN=0;
-    while (sjdbStreamIn.good()) {//count the number of exons
+    while (sjdbStreamIn.good()) {
         
         string oneLine,chr1,ddd2,featureType;
         getline(sjdbStreamIn,oneLine);
@@ -121,28 +119,27 @@ void GTF::gtfLoadExons(ifstream &sjdbStreamIn)
         istringstream oneLineStream (oneLine);
 
         oneLineStream >> chr1 >> ddd2 >> featureType;
-        if (chr1.substr(0,1)!="#" && featureType==genome.pGe.sjdbGTFfeatureExon) {//exonic line, process
+        if (chr1.substr(0,1)!="#" && featureType==genome.pGe.sjdbGTFfeatureExon) {
 
             gtfAddExon(oneLine, oneLineStream, chr1, transcriptIDnumber, geneIDnumber);
-        };//if (chr1.substr(0,1)!="#" && featureType=="exon")
-    };//
+        };
+    };
 };
 
-//one exonic line: records the exon, and its transcript and gene if new
 void GTF::gtfAddExon(const string &oneLine, istringstream &oneLineStream, string chr1, std::map <string,uint64> &transcriptIDnumber, std::map <string,uint64> &geneIDnumber)
 {
     if (genome.pGe.sjdbGTFchrPrefix!="-") chr1=genome.pGe.sjdbGTFchrPrefix + chr1;
 
-    if (genome.chrNameIndex.count(chr1)==0) {//chr not in Genome
+    if (genome.chrNameIndex.count(chr1)==0) {
         P.inOut->logMain << "WARNING: while processing sjdbGTFfile=" << genome.pGe.sjdbGTFfile <<": chromosome '"<<chr1<<"' not found in Genome fasta files for line:\n";
         P.inOut->logMain << oneLine <<"\n"<<flush;
-        return; //do not process exons/transcripts on missing chromosomes
+        return;
     };
 
     uint64 ex1,ex2;
     char str1;
     string ddd2;
-    oneLineStream >> ex1 >> ex2 >> ddd2 >> str1 >> ddd2; //read all fields except the last
+    oneLineStream >> ex1 >> ex2 >> ddd2 >> str1 >> ddd2;
     if ( ex2 > genome.chrLength[genome.chrNameIndex[chr1]] ) {
     	warningMessage("while processing sjdbGTFfile=" + genome.pGe.sjdbGTFfile + ", line:\n" + oneLine + "\n exon end = " + to_string(ex2) +  \
     			       " is larger than the chromosome " + chr1 + " length = " + to_string(genome.chrLength[genome.chrNameIndex[chr1]] ) + " , will skip this exon\n", \
@@ -150,30 +147,30 @@ void GTF::gtfAddExon(const string &oneLine, istringstream &oneLineStream, string
     	return;
     };
     
-    vector<string> exAttr=exonAttributes(oneLineStream, genome.pGe); //trID, gID, gName, gBiotype
+    vector<string> exAttr=exonAttributes(oneLineStream, genome.pGe);
 
-    if (exAttr[0]=="") {//no transcript ID
+    if (exAttr[0]=="") {
         P.inOut->logMain << "WARNING: while processing pGe.sjdbGTFfile=" << genome.pGe.sjdbGTFfile <<": no transcript_id for line:\n";
         P.inOut->logMain << oneLine <<"\n"<<flush;
-        exAttr[0]="tr_" + chr1 +"_"+ to_string(ex1) +"_"+ to_string(ex2) +"_"+ to_string(exonN); //unique name for the transcript
+        exAttr[0]="tr_" + chr1 +"_"+ to_string(ex1) +"_"+ to_string(ex2) +"_"+ to_string(exonN);
     };
     
-    if (exAttr[1]=="") {//no gene ID
+    if (exAttr[1]=="") {
         P.inOut->logMain << "WARNING: while processing pGe.sjdbGTFfile=" << genome.pGe.sjdbGTFfile <<": no gene_id for line:\n";
         P.inOut->logMain << oneLine <<"\n"<<flush;
         exAttr[1]="MissingGeneID";
     };
     
-    if (exAttr[2]=="") {//no gene name
+    if (exAttr[2]=="") {
         exAttr[2]=exAttr[1];
     };
     
-    if (exAttr[3]=="") {//no gene name
+    if (exAttr[3]=="") {
         exAttr[3]="MissingGeneType";
     };
     
-    transcriptIDnumber.insert(std::pair <string,uint64> (exAttr[0],(uint64) transcriptIDnumber.size()));//insert new element if necessary with a new numeric value
-    if (transcriptID.size() < transcriptIDnumber.size()) {//new transcript
+    transcriptIDnumber.insert(std::pair <string,uint64> (exAttr[0],(uint64) transcriptIDnumber.size()));
+    if (transcriptID.size() < transcriptIDnumber.size()) {
         transcriptID.push_back(exAttr[0]);
         if (str1=='+') {
            transcriptStrand.push_back(1);
@@ -184,8 +181,8 @@ void GTF::gtfAddExon(const string &oneLine, istringstream &oneLineStream, string
         };
     };
 
-    geneIDnumber.insert(std::pair <string,uint64> (exAttr[1],(uint64) geneIDnumber.size()));//insert new element if necessary with a $
-    if (geneID.size() < geneIDnumber.size()) {//new gene is added
+    geneIDnumber.insert(std::pair <string,uint64> (exAttr[1],(uint64) geneIDnumber.size()));
+    if (geneID.size() < geneIDnumber.size()) {
         geneID.push_back(exAttr[1]);
         geneAttr.push_back({exAttr[2],exAttr[3]});
     };

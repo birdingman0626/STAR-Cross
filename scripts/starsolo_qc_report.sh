@@ -10,7 +10,6 @@ set -e
 SOLO_DIR="${1:?Usage: $0 <path-to-Solo.out-parent> [output.html]}"
 OUT_HTML="${2:-${SOLO_DIR}/qc_report.html}"
 
-# Verify required files
 for f in Solo.out/GeneFull_Ex50pAS/Summary.csv Solo.out/Gene/Summary.csv Solo.out/Barcodes.stats Log.final.out; do
     if [ ! -f "$SOLO_DIR/$f" ]; then
         echo "ERROR: Missing $SOLO_DIR/$f" >&2
@@ -22,7 +21,6 @@ echo "Generating STARsolo QC Report..."
 echo "  Input: $SOLO_DIR"
 echo "  Output: $OUT_HTML"
 
-# Parse Summary.csv into shell variables
 parse_summary() {
     local file="$1" prefix="$2"
     while IFS=, read -r key val; do
@@ -34,7 +32,6 @@ parse_summary() {
 parse_summary "$SOLO_DIR/Solo.out/Gene/Summary.csv" "gene"
 parse_summary "$SOLO_DIR/Solo.out/GeneFull_Ex50pAS/Summary.csv" "gf"
 
-# Parse Log.final.out
 uniquely_mapped=$(grep "Uniquely mapped reads %" "$SOLO_DIR/Log.final.out" | awk -F'|' '{print $2}' | tr -d ' \t')
 multi_mapped=$(grep "% of reads mapped to multiple" "$SOLO_DIR/Log.final.out" | head -1 | awk -F'|' '{print $2}' | tr -d ' \t')
 unmapped_short=$(grep "% of reads unmapped: too short" "$SOLO_DIR/Log.final.out" | awk -F'|' '{print $2}' | tr -d ' \t')
@@ -42,13 +39,11 @@ total_reads=$(grep "Number of input reads" "$SOLO_DIR/Log.final.out" | awk -F'|'
 mapping_speed=$(grep "Mapping speed" "$SOLO_DIR/Log.final.out" | awk -F'|' '{print $2}' | tr -d ' \t')
 splices=$(grep "Number of splices: Total" "$SOLO_DIR/Log.final.out" | awk -F'|' '{print $2}' | tr -d ' \t')
 
-# Parse Barcodes.stats
 bc_exact=$(grep "yesWLmatchExact" "$SOLO_DIR/Solo.out/Barcodes.stats" | awk '{print $2}')
 bc_1mm=$(grep "yesOneWLmatchWithMM" "$SOLO_DIR/Solo.out/Barcodes.stats" | awk '{print $2}')
 bc_noMatch=$(grep "noNoWLmatch" "$SOLO_DIR/Solo.out/Barcodes.stats" | awk '{print $2}')
 bc_total=$(grep "nNinBarcode\|nUMIhomopolymer\|nTooMany\|nNoMatch\|nExactMatch\|nOneMM" "$SOLO_DIR/Solo.out/Barcodes.stats" | awk '{s+=$2}END{print s}')
 
-# Parse Features.stats
 feat_gene_file="$SOLO_DIR/Solo.out/Gene/Features.stats"
 feat_gf_file="$SOLO_DIR/Solo.out/GeneFull_Ex50pAS/Features.stats"
 if [ -f "$feat_gene_file" ]; then
@@ -58,15 +53,12 @@ if [ -f "$feat_gene_file" ]; then
     feat_Assigned=$(grep "yesWLmatch|yessubWLmatch|Assigned" "$feat_gene_file" | tail -1 | awk '{print $2}')
 fi
 
-# Parse STAR version and run configuration from Log.out
 star_version=$(grep "STAR version=" "$SOLO_DIR/Log.out" 2>/dev/null | head -1 | sed "s/.*=//")
 star_genomedir=$(grep "genomeDir " "$SOLO_DIR/Log.out" 2>/dev/null | head -1 | awk '{print $NF}')
 star_threads=$(grep "runThreadN " "$SOLO_DIR/Log.out" 2>/dev/null | grep "RE-DEFINED" | awk '{print $2}')
 
-# Badge helper
 badge() {
     local val="$1" pass="$2" warn="$3"
-    # Strip % sign for comparison
     local num=$(echo "$val" | tr -d '%')
     if (( $(echo "$num >= $pass" | bc -l 2>/dev/null || echo 1) )); then
         echo "pass"
@@ -77,7 +69,6 @@ badge() {
     fi
 }
 
-# Knee plot data (subsample UMIperCellSorted.txt)
 KNEE_FILE="$SOLO_DIR/Solo.out/GeneFull_Ex50pAS/UMIperCellSorted.txt"
 knee_data=""
 if [ -f "$KNEE_FILE" ]; then
@@ -95,7 +86,6 @@ if [ -f "$KNEE_FILE" ]; then
     ' "$KNEE_FILE")
 fi
 
-# Generate HTML
 cat > "$OUT_HTML" << 'HTMLEOF'
 <!DOCTYPE html>
 <html lang="en">
@@ -215,7 +205,6 @@ cat >> "$OUT_HTML" << EOF
 const kneeData = [
 EOF
 
-# Inject knee plot data
 if [ -n "$knee_data" ]; then
     echo "$knee_data" | while IFS=, read rank umi; do
         echo "  {x: $rank, y: $umi}," >> "$OUT_HTML"

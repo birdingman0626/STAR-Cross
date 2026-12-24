@@ -5,15 +5,15 @@
 #include "ErrorWarning.h"
 #include <random>
 using namespace std;
-void ReadAlign::multMapSelect() {//select multiple mappers from all transcripts of all windows
+void ReadAlign::multMapSelect() {
 
     nTr=0;
-    if (nW==0) {//no good windows
+    if (nW==0) {
         return;
     };
 
     maxScore=-10*Lread;
-    for (uint64 iW=0; iW<nW; iW++) {//scan windows
+    for (uint64 iW=0; iW<nW; iW++) {
         if (maxScore < trAll[iW][0]->maxScore) maxScore = trAll[iW][0]->maxScore;
     };
 
@@ -23,11 +23,10 @@ void ReadAlign::multMapSelect() {//select multiple mappers from all transcripts 
         exitWithError(errOut.str(), std::cerr, P.inOut->logMain, EXIT_CODE_BUG, P);
     };
 
-    for (uint64 iW=0; iW<nW; iW++) {//scan windows
-        for (uint64 iTr=0; iTr<nWinTr[iW]; iTr++) {//scan transcripts
-            if ( (trAll[iW][iTr]->maxScore + P.alignFilter.multimapScoreRange) >= maxScore  ) {//record this alignment
-                // if paired-end, record alignments from ALL windows
-                if (nTr==MAX_N_MULTMAP) {//too many alignments for this read, do not record it
+    for (uint64 iW=0; iW<nW; iW++) {
+        for (uint64 iTr=0; iTr<nWinTr[iW]; iTr++) {
+            if ( (trAll[iW][iTr]->maxScore + P.alignFilter.multimapScoreRange) >= maxScore  ) {
+                if (nTr==MAX_N_MULTMAP) {
                     ostringstream errOut;
                     errOut  << "EXITING: Fatal ERROR: number of alignments exceeds MAX_N_MULTMAP, increase it and re-compile STAR";
                     exitWithError(errOut.str(), std::cerr, P.inOut->logMain, EXIT_CODE_PARAMETER, P);
@@ -44,7 +43,6 @@ void ReadAlign::multMapSelect() {//select multiple mappers from all transcripts 
     };
 
     if (nTr > P.alignFilter.multimapMax || nTr==0){
-        //too multi OR no alignments, no need for further processing, since it will be considered unmapped
         return;
     };
 
@@ -54,13 +52,12 @@ void ReadAlign::multMapSelect() {//select multiple mappers from all transcripts 
     };
 
 
-    //TODO: use funPrimaryAlignMark
-    if (nTr==1){//unique mappers
+    if (nTr==1){
         trMult[0]->primaryFlag=true;
-    } else {//multimappers
+    } else {
         int nbest=0;
-        if (P.outMultimapperOrder.random || P.output.maxAlignments != (uint64) -1 ) {//bring the best alignment to the top of the list. TODO sort alignments by the score?
-            for (uint64 itr=0; itr<nTr; itr++) {//move the best aligns to the top of the list
+        if (P.outMultimapperOrder.random || P.output.maxAlignments != (uint64) -1) {
+            for (uint64 itr=0; itr<nTr; itr++) {
                 if ( trMult[itr]->maxScore == maxScore ) {
                     swap(trMult[itr],trMult[nbest]);
                     ++nbest;
@@ -68,12 +65,12 @@ void ReadAlign::multMapSelect() {//select multiple mappers from all transcripts 
             };
         };
         
-        if (P.outMultimapperOrder.random) {//shuffle separately the best aligns, and the rest
-            for (int itr=nbest-1; itr>=1; itr--) {//Fisher-Yates-Durstenfeld-Knuth shuffle
+        if (P.outMultimapperOrder.random) {
+            for (int itr=nbest-1; itr>=1; itr--) {
                 int rand1=int (rngUniformReal0to1(rngMultOrder)*itr+0.5);
                 swap(trMult[itr],trMult[rand1]);
             };
-            for (int itr=nTr-nbest-1; itr>=1; itr--) {//Fisher-Yates-Durstenfeld-Knuth shuffle
+            for (int itr=nTr-nbest-1; itr>=1; itr--) {
                 int rand1=int (rngUniformReal0to1(rngMultOrder)*itr+0.5);
                 swap(trMult[nbest+itr],trMult[nbest+rand1]);
             };
@@ -81,15 +78,14 @@ void ReadAlign::multMapSelect() {//select multiple mappers from all transcripts 
 
         if ( P.outSAMprimaryFlag=="AllBestScore" ) {
             for (uint64 itr=0; itr<nTr; itr++)
-            {//mark all best score aligns as primary
+            {
                 if ( trMult[itr]->maxScore == maxScore ) trMult[itr]->primaryFlag=true;
             };
         } else if (P.outMultimapperOrder.random || P.output.maxAlignments != (uint64) -1) {
-            trMult[0]->primaryFlag=true;//mark as primary the first one in the random ordered list: best scoring aligns are already in front of the list
-        } else {//old way
+            trMult[0]->primaryFlag=true;
+        } else {
             trBest->primaryFlag=true;
         };
     };
     
-    //TODO re-point trBest to the primary one. This should not make a difference in the output
 };

@@ -5,8 +5,6 @@ class Parameters;
 class Genome;
 class Transcript;
 
-// Explicit synchronous window workspace. No read parser, output stream,
-// ReadAlign owner, RNG or allocations; caller retains all scratch/result storage.
 struct WindowStitcher {
     Parameters& P;
     Genome& mapGen;

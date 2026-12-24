@@ -19,7 +19,6 @@ BEGIN {
     GX=substr($21,6);
     gx=substr($23,6);
 
-    #print $1,CB,GX,gx;
     R[$1]["mapped"]++;
 
     R[$1]["CB"]=CB;
@@ -66,7 +65,6 @@ END {
 
     split("genomeU genomeM featureU featureM mito", fnames);
     for (CB in c) {
-        #print CB,c[CB]["cbMatch"],crs[CB]["cbMatch"];
         for (f=1; f<=length(fnames); f++) {
              ff=fnames[f];
              if (crs[CB][ff]!=c[CB][ff])
@@ -75,7 +73,6 @@ END {
     };
 
 
-    # write out the file - not needed
     exit;
     split("cbMatch genomeU genomeM featureU featureM mito", fnames);
     for (CB in c) {

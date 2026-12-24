@@ -23,40 +23,37 @@ void BAMbinSortUnmapped(uint32 iBin, uint64 nThreads, string dirBAMsort, Paramet
     vector<string> bamInFile;
     std::map <uint64,uint64> startPos;
 
-    for (uint64 it=0; it<nThreads; it++) {//files from all threads, and BySJout
+    for (uint64 it=0; it<nThreads; it++) {
         bamInFile.push_back(dirBAMsort+to_string(it)+"/"+to_string((uint64) iBin));
         bamInFile.push_back(dirBAMsort+to_string(it)+"/"+to_string((uint64) iBin)+".BySJout");
     };
-    vector<uint32> bamSize(bamInFile.size(),0);//record sizes
+    vector<uint32> bamSize(bamInFile.size(),0);
 
-    //allocate arrays
     vector<std::unique_ptr<char[]>> bamIn(bamInFile.size());
     vector<ifstream> bamInStream(bamInFile.size());
 
-    for (uint64 it=0; it<bamInFile.size(); it++) {//initialize
+    for (uint64 it=0; it<bamInFile.size(); it++) {
         bamIn[it] = makeUninitArray<char>(BAMoutput_oneAlignMaxBytes);
 
-        bamInStream[it].open(bamInFile.at(it).c_str());//opean all files
+        bamInStream[it].open(bamInFile.at(it).c_str());
 
-        bamInStream[it].read(bamIn[it].get(),sizeof(int32));//read BAM record size
+        bamInStream[it].read(bamIn[it].get(),sizeof(int32));
         if (bamInStream[it].good()) {
-            bamSize[it]=loadUnaligned<uint32>(bamIn[it].get())+sizeof(int32);//true record size +=4 (4 bytes for uint64-iRead)
-            bamInStream[it].read(bamIn[it].get()+sizeof(int32),bamSize.at(it)-sizeof(int32)+sizeof(uint64));//read the rest of the record, including last uint64 = iRead
+            bamSize[it]=loadUnaligned<uint32>(bamIn[it].get())+sizeof(int32);
+            bamInStream[it].read(bamIn[it].get()+sizeof(int32),bamSize.at(it)-sizeof(int32)+sizeof(uint64));
             uint64 iRead=loadUnaligned<uint64>(bamIn[it].get()+bamSize.at(it));
-            iRead = iRead >> 32; //iRead is recorded in top 32bits
-            startPos[iRead]=it;//startPos[iRead]=it : record the order of the files to output
-        } else {//nothing to do here, file is empty, do not record it
+            iRead = iRead >> 32;
+            startPos[iRead]=it;
+        } else {
         };
     };
 
-    //send ordered aligns to bgzf one-by-one
-    char bam1[BAM_ATTR_MaxSize];//temp array
+    char bam1[BAM_ATTR_MaxSize];
     while (startPos.size()>0) {
         uint64 it=startPos.begin()->second;
         uint64 startNext=startPos.size()>1 ? (++startPos.begin())->first : (uint64) -1;
 
         while (true) {
-            //add extra tags to the BAM record
             char* bam0=bamIn[it].get();
             uint32 size0=bamSize.at(it);
             
@@ -65,17 +62,17 @@ void BAMbinSortUnmapped(uint32 iBin, uint64 nThreads, string dirBAMsort, Paramet
 
             if (bamWriteNativeRecords(bgzfBin, bam0, size0) != size0)
                 exitWithError("EXITING: unmapped BAM output write error", std::cerr, P.inOut->logMain, EXIT_CODE_FILE_WRITE, P);
-            bamInStream[it].read(bamIn[it].get(),sizeof(int32));//read record size
+            bamInStream[it].read(bamIn[it].get(),sizeof(int32));
             if (bamInStream[it].good()) {
                  bamSize[it]=loadUnaligned<uint32>(bamIn[it].get())+sizeof(int32);
-                 bamInStream[it].read(bamIn[it].get()+sizeof(int32),bamSize.at(it)-sizeof(int32)+sizeof(uint64));//read the rest of the record, including 
+                 bamInStream[it].read(bamIn[it].get()+sizeof(int32),bamSize.at(it)-sizeof(int32)+sizeof(uint64));
                  uint64 iRead=loadUnaligned<uint64>(bamIn[it].get()+bamSize.at(it));
-                 iRead = iRead >> 32; //iRead is recorded in top 32bits
-                 if (iRead>startNext) {//this read from this chunk is > than a read from another chunk
+                 iRead = iRead >> 32;
+                 if (iRead>startNext) {
                      startPos[iRead]=it;
                      break;
                  };
-            } else {//nothing to do here, reached the end of the file
+            } else {
                  break;
             };
         };
@@ -88,7 +85,7 @@ void BAMbinSortUnmapped(uint32 iBin, uint64 nThreads, string dirBAMsort, Paramet
         exitBAMwriteError("temporary sorted BAM file " + dirBAMsort+"/b"+to_string((uint64) iBin), P);
 
 
-    for (uint64 it=0; it<bamInFile.size(); it++) {//destroy at the end
+    for (uint64 it=0; it<bamInFile.size(); it++) {
         bamInStream[it].close();
         remove(bamInFile.at(it).c_str());
     };

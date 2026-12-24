@@ -11,44 +11,43 @@ void ChimericAlign::chimericBAMoutput(Transcript *al1, Transcript *al2, ReadAlig
     trChim[1] = al2;
 
     int chimRepresent=-999, chimType=0;
-    if (trChim[0]->exons[0][EX_iFrag]!=trChim[0]->exons[trChim[0]->nExons-1][EX_iFrag]) {//tr0 has both mates
+    if (trChim[0]->exons[0][EX_iFrag]!=trChim[0]->exons[trChim[0]->nExons-1][EX_iFrag]) {
         chimRepresent = 0;
         chimType = 1;
-    } else if (trChim[1]->exons[0][EX_iFrag]!=trChim[1]->exons[trChim[1]->nExons-1][EX_iFrag]) {//tr1 has both mates
+    } else if (trChim[1]->exons[0][EX_iFrag]!=trChim[1]->exons[trChim[1]->nExons-1][EX_iFrag]) {
         chimRepresent = 1;
         chimType = 1;
-    } else if (trChim[0]->exons[0][EX_iFrag]!=trChim[1]->exons[0][EX_iFrag]) {//tr0 and tr1 are single different mates
+    } else if (trChim[0]->exons[0][EX_iFrag]!=trChim[1]->exons[0][EX_iFrag]) {
         chimRepresent = -1;
         chimType = 2;
-    } else  {//two chimeric segments are on the same mate - this can only happen for single-end reads
+    } else  {
         chimRepresent = (trChim[0]->maxScore > trChim[1]->maxScore) ? 0 : 1;
         chimType = 3;
     };
 
     int alignType, bamN=0, bamIsuppl=-1, bamIrepr=-1;
-    uint64 bamBytesTotal=0;//estimate of the total size of all bam records, for output buffering
+    uint64 bamBytesTotal=0;
     uint64 mateChr,mateStart;
     uint8_t mateStrand;
-    for (uint64 itr=0;itr<trChim.size();itr++) {//generate bam for all chimeric pieces
+    for (uint64 itr=0;itr<trChim.size();itr++) {
         trChim[itr]->primaryFlag=isBestChimAlign;
-        if (chimType==2) {//PE, encompassing
+        if (chimType==2) {
             mateChr=trChim[1-itr]->Chr;
             mateStart=trChim[1-itr]->exons[0][EX_G];
             mateStrand=(uint8_t) (trChim[1-itr]->Str!=trChim[1-itr]->exons[0][EX_iFrag]);
             alignType=-10;
-        } else {//spanning chimeric alignment, could be PE or SE
-            mateChr=(uint64) -1;mateStart=(uint64) -1;mateStrand=0;//no need fot mate info unless this is the supplementary alignment
+        } else {
+            mateChr=(uint64) -1;mateStart=(uint64) -1;mateStrand=0;
             if (chimRepresent==(int)itr) {
-                alignType=-10; //this is representative part of chimeric alignment, record is as normal; if encompassing chimeric junction, both are recorded as normal
+                alignType=-10;
                 bamIrepr=bamN;
-                if (trChim[itr]->exons[0][EX_iFrag]!=trChim[1-itr]->exons[0][EX_iFrag]) {//the next mate is chimerically split
+                if (trChim[itr]->exons[0][EX_iFrag]!=trChim[1-itr]->exons[0][EX_iFrag]) {
                     ++bamIrepr;
                 };
-//TODO check flags of SE split read
-            } else {//"supplementary" chimeric segment
-                alignType=P.pCh.out.bamHardClip ? ( ( itr%2==trChim[itr]->Str ) ? -12 : -11) : -13 ; //right:left chimeric junction
+            } else {
+                alignType=P.pCh.out.bamHardClip ? ( ( itr%2==trChim[itr]->Str) ? -12 : -11) : -13 ;
                 bamIsuppl=bamN;
-                if (chimType==1) {//PE alignment, need mate info for the suppl
+                if (chimType==1) {
                     uint64 iex=0;
                     for (;iex<trChim[chimRepresent]->nExons-1;iex++) {
                         if (trChim[chimRepresent]->exons[iex][EX_iFrag]!=trChim[itr]->exons[0][EX_iFrag]) {
@@ -66,11 +65,10 @@ void ChimericAlign::chimericBAMoutput(Transcript *al1, Transcript *al2, ReadAlig
         bamN+=RA->alignBAM(*trChim[itr], chimN, iTr, RA->mapGen.chrStart[trChim[itr]->Chr],  mateChr, \
                            mateStart-RA->mapGen.chrStart[(mateChr<RA->mapGen.nChrReal ? mateChr : 0)], mateStrand, alignType, \
                            NULL, P.outSAMattrOrder, RA->outBAMoneAlign+bamN, RA->outBAMoneAlignNbytes+bamN);
-        bamBytesTotal+=RA->outBAMoneAlignNbytes[0]+RA->outBAMoneAlignNbytes[1];//outBAMoneAlignNbytes[1] = 0 if SE is recorded
+        bamBytesTotal+=RA->outBAMoneAlignNbytes[0]+RA->outBAMoneAlignNbytes[1];
     };
 
-    //write all bam lines
-    for (int ii=0; ii<bamN; ii++) {//output all pieces
+    for (int ii=0; ii<bamN; ii++) {
         int tagI=-1;
         if (ii==bamIrepr) {
             tagI=bamIsuppl;
@@ -86,7 +84,7 @@ void ChimericAlign::chimericBAMoutput(Transcript *al1, Transcript *al2, ReadAlig
             string tagSA1="SAZ"+RA->mapGen.chrName[b->core.tid]+','+to_string((uint64)b->core.pos+1) +',' + ( (b->core.flag&0x10)==0 ? '+':'-') + \
                     ',' + bam_cigarString(b) + ',' + to_string((uint64)b->core.qual) + ',' + to_string((uint64)auxv) + ';' ;
 
-            memcpy( (void*) (RA->outBAMoneAlign[ii]+RA->outBAMoneAlignNbytes[ii]), tagSA1.c_str(), tagSA1.size()+1);//copy string including \0 at the end
+            memcpy( (void*) (RA->outBAMoneAlign[ii]+RA->outBAMoneAlignNbytes[ii]), tagSA1.c_str(), tagSA1.size()+1);
             RA->outBAMoneAlignNbytes[ii]+=tagSA1.size()+1;
              * ( (uint32*) RA->outBAMoneAlign[ii] ) = RA->outBAMoneAlignNbytes[ii]-sizeof(uint32);
 	    free(b); // don't use bam_destroy1(), because bam_read1_fromArray does not allocate memory for b->data

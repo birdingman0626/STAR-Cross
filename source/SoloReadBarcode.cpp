@@ -13,13 +13,13 @@ SoloReadBarcode::SoloReadBarcode(Parameters &P) : P(P), pSolo(P.pSolo)
         cbReadCountExact.resize(pSolo.cbWLsize,0);
     };
 
-    setHomoPolymer(pSolo.umiL); //CB_UMI_Complex: umiL is 0 here, rebuilt from the first UMI
+    setHomoPolymer(pSolo.umiL);
     
     qualHist.fill(0);
 };
 
 void SoloReadBarcode::setHomoPolymer(uint32 umiLength)
-{// poly-A/C/G/T UMI constants for convertCheckUMI
+{
     homoPolymerL=umiLength;
     for (uint32 jj=0;jj<4;jj++) {
         homoPolymer[jj]=0;
@@ -49,7 +49,6 @@ void SoloReadBarcode::addStats(const SoloReadBarcode &rfIn)
 
 void SoloReadBarcode::statsOut(ofstream &streamOut)
 {
-    //streamOut << setw(50) << "CELL BARCODES IN READS:\n"
     for (uint32 ii=0; ii<stats.nStats; ii++) {
         streamOut << setw(50) << stats.names.at(ii) << setw(15) << stats.V[ii] << '\n';
     };

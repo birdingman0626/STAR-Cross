@@ -15,15 +15,14 @@ void createDirectory(const string dirPathIn, const mode_t dirPerm, const string 
 {
 	string dirPath = dirPathIn.substr(0,dirPathIn.find_last_of('/')+1);
 	if (mkdir(dirPath.c_str(), dirPerm) == -1) {
-		if ( errno == EEXIST ) {//directory exists
+		if ( errno == EEXIST) {
 			P.inOut->logMain << dirParameter << " directory exists and will be overwritten: " << dirPath <<std::endl;
-		} else {//other error
-			//will try to create parent directories
+		} else {
 			size_t i1=dirPath.find_first_of('/',1);
 			while (i1<dirPath.size()) {
 				string dirPath1=dirPath.substr(0,i1);
 				if (mkdir(dirPath1.c_str(), dirPerm) == -1) {
-					if ( !(errno == EEXIST) ) {//error
+					if ( !(errno == EEXIST) ) {
 				        exitWithError("EXITING because of fatal OUTPUT FILE error: could not create output directory: " + dirPath1 +
 				        			  " for " + dirParameter + " " + dirPathIn +
 									  "\n ERROR: " + strerror(errno) +
@@ -65,7 +64,7 @@ void fstreamWriteBig(std::ofstream &S, char* A, unsigned long long N, std::strin
         C+=fstream_Chunk_Max;
     };
     if (!S.fail()) S.write(A+C,N%fstream_Chunk_Max);
-    if (S.fail()) {//failed to write
+    if (S.fail()) {
 
         struct statvfs statvfsBuf;
         statvfs(fileName.c_str(), &statvfsBuf);
@@ -91,8 +90,8 @@ void fstreamWriteBig(std::ofstream &S, char* A, unsigned long long N, std::strin
 template <class FileStream>
 static void closeOutputFile(FileStream &S, const std::string &fileName, const std::string &errorID, Parameters &P) {
     if (S.is_open())
-        S.close(); //flushes; failure sets failbit
-    if (S.fail()) {//a failed open, write or final flush leaves the file missing or truncated
+        S.close();
+    if (S.fail()) {
         ostringstream errOut;
         errOut << errorID<<": exiting because of *OUTPUT FILE* error: could not write the output file "<< fileName <<"\n";
         errOut << "SOLUTION: check that the disk is not full and that you have write permission for this file\n";
@@ -115,7 +114,7 @@ static void exitOnOutputOpenFailure(const std::string &fileName, const std::stri
     exitWithError(errOut.str(),std::cerr, P.inOut->logMain, EXIT_CODE_FILE_OPEN, P);
 };
 
-std::ofstream ofstrOpenOwned (std::string fileName, std::string errorID, Parameters &P) {//open file 'fileName', generate error if cannot open
+std::ofstream ofstrOpenOwned (std::string fileName, std::string errorID, Parameters &P) {
     std::ofstream ofStream(fileName.c_str(), std::fstream::out | std::fstream::trunc | std::fstream::binary);//binary mode: avoid Windows text-mode corruption of binary data (LF->CRLF, 0x1A as EOF)
     if (ofStream.fail())
         exitOnOutputOpenFailure(fileName, errorID, P);
@@ -134,19 +133,19 @@ std::ofstream ofstrOpenOwnedText (std::string fileName, std::string errorID, Par
     return ofStream;
 };
 
-std::fstream fstrOpenOwned (std::string fileName, std::string errorID, Parameters &P, bool flagDelete) {//open file 'fileName' for reading and writing, generate error if cannot open
+std::fstream fstrOpenOwned (std::string fileName, std::string errorID, Parameters &P, bool flagDelete) {
     std::fstream fStream;
-    if (flagDelete) {//truncate the file if it exists
+    if (flagDelete) {
         fStream.open(fileName.c_str(), std::fstream::in | std::fstream::out | std::fstream::trunc | std::fstream::binary);
-    } else {//try to open exising file
+    } else {
         fStream.open(fileName.c_str(), std::fstream::in | std::fstream::out | std::fstream::binary );
-        if (fStream.fail()) { //does not exist: create it
+        if (fStream.fail()) {
             fStream.clear();
             fStream.open(fileName.c_str(), std::fstream::in | std::fstream::out | std::fstream::trunc | std::fstream::binary);
         }
     };
 
-    if (fStream.fail()) {//
+    if (fStream.fail()) {
         ostringstream errOut;
         errOut << errorID<<": exiting because of *OUTPUT FILE* error: could not create input/output file "<< fileName <<"\n";
         errOut << "Solution: check that the path exists and you have write permission for this file\n";
@@ -156,9 +155,8 @@ std::fstream fstrOpenOwned (std::string fileName, std::string errorID, Parameter
 };
 
 std::ifstream ifstrOpenOwned (std::string fileName, std::string errorID, std::string solutionString, Parameters &P) {
-    //open file 'fileName', generate error if cannot open
     std::ifstream ifStream(fileName.c_str(), std::ios::binary);//binary mode: avoid Windows text-mode corruption of binary data (CRLF->LF, 0x1A as EOF)
-    if (ifStream.fail()) {//
+    if (ifStream.fail()) {
         ostringstream errOut;
         errOut << errorID<<": exiting because of *INPUT FILE* error: could not open input file "<< fileName <<"\n";
         errOut << "Solution: check that the file exists and you have read permission for this file\n";
@@ -171,7 +169,7 @@ std::ifstream ifstrOpenOwned (std::string fileName, std::string errorID, std::st
 };
 
 void copyFile(string fileIn, string fileOut)
-{//copy fileIn into FileOut
+{
     std::ifstream  src(fileIn, std::ios::binary);
     std::ofstream  dst(fileOut,   std::ios::binary);
     dst << src.rdbuf();

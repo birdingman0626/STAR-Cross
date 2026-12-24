@@ -1,7 +1,7 @@
 #include "Parameters.h"
 #include "ErrorWarning.h"
 using namespace std;
-void Parameters::samAttributes(){//everything related to SAM attributes
+void Parameters::samAttributes(){
     samAttributesReset();
 
     vector<string> vAttr1;
@@ -22,7 +22,7 @@ void Parameters::samAttributes(){//everything related to SAM attributes
 };
 
 void Parameters::samAttributesReset() {
-    outSAMattrPresent.NH=false;//TODO re-write as class with constructor?
+    outSAMattrPresent.NH=false;
     outSAMattrPresent.HI=false;
     outSAMattrPresent.AS=false;
     outSAMattrPresent.NM=false;
@@ -58,7 +58,6 @@ void Parameters::samAttributesReset() {
 
     outSAMattrPresent.cN=false;
     
-    //for quant SAM output only NH and HI flags
     outSAMattrPresentQuant=outSAMattrPresent;
     outSAMattrPresentQuant.NH=true;
     outSAMattrPresentQuant.HI=true;
@@ -66,7 +65,7 @@ void Parameters::samAttributesReset() {
     outSAMattrOrderQuant.push_back(ATTR_HI);
 };
 
-void Parameters::samAttributeAdd(const string &attr) {//one --outSAMattributes tag
+void Parameters::samAttributeAdd(const string &attr) {
     if        (attr== "NH") {
         outSAMattrOrder.push_back(ATTR_NH);
         outSAMattrPresent.NH=true;
@@ -194,7 +193,7 @@ void Parameters::samAttributeAdd(const string &attr) {//one --outSAMattributes t
     };
 };
 
-void Parameters::samAttributesImplied() {//attributes required or implied by other options
+void Parameters::samAttributesImplied() {
     if  (!var.yes && (outSAMattrPresent.vA | outSAMattrPresent.vG)) {
         ostringstream errOut;
         errOut <<"EXITING because of fatal PARAMETER error: --outSAMattributes contains vA and/or vG tag(s), but --varVCFfile is not set\n";
@@ -235,7 +234,6 @@ void Parameters::samAttributesImplied() {//attributes required or implied by oth
 };
 
 void Parameters::samAttributesRequireBAM() {
-    //TODO: BAM-only flag should all have values > 100
     samAttrRequiresBAM(outSAMattrPresent.ch, "ch");
     samAttrRequiresBAM(outSAMattrPresent.CR, "CR");
     samAttrRequiresBAM(outSAMattrPresent.CY, "CY");
@@ -250,20 +248,19 @@ void Parameters::samAttributesRequireBAM() {
     samAttrRequiresBAM(outSAMattrPresent.rB, "rB");
     samAttrRequiresBAM(outSAMattrPresent.vG, "vG");
     samAttrRequiresBAM(outSAMattrPresent.vA, "vA");
-    // vW (WASP) is emitted for SAM output too (upstream PR #2617), so no BAM requirement.
     samAttrRequiresBAM(outSAMattrPresent.GX, "GX");
     samAttrRequiresBAM(outSAMattrPresent.GN, "GN");
     
-    if (outSAMattrPresent.GX || outSAMattrPresent.GN) {//in case GX/GN were requested without Solo
+    if (outSAMattrPresent.GX || outSAMattrPresent.GN) {
         quant.gene.yes = true;
         quant.yes = true;
-        pSolo.samAttrFeature = SoloFeatureTypes::Gene;//TODO: this is a hack... need to perform read annotations independent of Solo
+        pSolo.samAttrFeature = SoloFeatureTypes::Gene;
     };
 };
 
 void Parameters::samAttrRequiresBAM(bool attrYes, string attrTag) {
     if (!attrYes)
-        return; // nothing to do
+        return;
     if (!outBAMunsorted && !outBAMcoord) {
         ostringstream errOut;
         errOut <<"EXITING because of fatal PARAMETER error: --outSAMattributes contains "<< attrTag <<" tag, which requires BAM output.\n";

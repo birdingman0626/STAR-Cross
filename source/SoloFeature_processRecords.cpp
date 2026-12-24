@@ -18,14 +18,13 @@ void SoloFeature::processRecords()
     outputPrefix+= SoloFeatureTypes::Names[featureType] +'/';
     outputPrefixFiltered= outputPrefix + "filtered/";
     
-    if (mkdir(outputPrefix.c_str(),P.runDirPerm)!=0 && errno!=EEXIST) {//create directory
+    if (mkdir(outputPrefix.c_str(),P.runDirPerm)!=0 && errno!=EEXIST) {
         ostringstream errOut;
         errOut << "EXITING because of fatal OUTPUT FILE error: could not create Solo output directory"<<outputPrefix<<"\n";
         errOut << "SOLUTION: check the path and permisssions";
         exitWithError(errOut.str(),std::cerr, P.inOut->logMain, EXIT_CODE_FILE_OPEN, P);
     };    
      
-    //prepare for feature-specific counting:
     if (featureType==SoloFeatureTypes::SJ && P.sjAll[0].empty()) {
         ifstream sjIn = ifstrOpenOwned(P.outFileTmp+"SJ.start_gap.tsv",  ERROR_OUT, "SOLUTION: re-run STAR", P);
         P.sjAll[0].reserve(10000000);
@@ -39,22 +38,18 @@ void SoloFeature::processRecords()
         P.inOut->logMain <<"Read splice junctions for Solo SJ feature: "<< P.sjAll[0].size() <<endl;
     };
     if (featureType==SoloFeatureTypes::SJ) {
-        // The constructor ran before mapping, when sjAll was still empty, and set
-        // featuresNumber=0: the per-cell gene arrays in collapseUMIall then held one
-        // entry (heap overrun for any cell with junction reads) and matrix.mtx
-        // declared 0 rows. The junction list is known only now.
+        // The junction list is known only after mapping, i.e. after the constructor ran.
         featuresNumber=P.sjAll[0].size();
     };
 
     SoloFeature::sumThreads();
     
-    //call counting method
     if (featureType==SoloFeatureTypes::Velocyto) {
         countVelocyto();
     } else if (featureType==SoloFeatureTypes::Transcript3p) {
         quantTranscript();
         return;
-    } else {//all others, standard processing
+    } else {
         if (pSolo.type==pSolo.SoloTypes::SmartSeq) {
             countSmartSeq();
         } else {
@@ -62,10 +57,6 @@ void SoloFeature::processRecords()
         };
     };
     
-    // no need to include multi-gene in yesWLmatch:
-    // for multi-gene options, it's already done in _collapseUMI_ function
-
-    //output
     ofstream statsStream = ofstrOpenOwned(outputPrefix+"Features.stats",ERROR_OUT, P);
     readFeatSum->statsOut(statsStream);
     ofstrClose(statsStream, outputPrefix+"Features.stats", ERROR_OUT, P);
@@ -73,17 +64,14 @@ void SoloFeature::processRecords()
     time(&rawTime);
     P.inOut->logMain << timeMonthDayTime(rawTime) << " ... Solo: writing raw matrix" <<endl;
 
-    //output nU per gene per CB
-    outputResults(false,  outputPrefix + "/raw/"); //unfiltered
+    outputResults(false,  outputPrefix + "/raw/");
     
     time(&rawTime);
     P.inOut->logMain << timeMonthDayTime(rawTime) << " ... Solo: cell filtering" <<endl;    
     cellFiltering();
     
-    //summary stats output
     statsOutput();
     
-    //delete big arrays allocated in the previous functions
     clearLarge();
 
     P.inOut->logMain << "RAM after completing solo:\n"

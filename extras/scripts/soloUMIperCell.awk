@@ -9,7 +9,7 @@ BEGIN {
 {
 if (ARGIND==1) {
     if (FNR<4)
-        next; #skip header
+        next;
 
     umiCount[$2]+=$3;
      

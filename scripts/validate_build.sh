@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # validate_build.sh — differential build + smoke validation harness
 #
-# Phase 1 of 260413-algorithmic-optimizations-retry.md: repeatable validation
-# that proves correctness after any change to algorithm code.
+# Run after any change to algorithm code.
 #
 # Usage:
 #   scripts/validate_build.sh [--star-exe /path/to/STAR] [--data-dir /path/to/data] [--ref-exe /path/to/STAR.before]
@@ -23,11 +22,9 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-# ── Defaults ──────────────────────────────────────────────────────────────────
 STAR_EXE="${STAR_EXE:-$REPO_ROOT/source/build/STAR}"
 DATA_DIR="${DATA_DIR:-$REPO_ROOT/data}"
 
-# Parse args
 while [[ $# -gt 0 ]]; do
   case $1 in
     --star-exe)   STAR_EXE="$2";   shift 2 ;;
@@ -40,7 +37,6 @@ done
 pass() { echo "[PASS] $*"; }
 fail() { echo "[FAIL] $*" >&2; }
 
-# ── Step 1: Version check ─────────────────────────────────────────────────────
 echo "=== Step 1: Version check ==="
 if [[ ! -x "$STAR_EXE" ]]; then
   fail "STAR binary not found or not executable: $STAR_EXE"
@@ -54,7 +50,6 @@ if [[ "$VERSION" != *"STAR"* ]]; then
 fi
 pass "Version check"
 
-# ── Step 2: Unit tests (required; doctest registers individual test names) ──
 echo "=== Step 2: Unit tests ==="
 BUILD_DIR="$(dirname "$STAR_EXE")"
 if command -v ctest &>/dev/null && [[ -f "$BUILD_DIR/test/CTestTestfile.cmake" ]]; then
@@ -69,7 +64,6 @@ else
   exit 3
 fi
 
-# ── Step 3: Smoke test ────────────────────────────────────────────────────────
 echo "=== Step 3: Smoke test ==="
 
 SMOKE_R1="$DATA_DIR/fastq/R1_1M.fastq"
@@ -99,7 +93,6 @@ else
   done
 fi
 
-# Time the run
 START_T=$SECONDS
 
 VALIDATION_ROOT=$(mktemp -d "${TMPDIR:-/tmp}/star-validation.XXXXXX")

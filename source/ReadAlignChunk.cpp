@@ -8,11 +8,11 @@
 #include "ErrorWarning.h"
 #include "uninitArray.h"
 using namespace std;
-ReadAlignChunk::ReadAlignChunk(Parameters& Pin, Genome &genomeIn, Transcriptome *TrIn, int iChunk) : P(Pin), mapGen(genomeIn) {//initialize chunk
+ReadAlignChunk::ReadAlignChunk(Parameters& Pin, Genome &genomeIn, Transcriptome *TrIn, int iChunk) : P(Pin), mapGen(genomeIn) {
 
     iThread=iChunk;
 
-    if ( P.quant.yes ) {//allocate transcriptome structures
+    if ( P.quant.yes) {
         transcriptomeStorage.reset(new Transcriptome(*TrIn));
         chunkTr=transcriptomeStorage.get();
         chunkTr->quantsAllocate();
@@ -103,7 +103,7 @@ ReadAlignChunk::ReadAlignChunk(Parameters& Pin, Genome &genomeIn, Transcriptome 
 
     if (P.outFilterType=="BySJout") {
         chunkFstreamOpen(P.outFileTmp + "/FilterBySJoutFiles.mate1.thread",iChunk, RA->chunkOutFilterBySJoutFiles[0]);
-        if (P.readNends==2) chunkFstreamOpen(P.outFileTmp + "/FilterBySJoutFiles.mate2.thread",iChunk, RA->chunkOutFilterBySJoutFiles[1]); //here we do not output barcode read
+        if (P.readNends==2) chunkFstreamOpen(P.outFileTmp + "/FilterBySJoutFiles.mate2.thread",iChunk, RA->chunkOutFilterBySJoutFiles[1]);
     };
 
     if (P.wasp.yes) {
@@ -117,17 +117,16 @@ ReadAlignChunk::ReadAlignChunk(Parameters& Pin, Genome &genomeIn, Transcriptome 
     };
 };
 
-///////////////
-void ReadAlignChunk::chunkFstreamOpen(string filePrefix, int iChunk, fstream &fstreamOut) {//open fstreams for chunks
+void ReadAlignChunk::chunkFstreamOpen(string filePrefix, int iChunk, fstream &fstreamOut) {
     ostringstream fNameStream1;
     fNameStream1 << filePrefix << iChunk;
     string fName1=fNameStream1.str();
     P.inOut->logMain << "Opening the file: " << fName1 << " ... " <<flush;
 
-    remove(fName1.c_str()); //remove the file
-    fstreamOut.open(fName1.c_str(),ios::out); //create empty file
+    remove(fName1.c_str());
+    fstreamOut.open(fName1.c_str(),ios::out);
     fstreamOut.close();
-    fstreamOut.open(fName1.c_str(), ios::in | ios::out); //re-open the file in in/out mode
+    fstreamOut.open(fName1.c_str(), ios::in | ios::out);
 
     if (fstreamOut.fail()) {
         P.inOut->logMain << "failed!\n";
@@ -158,11 +157,11 @@ void ReadAlignChunk::chunkFstreamCat (fstream &chunkOut, ofstream &allOut, std::
                       + "\nSOLUTION: check that the disk is not full and that you have write permission for the output directory\n",
                       std::cerr, P.inOut->logMain, EXIT_CODE_FILE_WRITE, P);
     chunkOut.clear();
-    chunkOut.seekp(0,ios::beg); //set put pointer at the beginning
+    chunkOut.seekp(0,ios::beg);
 };
 
 
-void ReadAlignChunk::chunkFilesCat(ostream *allOut, string filePrefix, uint64 &iC) {//concatenates a file into main output
+void ReadAlignChunk::chunkFilesCat(ostream *allOut, string filePrefix, uint64 &iC) {
             while (true) {
                 ostringstream name1("");
                 name1 << filePrefix <<iC;

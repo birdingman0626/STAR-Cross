@@ -6,7 +6,7 @@
 #include "uninitArray.h"
 using namespace std;
 
-void Genome::genomeOutLoad(){//allocate and load *output* Genome
+void Genome::genomeOutLoad(){
     
     Parameters P1(*P.inOut);
 
@@ -22,7 +22,6 @@ void Genome::genomeOutLoad(){//allocate and load *output* Genome
         exitWithError(errOut.str(),std::cerr, P.inOut->logMain, EXIT_CODE_GENOME_FILES, P);
     };
 
-    //find chr starts from files
     chrInfoLoad();
     
     
@@ -30,13 +29,11 @@ void Genome::genomeOutLoad(){//allocate and load *output* Genome
     nGenome = OpenStream("Genome", GenomeIn, 0);
     sequenceStorage=makeUninitArray<char>(nGenome);
     G=sequenceStorage.get();
-    //uint64 genomeReadBytesN = 
     fstreamReadBig(GenomeIn,G,nGenome);
     GenomeIn.close();
     
     Genome::loadSJDB(pGe.gDir);
     
-    //record required genome parameters in P
     pGe.gSAindexNbases=P1.pGe.gSAindexNbases;
     pGe.gChrBinNbits=P1.pGe.gChrBinNbits;
     genomeChrBinNbases=1LLU<<pGe.gChrBinNbits;
@@ -54,5 +51,5 @@ void Genome::genomeOutLoad(){//allocate and load *output* Genome
         convStream >> genomeOut.convBlocks[ii][0] >> genomeOut.convBlocks[ii][1] >> genomeOut.convBlocks[ii][2];
     
     genomeOut.convBlocks[nconv-1][1] +=1;//increase the length of the last block so that we never reach the last base
-    genomeOut.convBlocks[nconv][0]=(uint64)-1;//start of the block after last is infinity
+    genomeOut.convBlocks[nconv][0]=(uint64)-1;
 };

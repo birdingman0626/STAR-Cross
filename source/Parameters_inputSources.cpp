@@ -5,12 +5,8 @@
 using namespace std;
 #define PAR_NAME_PRINT_WIDTH 30
 
-// Load default parameters, parse command-line arguments, open the log file,
-// load parameter files, re-scan CLI for final values, and print the effective
-// command line.  On return, commandLineFull is populated and the log is open.
 void Parameters::inputParameters_parseSources(int argInN, char* argIn[]) {
 
-    //hard-coded parameters
     runRestart.type=0;
 
     loadDefaultParameters();
@@ -23,9 +19,7 @@ void Parameters::inputParameters_parseSources(int argInN, char* argIn[]) {
 
     readParametersFiles();
 
-///////// Command Line Final
-
-    if (argInN>1) {//scan all parameters from command line and override previous values
+    if (argInN>1) {
         inOut->logMain << "###### All USER parameters from Command Line:\n" <<flush;
         istringstream parStreamCommandLine(commandLineFile);
         scanAllLines(parStreamCommandLine, 2, -1);
@@ -36,7 +30,6 @@ void Parameters::inputParameters_parseSources(int argInN, char* argIn[]) {
     logFinalParameters(argIn[0]);
 }
 
-///////// Default parameters
 void Parameters::loadDefaultParameters() {
     #include "parametersDefault.xxd"
     string parString( (const char*) parametersDefault,parametersDefault_len);
@@ -52,32 +45,29 @@ void Parameters::loadDefaultParameters() {
     };
 }
 
-///////// Initial parameters from Command Line
-// Builds commandLine and returns the command line as parameter-file text; scans only the
-// initial command-line parameters (those needed before the log is open).
 string Parameters::scanInitialCommandLine(int argInN, char* argIn[]) {
     commandLine="";
     string commandLineFile="";
 
-    if (argInN>1) {//scan parameters from command line
+    if (argInN>1) {
         commandLine += string(argIn[0]);
         for (int iarg=1; iarg<argInN; iarg++) {
             string oneArg=string(argIn[iarg]);
 
-            if (oneArg=="--version") {//print version and exit
+            if (oneArg=="--version") {
                 std::cout << STAR_VERSION <<std::endl;
                 exit(0);
             };
 
             size_t found = oneArg.find("=");
-            if (found!=string::npos && oneArg.substr(0,2)=="--") {// --parameter=value
+            if (found!=string::npos && oneArg.substr(0,2)=="--") {
                 string key = oneArg.substr(2, found - 2);
                 string val = oneArg.substr(found + 1);
-                if (val.find_first_of(" \t")!=std::string::npos) {//there is white space in the argument, put "" around
+                if (val.find_first_of(" \t")!=std::string::npos) {
                     val ='\"' + val + '\"';
                 };
                 commandLineFile += '\n' + key + ' ' + val;
-            } else if (oneArg.substr(0,2)=="--") {//parameter name, cut --
+            } else if (oneArg.substr(0,2)=="--") {
                 string paramName = oneArg.substr(2);
                 commandLineFile +='\n' + paramName;
                 // Boolean flags: no value expected; inject "True" when flag stands alone.
@@ -90,8 +80,8 @@ string Parameters::scanInitialCommandLine(int argInN, char* argIn[]) {
                         break;
                     }
                 }
-            } else {//parameter value
-                if (oneArg.find_first_of(" \t")!=std::string::npos) {//there is white space in the argument, put "" around
+            } else {
+                if (oneArg.find_first_of(" \t")!=std::string::npos) {
                     oneArg ='\"'  + oneArg +'\"';
                 };
                 commandLineFile +=' ' + oneArg;
@@ -99,13 +89,13 @@ string Parameters::scanInitialCommandLine(int argInN, char* argIn[]) {
             commandLine += ' ' + oneArg;
         };
         istringstream parStreamCommandLine(commandLineFile);
-        scanAllLines(parStreamCommandLine, 1, 2); //read only initial Command Line parameters
+        scanAllLines(parStreamCommandLine, 1, 2);
     };
     return commandLineFile;
 }
 
 void Parameters::openMainLog() {
-	createDirectory(outFileNamePrefix, S_IRWXU, "--outFileNamePrefix", *this); //TODO: runDirPerm is hard-coded now. Need to load it from command-line
+	createDirectory(outFileNamePrefix, S_IRWXU, "--outFileNamePrefix", *this);
 
     outLogFileName=outFileNamePrefix + "Log.out";
     inOut->logMain.open(outLogFileName.c_str());
@@ -124,7 +114,6 @@ void Parameters::openMainLog() {
     #endif
 }
 
-//define what goes to cout
 void Parameters::selectStdOutStream() {
     if (outStd=="Log") {
         inOut->logStdOut=& std::cout;
@@ -150,9 +139,8 @@ void Parameters::logInitialCommandLine() {
     };
 }
 
-///////// Parameters files
 void Parameters::readParametersFiles() {
-    if (parametersFiles.at(0) != "-") {//read parameters from a user-defined file
+    if (parametersFiles.at(0) != "-") {
         for (uint64 ii=0; ii<parametersFiles.size(); ii++) {
             parameterInputName.push_back(parametersFiles.at(ii));
             ifstream parFile(parametersFiles.at(ii).c_str());
@@ -169,7 +157,6 @@ void Parameters::readParametersFiles() {
     };
 }
 
-// log the user re-defined parameters and record the effective command line in commandLineFull
 void Parameters::logFinalParameters(const char *executable) {
     inOut->logMain << "##### Final user re-defined parameters-----------------:\n" << flush;
 

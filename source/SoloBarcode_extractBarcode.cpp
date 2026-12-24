@@ -2,21 +2,20 @@
 #include <array>
 using namespace std;
 bool SoloBarcode::extractBarcode(string &seqIn, string &qualIn, const uint32 adapterStart, string &bSeq, string &bQual)
-{//input: sequence seqIn, adapter start adapterStart
- //output: start position of the barcode   
+{
     array<int32,2> pos={0,0};
     for (uint32 ii=0; ii<2; ii++) {
-        switch (anchorType[ii]) {//this calculates the position of the anchor base
-            case 0: //read start
+        switch (anchorType[ii]) {
+            case 0:
                 pos[ii]=0;
                 break;
-            case 1: //read end
+            case 1:
                 pos[ii]=seqIn.size()-1;
                 break;
-            case 2: //adapter start
+            case 2:
                 pos[ii]=(int32)adapterStart;
                 break;
-            case 3: //adapter end
+            case 3:
                 pos[ii]=(int32)adapterStart+adapterLength-1;
                 break;
         };
@@ -25,7 +24,7 @@ bool SoloBarcode::extractBarcode(string &seqIn, string &qualIn, const uint32 ada
                 
     bSeq="";
     bQual="";
-    if (pos[0]<0 || pos[1]>(int32)seqIn.size() || pos[0]>pos[1]) //something went wrong
+    if (pos[0]<0 || pos[1]>(int32)seqIn.size() || pos[0]>pos[1])
         return false;
 
     bSeq =seqIn.substr(pos[0],pos[1]-pos[0]+1);

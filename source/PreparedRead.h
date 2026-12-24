@@ -7,9 +7,7 @@
 #include <string>
 #include <string_view>
 
-// Only input state crosses the batch boundary; alignment scratch stays per worker.
 struct PreparedRead {
-    // Text fields of all ends live in one buffer (one allocation, read and written sequentially).
     struct Field { uint32 offset=0, size=0; };
     struct End {
         Field name, sequence, quality, extra;

@@ -93,7 +93,7 @@ inline bool funSAsortPrefixFirstWordHas5(uint64 prefix, uint64 prefixLength) {
 namespace {
 
 void logStage(Parameters &P, const char *message)
-{//time-stamped progress line to Log.out and stdout
+{
     time_t rawTime;
     time(&rawTime);
     P.inOut->logMain     << timeMonthDayTime(rawTime) << message <<flush;
@@ -109,7 +109,6 @@ void exitSAerror(Parameters &P, const string &problem)
     exitWithError(errOut.str(),std::cerr, P.inOut->logMain, EXIT_CODE_INPUT_FILES, P);
 };
 
-// Chunks [iChunk, return value) form one batch of at most batchSize indices (always at least one chunk).
 uint64 nextSAchunkBatch(const vector<uint64> &chunkCount, uint64 chunkN, uint64 iChunk, uint64 batchSize, uint64 &batchN)
 {
     batchN=0;
@@ -120,21 +119,20 @@ uint64 nextSAchunkBatch(const vector<uint64> &chunkCount, uint64 chunkN, uint64 
     return iChunk;
 };
 
-} // namespace
+}
 
-// How the SA indices are partitioned by sort prefix into chunks, and where the sorted chunks live.
 struct Genome::SAsortPlan {
     uint64 indPrefLen=6, indPrefN=1;
-    vector<uint64> prefCount;               //SA indices per sort prefix
-    vector<uint64> chunkPrefStart;          //first prefix of each chunk; [chunkN]=indPrefN+1
-    vector<uint64> chunkCount, chunkStart;  //indices per chunk and their running offsets
+    vector<uint64> prefCount;
+    vector<uint64> chunkPrefStart;
+    vector<uint64> chunkCount, chunkStart;
     uint64 chunkN=0, chunkSize=0, batchSize=0;
-    bool batchFill=false;                   //batched fill trades one genome scan per chunk for two scans per batch
-    bool profile=false;                     //STAR_PROFILE_SA_SORT
-    bool inMemory=false;                    //sorted chunks retained in RAM rather than SA_* files
+    bool batchFill=false;
+    bool profile=false;
+    bool inMemory=false;
     unique_ptr<uint64[]> inMemoryChunks;
     uint64 genomeScanN=0;
-    uint64 suffixLengthWords=0;             //compared suffix length cap in 8-byte words
+    uint64 suffixLengthWords=0;
 };
 
 struct Genome::SAsortProfile {
@@ -149,31 +147,30 @@ void Genome::genomeGenerate() {
 
     logStage(P," ... starting to generate Genome files\n");
 
-    //define some parameters from input parameters
     genomeChrBinNbases=1LLU << pGe.gChrBinNbits;
 
-    nGenome = genomeScanFastaFiles(P,NULL,false,*this);//first scan the fasta file to find all the sizes
+    nGenome = genomeScanFastaFiles(P,NULL,false,*this);
     sequenceStorage=genomeSequenceAllocate(nGenome, nG1alloc, G, G1);
-    genomeScanFastaFiles(P,G,true,*this);    //load the genome sequence
+    genomeScanFastaFiles(P,G,true,*this);
 
     uint64 nGenomeTrue=0;
     for (auto &cl : chrLength)
-    	nGenomeTrue += cl; //nGenomeTrue = sum of chr lengths
+    	nGenomeTrue += cl;
 
     P.inOut->logMain <<"Genome sequence total length = " << nGenomeTrue << "\n";
     P.inOut->logMain <<"Genome size with padding = "<< nGenome <<"\n";
 
-    SjdbClass sjdbLoci; //will be filled in transcriptGeneSJ below
-    GTF mainGTF(*this, P, pGe.gDir, sjdbLoci); //this loads exonLoci and gene/transcript metadata only, sjdbLoci is not filled
+    SjdbClass sjdbLoci;
+    GTF mainGTF(*this, P, pGe.gDir, sjdbLoci);
 
     Genome::transformGenome(&mainGTF);
 
-    mainGTF.superTranscript(); //this may change the genome into (Super)Transcriptome
+    mainGTF.superTranscript();
 
-    chrBinFill();//chrBin is first used in the transcriptGeneSJ below
+    chrBinFill();
     mainGTF.transcriptGeneSJ(pGe.gDir);
 
-    sjdbLoadFromFiles(P,sjdbLoci);//this will not be transformed. TODO prevent this parameter combination
+    sjdbLoadFromFiles(P,sjdbLoci);
 
     if (pGe.gSAindexNbases > log2(nGenomeTrue)/2-1) {
         ostringstream warnOut;
@@ -182,7 +179,6 @@ void Genome::genomeGenerate() {
         warningMessage(warnOut.str(),P.inOut->logMain,std::cerr,P);
     };
 
-    //output genome metadata
     writeChrInfo(pGe.gDir);
 
     defineSuffixArray(sjdbLoci.chr.size());
@@ -194,11 +190,11 @@ void Genome::genomeGenerate() {
     genomeSAindex(G, SA, P, SAi, *this);
 
     sjdbN=0;
-    if (P.sjdbInsert.yes) {//insert junctions
+    if (P.sjdbInsert.yes) {
         P.sjdbInsert.outDir=pGe.gDir;
         P.twoPass.pass2=false;
 
-        Genome genome1(*this, Genome::Snapshot::Borrowed); // insertion-time view; *this owns storage
+        Genome genome1(*this, Genome::Snapshot::Borrowed);
         sjdbInsertJunctions(P, *this, genome1, sjdbLoci);
     };
 
@@ -213,7 +209,7 @@ void Genome::checkGenerateParameters()
 {
 	createDirectory(pGe.gDir, P.runDirPerm, "--genomeDir", P);
 
-	{//move Log.out file into genome directory
+	{
 		string logfn=pGe.gDir+"Log.out";
 		if ( rename( P.outLogFileName.c_str(), logfn.c_str() ) ) {
 			warningMessage("Could not move Log.out file from " + P.outLogFileName + " into " + logfn + ". Will keep " + P.outLogFileName +"\n", \
@@ -243,8 +239,8 @@ void Genome::checkGenerateParameters()
 };
 
 void Genome::defineSuffixArray(uint64 sjdbLociN)
-{//fill the (-) strand, count SA indices and size the packed SA arrays
-    for (uint64 ii=0;ii<nGenome;ii++) {//- strand
+{
+    for (uint64 ii=0;ii<nGenome;ii++) {
         G[2*nGenome-1-ii]=G[ii]<4 ? 3-G[ii] : G[ii];
     };
     nSA=0;
@@ -254,17 +250,16 @@ void Genome::defineSuffixArray(uint64 sjdbLociN)
         };
     };
 
-    // GstrandBit
     GstrandBit = (char) (uint64) floor(log(nGenome+P.limit.sjdbInsertNsj*sjdbLength)/log(2))+1; //GstrandBit uses P.limitSjdbInsertNsj even if no insertion requested, in case it will be requested at the mapping stage
-    if (GstrandBit<32) GstrandBit=32; //TODO: should not this be 31? Need to test for small genomes. TODO: use simple access function for SA
+    if (GstrandBit<32) GstrandBit=32;
     P.inOut->logMain <<"Estimated genome size with padding and SJs: total=genome+SJ="<<nGenome+P.limit.sjdbInsertNsj*sjdbLength<<" = "<<nGenome<<" + "<<P.limit.sjdbInsertNsj*sjdbLength<<"\n";
     P.inOut->logMain << "GstrandBit=" << int(GstrandBit) <<"\n";
     GstrandMask = ~(1LLU<<GstrandBit);
     SA.defineBits(GstrandBit+1,nSA);
 
-    if (P.sjdbInsert.yes) {//reserve space for junction insertion
-        SApass1.defineBits( GstrandBit+1, nSA+2*sjdbLength*min(sjdbLociN,P.limit.sjdbInsertNsj) );//TODO: this allocation is wasteful, get a better estimate of the number of junctions
-    } else {//same as SA
+    if (P.sjdbInsert.yes) {
+        SApass1.defineBits( GstrandBit+1, nSA+2*sjdbLength*min(sjdbLociN,P.limit.sjdbInsertNsj) );
+    } else {
         SApass1.defineBits(GstrandBit+1,nSA);
     };
 
@@ -273,7 +268,7 @@ void Genome::defineSuffixArray(uint64 sjdbLociN)
 
 void Genome::sortSuffixArray()
 {
-    for (uint64 ii=0;ii<nGenome;ii++) {//re-fill the array backwards for sorting
+    for (uint64 ii=0;ii<nGenome;ii++) {
         swap(G[2*nGenome-1-ii],G[ii]);
     };
     SAsortPlan plan;
@@ -315,14 +310,13 @@ void Genome::sortSuffixArray()
     logStage(P, plan.inMemory ? " ... packing SA from RAM chunks...\n" : " ... loading chunks from disk, packing SA...\n");
     packSuffixArray(plan);
 
-    for (uint64 ii=0;ii<nGenome;ii++) {//return to normal order for future use
+    for (uint64 ii=0;ii<nGenome;ii++) {
         swap(G[2*nGenome-1-ii],G[ii]);
     };
 };
 
 void Genome::planSAchunks(SAsortPlan &plan)
-{//count indices per sort prefix and group prefixes into chunks
-    // Count sort prefixes over STAR's 0..5 genome alphabet.
+{
     const uint64 saAvailableBytesForPrefix=P.limit.genomeGenerateRAM>nG1alloc ? P.limit.genomeGenerateRAM-nG1alloc : 0;
     if (P.runThreadN>=16 && nGenome>=50000000) {
         uint64 indPrefN8=1;
@@ -346,13 +340,13 @@ void Genome::planSAchunks(SAsortPlan &plan)
         };
     };
 
-    uint64 saChunkSize=(P.limit.genomeGenerateRAM-nG1alloc)/8/P.runThreadN; //number of SA indexes per chunk
-    saChunkSize=saChunkSize*6/10; //allow extra space for sorting
+    uint64 saChunkSize=(P.limit.genomeGenerateRAM-nG1alloc)/8/P.runThreadN;
+    saChunkSize=saChunkSize*6/10;
     if (P.runThreadN>1) saChunkSize=min(saChunkSize,nSA/(P.runThreadN-1));
-    uint64 saChunkN = nSA / saChunkSize + 1;//estimate
-    plan.chunkPrefStart.assign(saChunkN*2,0); //start and stop, *2 just in case
+    uint64 saChunkN = nSA / saChunkSize + 1;
+    plan.chunkPrefStart.assign(saChunkN*2,0);
     plan.chunkCount.assign(saChunkN*2,0);
-    saChunkN=0;//start counting chunks
+    saChunkN=0;
     uint64 chunkSize1=indPrefCount[0];
     for (uint64 ii=1; ii<indPrefN; ii++) {
         chunkSize1 += indPrefCount[ii];
@@ -378,7 +372,7 @@ void Genome::planSAchunks(SAsortPlan &plan)
 };
 
 void Genome::chooseSAchunkStorage(SAsortPlan &plan)
-{//pick batched vs per-chunk fill and RAM vs disk chunk storage
+{
     const uint64 saChunkN=plan.chunkN;
     plan.genomeScanN=(2*nGenome+pGe.gSAsparseD-1)/pGe.gSAsparseD;
     const uint64 saAvailableBytes=P.limit.genomeGenerateRAM>nG1alloc ? P.limit.genomeGenerateRAM-nG1alloc : 0;
@@ -422,7 +416,7 @@ void Genome::chooseSAchunkStorage(SAsortPlan &plan)
 };
 
 void Genome::logSAsortPlan(const SAsortPlan &plan)
-{//STAR_PROFILE_SA_SORT: prefix-bin and chunk size distribution
+{
     uint64 indPrefEmptyN=0, indPrefSingletonN=0, indPrefNonEmptyN=0, indPrefSortableN=0, indPrefMaxCount=0, indPrefMaxIndex=0;
     for (uint64 ii=0; ii<plan.indPrefN; ii++) {
         if (plan.prefCount[ii]==0) {
@@ -469,13 +463,13 @@ void Genome::logSAsortPlan(const SAsortPlan &plan)
 };
 
 void Genome::sortSAchunkBatch(SAsortPlan &plan, SAsortProfile &prof, uint64 iChunkBatch, uint64 iChunkBatchNext, uint64 saBatchN)
-{//fill a batch of chunks with two genome scans, then sort and write each chunk
+{
     const uint64 indPrefLen=plan.indPrefLen;
     const uint64 genomeScanN=plan.genomeScanN;
     const bool saSortProfile=plan.profile;
     const bool saChunksInMemoryActive=plan.inMemory;
     const uint64 batchChunkN=iChunkBatchNext-iChunkBatch;
-    std::unique_ptr<uint64[]> saBatchStorage;//owned only when chunks are not retained in RAM
+    std::unique_ptr<uint64[]> saBatchStorage;
     if (!saChunksInMemoryActive)
         saBatchStorage=makeUninitArray<uint64>(saBatchN);
     uint64* saBatch=saChunksInMemoryActive ? plan.inMemoryChunks.get()+plan.chunkStart[iChunkBatch] : saBatchStorage.get();
@@ -499,7 +493,6 @@ void Genome::sortSAchunkBatch(SAsortPlan &plan, SAsortProfile &prof, uint64 iChu
                      + " = " + to_string(saPrefStart[batchPrefN]) + " is not equal to expected " + to_string(saBatchN) + "\n");
     };
 
-    // pass 1: per-thread prefix counts
     vector<uint64> saThreadPrefCount((uint64) P.runThreadN*batchPrefN,0);
     double saProfileTime0=omp_get_wtime();
     #pragma omp parallel num_threads(P.runThreadN)
@@ -534,7 +527,6 @@ void Genome::sortSAchunkBatch(SAsortPlan &plan, SAsortProfile &prof, uint64 iChu
         };
     };
 
-    // pass 2: scatter indices into their prefix bins
     saProfileTime0=omp_get_wtime();
     #pragma omp parallel num_threads(P.runThreadN)
     {
@@ -557,7 +549,6 @@ void Genome::sortSAchunkBatch(SAsortPlan &plan, SAsortProfile &prof, uint64 iChu
         prof.fillScatterSeconds += omp_get_wtime()-saProfileTime0;
     };
 
-    // sort every multi-index prefix bin (large bins are split into sub-bins first)
     saProfileTime0=omp_get_wtime();
     vector<uint64*> saSortRange;
     vector<uint64> saSortRangeN;
@@ -598,12 +589,12 @@ void Genome::sortSAchunkBatch(SAsortPlan &plan, SAsortProfile &prof, uint64 iChu
 
 void Genome::collectSAsortRanges(const SAsortPlan &plan, SAsortProfile &prof, uint64 *saBatch, const vector<uint64> &saPrefStart, uint64 batchPrefStart,
                                  vector<uint64*> &saSortRange, vector<uint64> &saSortRangeN, vector<char> &saSortRangeSkipFirstWord)
-{//split the batch into independent sort ranges, one per prefix bin or per 3-base sub-bin of a large bin
+{
     const uint64 indPrefLen=plan.indPrefLen;
     const uint64 batchPrefN=saPrefStart.size()-1;
     const bool saCanSkipFirstWord=indPrefLen>=(uint64) sizeof(uint64) && plan.suffixLengthWords>1;
     const uint64 saSubBinExtraLen=3;
-    const uint64 saSubBinN=216; // 6^3
+    const uint64 saSubBinN=216;
     const uint64 saSubBinMinN=1000000;
     saSortRange.reserve(batchPrefN);
     saSortRangeN.reserve(batchPrefN);
@@ -682,20 +673,20 @@ void Genome::collectSAsortRanges(const SAsortPlan &plan, SAsortProfile &prof, ui
 };
 
 void Genome::sortSAchunksSeparately(SAsortPlan &plan, SAsortProfile &prof)
-{//each thread scans the genome for its own chunk, sorts it and stores it
+{
     const uint64 indPrefLen=plan.indPrefLen;
     const bool saSortProfile=plan.profile;
     const bool saChunksInMemoryActive=plan.inMemory;
     double fillScatterSeconds=0.0, sortSeconds=0.0, finalizeSeconds=0.0;
     #pragma omp parallel for num_threads(P.runThreadN) schedule(dynamic,1) reduction(+:fillScatterSeconds,sortSeconds,finalizeSeconds)
-    for (int iChunk=0; iChunk < (int) plan.chunkN; iChunk++) {//start the chunk cycle: sort each chunk and write to a file
+    for (int iChunk=0; iChunk < (int) plan.chunkN; iChunk++) {
         const uint64 chunkCount=plan.chunkCount[iChunk];
-        std::unique_ptr<uint64[]> saChunkStorage;//local array for each chunk unless chunks are retained in RAM
+        std::unique_ptr<uint64[]> saChunkStorage;
         if (!saChunksInMemoryActive)
             saChunkStorage=makeUninitArray<uint64>(chunkCount);
         uint64* saChunk=saChunksInMemoryActive ? plan.inMemoryChunks.get()+plan.chunkStart[iChunk] : saChunkStorage.get();
         double saProfileTime0=omp_get_wtime();
-        for (uint64 ii=0,jj=0;ii<2*nGenome;ii+=pGe.gSAsparseD) {//fill the chunk with SA indices
+        for (uint64 ii=0,jj=0;ii<2*nGenome;ii+=pGe.gSAsparseD) {
             if (G[ii]<4) {
                 uint64 p1=funSAsortPrefix(G,ii,indPrefLen);
                 if (p1>=plan.chunkPrefStart[iChunk] && p1<plan.chunkPrefStart[iChunk+1]) {
@@ -730,7 +721,7 @@ void Genome::sortSAchunksSeparately(SAsortPlan &plan, SAsortProfile &prof)
 };
 
 void Genome::finishSAchunk(const SAsortPlan &plan, uint64 *saChunk, uint64 iChunk)
-{//convert a sorted chunk from reversed-genome to forward coordinates; write it out unless retained in RAM
+{
     const uint64 chunkCount=plan.chunkCount[iChunk];
     for (uint64 ii=0;ii<chunkCount;ii++) {
         saChunk[ii]=2*nGenome-1-saChunk[ii];
@@ -744,27 +735,27 @@ void Genome::finishSAchunk(const SAsortPlan &plan, uint64 *saChunk, uint64 iChun
 };
 
 void Genome::packSuffixArray(SAsortPlan &plan)
-{//read the sorted chunks in order and pack them into the full SA
+{
     SApass1.allocateArray();
-    SA.pointArray(SApass1.charArray + SApass1.lengthByte-SA.lengthByte); //SA is shifted to have space for junction insertion
+    SA.pointArray(SApass1.charArray + SApass1.lengthByte-SA.lengthByte);
     const uint64 N2bit= 1LLU << GstrandBit;
     uint64 packedInd=0;
 
-    if (plan.inMemory) {//pack directly from RAM-retained chunks (upstream PR #2687)
+    if (plan.inMemory) {
         const uint64 *saChunks=plan.inMemoryChunks.get();
         for (uint64 ii=0; ii<nSA; ii++) {
             SA.writePacked( ii, (saChunks[ii]<nGenome) ? saChunks[ii] : ( (saChunks[ii]-nGenome) | N2bit ) );
         };
         packedInd=nSA;
         plan.inMemoryChunks.reset();
-    } else {//disk-backed fallback: load chunk files one by one and convert to packed
+    } else {
         constexpr uint64 saChunkBlockSize=10000000;
         auto saIn=makeUninitArray<uint64>(saChunkBlockSize);
 
-        for (uint64 iChunk=0;iChunk<plan.chunkN;iChunk++) {//load files one by one and convert to packed
+        for (uint64 iChunk=0;iChunk<plan.chunkN;iChunk++) {
             string chunkFileName=pGe.gDir+"/SA_"+to_string(iChunk);
             ifstream saChunkFile(chunkFileName.c_str(), std::ios::binary);//binary mode: SA chunks are raw binary, must not be text-translated on Windows
-            while (! saChunkFile.eof()) {//read blocks from each file
+            while (! saChunkFile.eof()) {
                 uint64 chunkBytesN=fstreamReadBig(saChunkFile,(char*) saIn.get(),saChunkBlockSize*sizeof(saIn[0]));
                 for (uint64 ii=0;ii<chunkBytesN/sizeof(saIn[0]);ii++) {
                     SA.writePacked( packedInd+ii, (saIn[ii]<nGenome) ? saIn[ii] : ( (saIn[ii]-nGenome) | N2bit ) );
@@ -772,7 +763,7 @@ void Genome::packSuffixArray(SAsortPlan &plan)
                 packedInd += chunkBytesN/sizeof(saIn[0]);
             };
             saChunkFile.close();
-            remove(chunkFileName.c_str());//remove the chunk file
+            remove(chunkFileName.c_str());
         };
     };
 
@@ -782,7 +773,7 @@ void Genome::packSuffixArray(SAsortPlan &plan)
 };
 
 void Genome::writeGenomeIndex()
-{//genomeParameters.txt, Genome, SA and SAindex
+{
     pGe.gFileSizes.clear();
     pGe.gFileSizes.push_back(nGenome);
     pGe.gFileSizes.push_back(SA.lengthByte);
@@ -809,26 +800,26 @@ void Genome::writeGenomeIndex()
 };
 
 void Genome::writeChrInfo(const string dirOut) 
-{//write chr information
+{
     ofstream chrN = ofstrOpenOwned(dirOut+"/chrName.txt",ERROR_OUT, P);
     ofstream chrS = ofstrOpenOwned(dirOut+"/chrStart.txt",ERROR_OUT, P);
     ofstream chrL = ofstrOpenOwned(dirOut+"/chrLength.txt",ERROR_OUT, P);
     ofstream chrNL = ofstrOpenOwned(dirOut+"/chrNameLength.txt",ERROR_OUT, P);
 
-    for (uint64 ii=0;ii<nChrReal;ii++) {//output names, starts, lengths
+    for (uint64 ii=0;ii<nChrReal;ii++) {
         chrN<<chrName[ii]<<"\n";
         chrS<<chrStart[ii]<<"\n";
         chrL<<chrLength.at(ii)<<"\n";
         chrNL<<chrName[ii]<<"\t"<<chrLength.at(ii)<<"\n";
     };
-    chrS<<chrStart[nChrReal]<<"\n";//size of the genome
+    chrS<<chrStart[nChrReal]<<"\n";
     ofstrClose(chrN, dirOut+"/chrName.txt", ERROR_OUT, P);
     ofstrClose(chrL, dirOut+"/chrLength.txt", ERROR_OUT, P);
     ofstrClose(chrS, dirOut+"/chrStart.txt", ERROR_OUT, P);
     ofstrClose(chrNL, dirOut+"/chrNameLength.txt", ERROR_OUT, P);
 };
 void Genome::writeGenomeSequence(const string dirOut) 
-{//write genome sequence
+{
     ofstream genomeOutStream = ofstrOpenOwned(dirOut+"/Genome",ERROR_OUT, P);
     fstreamWriteBig(genomeOutStream,G,nGenome,dirOut+"/Genome",ERROR_OUT,P);
     ofstrClose(genomeOutStream, dirOut+"/Genome", ERROR_OUT, P);

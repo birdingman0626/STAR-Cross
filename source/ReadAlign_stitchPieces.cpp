@@ -18,7 +18,6 @@
 using namespace std;
 
 namespace {
-// One hit of a stored piece, on the forward genome strand: start, strand and read start.
 struct PieceHit {
     uint64 a1, aStr, aRstart;
 };
@@ -33,9 +32,8 @@ inline PieceHit pieceHit(const Genome& g, const SeedHitBatch* hits, const uiPC& 
         const uint64 aDir=pc[PC_Dir], aLength=pc[PC_Length];
         h.a1 = g.SA[pc[PC_SAstart]+iHit];
         h.aStr = h.a1 >> g.GstrandBit;
-        h.a1 &= g.GstrandMask; //remove strand bit
+        h.a1 &= g.GstrandMask;
         h.aRstart=pc[PC_rStart];
-        //convert to positive strand
         if (aDir==1 && h.aStr==0) {
             h.aStr=1;
             h.aRstart = Lread - (aLength+h.aRstart);
@@ -47,7 +45,7 @@ inline PieceHit pieceHit(const Genome& g, const SeedHitBatch* hits, const uiPC& 
             h.a1 = g.nGenome - (aLength+h.a1);
         };
     }
-    if (revertStrand) h.aStr=1-h.aStr; //final strand, according to user input
+    if (revertStrand) h.aStr=1-h.aStr;
     return h;
 }
 
@@ -55,7 +53,7 @@ inline uint64 pieceHitCount(const SeedHitBatch* hits, const uiPC& pc, uint64 iP)
 {// prepared GPU hits may omit hits that cannot reach any window (see gpuSeedHits.cuh)
     return hits ? hits->counts.at(iP) : pc[PC_SAend]-pc[PC_SAstart]+1;
 }
-} // namespace
+}
 
 void ReadAlign::stitchPieces(char **R, uint64 LreadArg) {
     #ifdef STAR_CAPTURE_SEEDS
@@ -67,7 +65,6 @@ void ReadAlign::stitchPieces(char **R, uint64 LreadArg) {
         return;
 #endif
 
-    //reset winBin — O(modified) instead of O(N) memset
     winBin[0].reset();
     winBin[1].reset();
 
@@ -86,7 +83,7 @@ void ReadAlign::stitchPieces(char **R, uint64 LreadArg) {
 
 #ifdef COMPILE_FOR_LONG_READS
     filterWindowsByCoverage();
-    std::time(&timeStart); //mapping time initialize
+    std::time(&timeStart);
 #endif
 
     #ifdef OFF_BEFORE_STITCH
@@ -94,14 +91,14 @@ void ReadAlign::stitchPieces(char **R, uint64 LreadArg) {
         nW=0;
         return;
     #endif
-    if (stitchCollect) {//record windows for device stitching; the read is aligned again in the inject pass
+    if (stitchCollect) {
         collectStitchWindows(R, LreadArg);
         nW=0;
         return;
     }
     stitchAllWindows(R, LreadArg);
 
-    if (trBest->maxScore==0) {//no window was aligned (could happen if for all windows too many reads are multiples)
+    if (trBest->maxScore==0) {
         mapMarker = MARKER_NO_GOOD_WINDOW;
         nW=0;
         return;
@@ -110,7 +107,7 @@ void ReadAlign::stitchPieces(char **R, uint64 LreadArg) {
 
 #ifndef COMPILE_FOR_LONG_READS
 bool ReadAlign::takeInjectedTranscripts()
-{// the device stitched this read; its windows were built in the collect pass, in this order
+{
     const StitchReadResult& rr=stitchInject->reads.at(stitchInjectRead);
     if (rr.status!=stitchOk) return false;
     const StitchBatch& batch=*stitchInject->batch;
@@ -123,7 +120,7 @@ bool ReadAlign::takeInjectedTranscripts()
     if (windowOf.size()<rr.windowCount) windowOf.resize(rr.windowCount);
     trBest=trInit;
     uint64 iW1=0, trNtotal=0;
-    for (unsigned k=0; k<rr.windowCount; k++) {//same steps as stitchAllWindows, minus window building
+    for (unsigned k=0; k<rr.windowCount; k++) {
         const StitchWindowResult& wr=stitchInject->windows.at(rr.windowBegin+k);
         trAll[iW1]=trArrayPointer+trNtotal;
         if (trNtotal+P.align.transcriptsPerWindowNmax >= P.align.transcriptsPerReadNmax) {
@@ -177,27 +174,27 @@ bool ReadAlign::takeInjectedTranscripts()
 
 void ReadAlign::warnTranscriptSpace()
 {
-    std::lock_guard<std::recursive_mutex> logLock(g_threadChunks.mutexLogMain);//Log.out is shared with other workers
+    std::lock_guard<std::recursive_mutex> logLock(g_threadChunks.mutexLogMain);
     P.inOut->logMain << "WARNING: not enough space allocated for transcript. Did not process all windows for read "<< readName+1 <<endl;
     P.inOut->logMain <<"   SOLUTION: increase alignTranscriptsPerReadNmax and re-run\n" << flush;
 }
 
 void ReadAlign::createWindowsFromAnchors(uint64 LreadArg)
-{// each anchor piece (maps few times) creates or extends windows at its loci
-    nW=0; //number of windows
+{
+    nW=0;
     for (uint64 iP=0; iP<nP; iP++) {
         if (PC[iP][PC_Nrep]>P.win.anchorMultimapNmax) continue;
         const uint64 aLength=PC[iP][PC_Length];
         const uint64 nHits=pieceHitCount(preparedHits, PC[iP], iP);
         for (uint64 iHit=0; iHit<nHits; iHit++) {
             const PieceHit h=pieceHit(mapGen, preparedHits, PC[iP], iP, iHit, LreadArg, revertStrand);
-            if (h.a1>=mapGen.sjGstart) {//this is sj align
+            if (h.a1>=mapGen.sjGstart) {
                 uint64 a1D, aLengthD, a1A, aLengthA, sj1;
-                if (sjAlignSplit(h.a1, aLength, mapGen, a1D, aLengthD, a1A, aLengthA, sj1)) {//align crosses the junction: add donor and acceptor pieces
+                if (sjAlignSplit(h.a1, aLength, mapGen, a1D, aLengthD, a1A, aLengthA, sj1)) {
                     if (createExtendWindowsWithAlign(a1D, h.aStr)==EXIT_createExtendWindowsWithAlign_TOO_MANY_WINDOWS) break;
                     if (createExtendWindowsWithAlign(a1A, h.aStr)==EXIT_createExtendWindowsWithAlign_TOO_MANY_WINDOWS) break;
                 };
-            } else {//this is a normal genomic read
+            } else {
                 if (createExtendWindowsWithAlign(h.a1, h.aStr)==EXIT_createExtendWindowsWithAlign_TOO_MANY_WINDOWS) break;
             };
         };
@@ -205,9 +202,9 @@ void ReadAlign::createWindowsFromAnchors(uint64 LreadArg)
 }
 
 void ReadAlign::extendWindowFlanks()
-{// extend live windows by winFlankNbins on each side, within the chromosome; reset per-window counters
+{
     for (uint64 iWin=0;iWin<nW;iWin++) {
-        if (WC[iWin][WC_gStart]<=WC[iWin][WC_gEnd]) {//otherwise the window is dead
+        if (WC[iWin][WC_gStart]<=WC[iWin][WC_gEnd]) {
             uint64 wb=WC[iWin][WC_gStart];
             for (uint64 ii=0; ii<P.win.flankNbins && wb>0 && mapGen.chrBin[(wb-1) >> P.win.binChrNbits]==WC[iWin][WC_Chr];ii++) {
                 wb--;
@@ -222,32 +219,32 @@ void ReadAlign::extendWindowFlanks()
             };
             WC[iWin][WC_gEnd] = wb;
         };
-        nWA[iWin]=0; //initialize nWA
-        WALrec[iWin]=0; //initialize rec-length
+        nWA[iWin]=0;
+        WALrec[iWin]=0;
         WlastAnchor[iWin]=(uint64) -1;
     };
 }
 
 void ReadAlign::assignAlignsToWindows(uint64 LreadArg)
-{// every piece's loci are added to the windows that contain them
+{
     for (uint64 iP=0; iP<nP; iP++) {
         const uint64 aNrep=PC[iP][PC_Nrep];
         const uint64 aFrag=PC[iP][PC_iFrag];
         const uint64 aLength=PC[iP][PC_Length];
-        const bool aAnchor=(aNrep<=P.win.anchorMultimapNmax); //this align is an anchor or not
+        const bool aAnchor=(aNrep<=P.win.anchorMultimapNmax);
 
         for (uint64 ii=0;ii<nW;ii++) nWAP[ii]=0;
 
         const uint64 nHits=pieceHitCount(preparedHits, PC[iP], iP);
         for (uint64 iHit=0; iHit<nHits; iHit++) {
             const PieceHit h=pieceHit(mapGen, preparedHits, PC[iP], iP, iHit, LreadArg, revertStrand);
-            if (h.a1>=mapGen.sjGstart) {//this is sj read
+            if (h.a1>=mapGen.sjGstart) {
                 uint64 a1D, aLengthD, a1A, aLengthA, isj1;
-                if (sjAlignSplit(h.a1, aLength, mapGen, a1D, aLengthD, a1A, aLengthA, isj1)) {//align crosses the junction
+                if (sjAlignSplit(h.a1, aLength, mapGen, a1D, aLengthD, a1A, aLengthA, isj1)) {
                     assignAlignToWindow(a1D, aLengthD, h.aStr, aNrep, aFrag, h.aRstart, aAnchor, isj1);
                     assignAlignToWindow(a1A, aLengthA, h.aStr, aNrep, aFrag, h.aRstart+aLengthD, aAnchor, isj1);
-                };//otherwise the align does not cross the junction and is skipped
-            } else {//this is a normal genomic read
+                };
+            } else {
                 assignAlignToWindow(h.a1, aLength, h.aStr, aNrep, aFrag, h.aRstart, aAnchor, (uint64) -1);
             };
         };
@@ -256,13 +253,13 @@ void ReadAlign::assignAlignsToWindows(uint64 LreadArg)
 
 #ifdef COMPILE_FOR_LONG_READS
 void ReadAlign::filterWindowsByCoverage()
-{// drop windows with low read coverage, merge aligns adjacent in read and genome space
+{
     uint64 swWinCovMax=0;
     for (uint64 iW=0;iW<nW;iW++) {
         swWinCov[iW]=0;
         if (nWA[iW]==0) continue;
         uint64 rLast=0;
-        for (uint64 ia=0; ia<nWA[iW]; ia++) {//calculate coverage from all aligns
+        for (uint64 ia=0; ia<nWA[iW]; ia++) {
             uint64 L1=WA[iW][ia][WA_Length];
             uint64 r1=WA[iW][ia][WA_rStart];
             if (r1+L1>rLast+1) {
@@ -278,7 +275,7 @@ void ReadAlign::filterWindowsByCoverage()
     };
 
     for (uint64 iW=0;iW<nW;iW++) {
-        if (swWinCov[iW]<swWinCovMax*P.win.readCoverageRelativeMin || swWinCov[iW]<P.win.readCoverageBasesMin) {//remove windows that are not good enough
+        if (swWinCov[iW]<swWinCovMax*P.win.readCoverageRelativeMin || swWinCov[iW]<P.win.readCoverageBasesMin) {
             nWA[iW]=0;
             continue;
         };
@@ -286,13 +283,12 @@ void ReadAlign::filterWindowsByCoverage()
         for (uint64 ia=1; ia<nWA[iW]; ia++) {
             if ( WA[iW][ia][WA_rStart] == (WA[iW][ia1][WA_rStart]+WA[iW][ia1][WA_Length])
               && WA[iW][ia][WA_gStart] == (WA[iW][ia1][WA_gStart]+WA[iW][ia1][WA_Length])
-              && WA[iW][ia][WA_iFrag]  ==  WA[iW][ia1][WA_iFrag]     ) {//merge
+              && WA[iW][ia][WA_iFrag]  ==  WA[iW][ia1][WA_iFrag]     ) {
                 WA[iW][ia1][WA_Length] += WA[iW][ia][WA_Length];
                 WA[iW][ia1][WA_Anchor]=max(WA[iW][ia1][WA_Anchor],WA[iW][ia][WA_Anchor]);
-                //NOTE: sjA and Nrep fields are not updated - this could cause trouble in some cases
-            } else {//do not merge
+            } else {
                 ia1++;
-                if (ia1!=ia) {//move from ia to ia1
+                if (ia1!=ia) {
                     for (uint64 ii=0; ii<WA_SIZE; ii++) WA[iW][ia1][ii]=WA[iW][ia][ii];
                 };
             };
@@ -303,7 +299,7 @@ void ReadAlign::filterWindowsByCoverage()
 #endif
 
 void ReadAlign::collectStitchWindows(char **R, uint64 LreadArg)
-{// record the read's non-empty windows for device stitching
+{
     auto& b=*stitchCollect;
     auto& rd=b.reads.back();
     rd.seqOffset=b.seq.size(); rd.Lread=LreadArg; rd.mismatchLimit=outFilterMismatchNmaxTotal;
@@ -317,14 +313,14 @@ void ReadAlign::collectStitchWindows(char **R, uint64 LreadArg)
         wd.Chr=WC[iW][WC_Chr]; wd.Str=WC[iW][WC_Str]; wd.roStr= revertStrand ? 1-wd.Str : wd.Str;
         wd.nA=nWA[iW]; wd.waOffset=b.wa.size()/WA_SIZE;
         for (uint64 ia=0;ia<nWA[iW];ia++) for (uint64 k=0;k<WA_SIZE;k++) b.wa.push_back(WA[iW][ia][k]);
-        if (WlastAnchor[iW]<nWA[iW]) b.wa[(wd.waOffset+WlastAnchor[iW])*WA_SIZE+WA_Anchor]=2; //mark the last anchor
+        if (WlastAnchor[iW]<nWA[iW]) b.wa[(wd.waOffset+WlastAnchor[iW])*WA_SIZE+WA_Anchor]=2;
         b.windows.push_back(wd);
     }
     rd.windowCount=(unsigned) (b.windows.size()-rd.windowBegin);
 }
 
 void ReadAlign::stitchAllWindows(char **R, uint64 LreadArg)
-{// generate transcripts for each window, choose the best
+{
 #ifndef COMPILE_FOR_LONG_READS
     const bool verifyCore=stitchcore::verifyEnabled();
     const StitchReadResult* injected=nullptr;
@@ -332,29 +328,29 @@ void ReadAlign::stitchAllWindows(char **R, uint64 LreadArg)
         const auto& rr=stitchInject->reads.at(stitchInjectRead);
         if (rr.status==stitchOk) injected=&rr;
     }
-    uint64 injectWindow=0; //index among non-empty windows, as collected
+    uint64 injectWindow=0;
 #endif
 
-    trBest =trInit; //initialize next/best
-    uint64 iW1=0;//index of non-empty windows
-    uint64 trNtotal=0; //total number of recorded transcripts
+    trBest =trInit;
+    uint64 iW1=0;
+    uint64 trNtotal=0;
 
     for (uint64 iW=0; iW<nW; iW++) {
-        if (nWA[iW]==0) continue; //the window does not contain any aligns because it was merged with other windows
+        if (nWA[iW]==0) continue;
 
         if (WlastAnchor[iW]<nWA[iW]) {
-            WA[ iW ][ WlastAnchor[iW] ][ WA_Anchor]=2; //mark the last anchor
+            WA[ iW ][ WlastAnchor[iW] ][ WA_Anchor]=2;
         };
 
         #ifdef STAR_CAPTURE_SEEDS
         if(auto* w=seedTrace::worker()) {++w->windows;w->windowSeeds+=nWA[iW];}
         #endif
-        for (uint64 ii=0;ii<nWA[iW];ii++) WAincl[ii]=false; //initialize mask
+        for (uint64 ii=0;ii<nWA[iW];ii++) WAincl[ii]=false;
 
-        trA=*trInit; //that one is initialized
+        trA=*trInit;
         trA.Chr = WC[iW][WC_Chr];
         trA.Str = WC[iW][WC_Str];
-        trA.roStr = revertStrand ? 1-trA.Str : trA.Str; //original strand of the read
+        trA.roStr = revertStrand ? 1-trA.Str : trA.Str;
         trA.maxScore=0;
 
         trAll[iW1]=trArrayPointer+trNtotal;
@@ -363,13 +359,13 @@ void ReadAlign::stitchAllWindows(char **R, uint64 LreadArg)
             break;
         };
         *(trAll[iW1][0])=trA;
-        nWinTr[iW1]=0; //initialize number of transcripts per window
+        nWinTr[iW1]=0;
 
     #ifdef COMPILE_FOR_LONG_READS
         (void) LreadArg;
         stitchWindowSeeds(iW, iW1, NULL, R[trA.roStr==0 ? 0:2]);
         if (P.pCh.segmentMin>0) {
-            for (uint64 ia=0;ia<nWA[iW];ia++) {//mark all seeds that overlap the best (and only for now) transcript trA
+            for (uint64 ia=0;ia<nWA[iW];ia++) {
                 if (WAincl[ia]) continue;
                 for (uint64 iex=0;iex<trA.nExons;iex++) {
                     if ( WA[iW][ia][WA_rStart] < (trA.exons[iex][EX_R]+trA.exons[iex][EX_L]) &&
@@ -384,7 +380,7 @@ void ReadAlign::stitchAllWindows(char **R, uint64 LreadArg)
             stitchWindowSeeds(iW, iW1, WAincl, R[trA.roStr==0 ? 0:2]);
         };
     #else
-        if (injected && !verifyCore) {//device results: same transcripts, in the same order
+        if (injected && !verifyCore) {
             const auto& wr=stitchInject->windows.at(injected->windowBegin+injectWindow);
             thread_local stitchcore::Tr unpacked;
             for (unsigned k=0;k<wr.count;k++) {
@@ -419,7 +415,7 @@ void ReadAlign::stitchAllWindows(char **R, uint64 LreadArg)
         iW1++;
     };
 
-    nW=iW1;//only count windows that had alignments
+    nW=iW1;
 #ifndef COMPILE_FOR_LONG_READS
     if (injected) {
         if (verifyCore) {

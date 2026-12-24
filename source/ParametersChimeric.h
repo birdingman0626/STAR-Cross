@@ -6,15 +6,15 @@
 class Parameters;
 
 class ParametersChimeric
-{//
+{
     public:
-        uint64 segmentMin, junctionOverhangMin; //min chimeric donor/acceptor length
-        uint64 segmentReadGapMax; //max read gap for stitching chimeric windows
-        int scoreMin,scoreDropMax,scoreSeparation, scoreJunctionNonGTAG; //min chimeric score
+        uint64 segmentMin, junctionOverhangMin;
+        uint64 segmentReadGapMax;
+        int scoreMin,scoreDropMax,scoreSeparation, scoreJunctionNonGTAG;
         uint64 mainSegmentMultNmax;
 
         uint64 multimapScoreRange, multimapNmax, nonchimScoreDropMin;
-        bool legacyScoring; //use upstream 2.7.11b chimeric overlap/exon-selection algorithm
+        bool legacyScoring;
 
         std::vector<int> outJunctionFormat;
 

@@ -39,7 +39,6 @@ TEST_CASE("CellRanger4 clipping preserves scalar overlap scores and endpoints") 
     for(int iteration=0;iteration<1000;++iteration) {
         std::string sequence(iteration%110,'A');
         for(char& c:sequence) c="ACGTNX"[random()%6];
-        // Include genuine adapter-rich reads, not only low-score negatives.
         if(iteration%3==0) sequence="AAGCAGTGGTATCAACGCAGAGTACATGGG"+sequence;
         clip.fillOneSeq(0,sequence.data(),sequence.size());
         clip.align(query.data(),query.size(),1);
@@ -91,9 +90,9 @@ TEST_CASE("CellRanger4 clipping aligns all 64 database sequences independently")
     std::mt19937 random(2026);
     for(int round=0;round<40;++round) {
         std::vector<uint8> query(1+random()%60);
-        for(auto& b:query) b=random()%6; // includes N (4) and an out-of-range code
+        for(auto& b:query) b=random()%6;
         std::vector<std::string> reads(clip.dbN);
-        int used=1+random()%clip.dbN; // partial batches leave stale lanes behind
+        int used=1+random()%clip.dbN;
         for(int i=0;i<used;++i) {
             reads[i]=randomRead(random,120);
             clip.fillOneSeq(i,reads[i].data(),reads[i].size());

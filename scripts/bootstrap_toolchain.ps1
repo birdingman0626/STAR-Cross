@@ -10,7 +10,6 @@ param(
 $ErrorActionPreference = "Stop"
 $ToolchainDir = (Resolve-Path -LiteralPath $ToolchainDir -ErrorAction SilentlyContinue) ?? (New-Item -ItemType Directory -Path $ToolchainDir -Force).FullName
 
-# Tool versions — update these to upgrade
 $CMakeVersion = "4.0.3"
 $NinjaVersion = "1.12.1"
 $LLVMVersion  = "20.1.7"
@@ -32,7 +31,7 @@ function Download-AndExtract {
         [string]$Archive,
         [string]$DestDir,
         [string]$CheckExe,
-        [string]$ExtractNested  # if archive contains a top-level folder to flatten
+        [string]$ExtractNested
     )
 
     if ((Test-Path $CheckExe) -and -not $ForceRefresh) {
@@ -56,7 +55,6 @@ function Download-AndExtract {
 
     Write-Host "[EXTRACT] $Name..."
     if ($Archive -like "*.tar.xz") {
-        # Use Git Bash's tar+xz for .tar.xz
         $bashTar = "cd '$($CacheDir -replace '\\','/')' && xz -d -k -f '$Archive' && tar xf '$($Archive -replace '\.xz$','')' && rm -f '$($Archive -replace '\.xz$','')'"
         bash -c $bashTar
         if ($LASTEXITCODE -ne 0) { throw "Failed to extract $Name" }
@@ -64,7 +62,6 @@ function Download-AndExtract {
         Expand-Archive -Path $archivePath -DestinationPath (Join-Path $CacheDir "extract-tmp") -Force
     }
 
-    # Move contents to destination
     if ($ExtractNested) {
         $srcDir = Join-Path $CacheDir $ExtractNested
         if (Test-Path $srcDir) {
@@ -91,7 +88,6 @@ Write-Host "=== STAR Toolchain Bootstrap ==="
 Write-Host "Toolchain directory: $ToolchainDir"
 Write-Host ""
 
-# CMake
 Download-AndExtract `
     -Name "CMake $CMakeVersion" `
     -Url $CMakeUrl `
@@ -99,7 +95,6 @@ Download-AndExtract `
     -DestDir (Join-Path $ToolchainDir "cmake") `
     -CheckExe (Join-Path $ToolchainDir "cmake\bin\cmake.exe")
 
-# Ninja
 Download-AndExtract `
     -Name "Ninja $NinjaVersion" `
     -Url $NinjaUrl `
@@ -107,7 +102,6 @@ Download-AndExtract `
     -DestDir (Join-Path $ToolchainDir "ninja") `
     -CheckExe (Join-Path $ToolchainDir "ninja\ninja.exe")
 
-# LLVM/Clang
 Download-AndExtract `
     -Name "LLVM $LLVMVersion" `
     -Url $LLVMUrl `
@@ -116,7 +110,6 @@ Download-AndExtract `
     -CheckExe (Join-Path $ToolchainDir "llvm\bin\clang-cl.exe") `
     -ExtractNested "clang+llvm-${LLVMVersion}-x86_64-pc-windows-msvc"
 
-# Verification
 Write-Host ""
 Write-Host "=== Verification ==="
 $cmakeExe = Join-Path $ToolchainDir "cmake\bin\cmake.exe"

@@ -19,9 +19,8 @@ public:
 };
 
 class ParametersClip
-{//
+{
 public:
-    //bool yes; //trimming is performed
 
     std::vector<std::string> adapterType;
     

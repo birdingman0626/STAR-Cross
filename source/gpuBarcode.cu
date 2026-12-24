@@ -10,7 +10,6 @@ namespace {
 using Clock=std::chrono::steady_clock;
 void checked(cudaError_t e) {if(e!=cudaSuccess) throw std::runtime_error(std::string("GPU barcode: ")+cudaGetErrorString(e));}
 
-// binarySearchExact from serviceFuns.cpp, step for step.
 __device__ long long searchExact(unsigned long long x,const unsigned long long* X,long long N) {
     if(x>X[N-1] || x<X[0]) return -1;
     int i1=0, i2=int(N-1);
@@ -59,7 +58,7 @@ struct Slot {
         const size_t want=n+n/4+256;
         checked(cudaHostAlloc(&hostKeys,want*8,cudaHostAllocDefault));
         checked(cudaHostAlloc(&hostOut,want*16,cudaHostAllocDefault));
-        checked(cudaMalloc(&dev,want*24)); // keys, exact, mask
+        checked(cudaMalloc(&dev,want*24));
         capacity=want;
     }
 };

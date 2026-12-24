@@ -4,19 +4,13 @@ Parameters::Parameters(InOutStreams& borrowedStreams) : inOut(&borrowedStreams) 
     registerParameters();
 }
 
-// All parArray.push_back registrations extracted from Parameters::Parameters().
-// Call order matches the original constructor exactly to preserve registration order.
 void Parameters::registerParameters() {
-    //versions
     parArray.push_back(new ParameterInfoScalar <string> (-1, -1, "versionGenome", &versionGenome));
 
-    //parameters
     parArray.push_back(new ParameterInfoVector <string> (-1, 2, "parametersFiles", &parametersFiles));
 
-    //system
     parArray.push_back(new ParameterInfoScalar <string> (-1, -1, "sysShell", &sysShell));
 
-    //run
     parArray.push_back(new ParameterInfoVector <string> (-1, -1, "runMode", &runModeIn));
     parArray.push_back(new ParameterInfoScalar <int> (-1, -1, "runThreadN", &runThreadN));
     parArray.push_back(new ParameterInfoScalar <string> (-1, -1, "runDirPerm", &runDirPermIn));
@@ -26,12 +20,10 @@ void Parameters::registerParameters() {
     parArray.push_back(new ParameterInfoScalar <string> (-1, -1, "seedSearchBackend", &seed.searchBackend));
     parArray.push_back(new ParameterInfoScalar <uint64> (-1, -1, "seedBatchSize", &seed.batchSize));
 
-    //webui
     parArray.push_back(new ParameterInfoScalar <string> (-1, -1, "webuiHost",    &webui.host));
     parArray.push_back(new ParameterInfoScalar <int>    (-1, -1, "webuiPort",    &webui.port));
     parArray.push_back(new ParameterInfoScalar <string> (-1, -1, "webuiMetrics", &webui.metricsIn));
 
-    //genome
     parArray.push_back(new ParameterInfoScalar <string> (-1, -1, "genomeType", &pGe.gTypeString));
     parArray.push_back(new ParameterInfoScalar <string> (-1, -1, "genomeDir", &pGe.gDir));
     parArray.push_back(new ParameterInfoScalar <string> (-1, -1, "genomeLoad", &pGe.gLoad));
@@ -42,13 +34,11 @@ void Parameters::registerParameters() {
     parArray.push_back(new ParameterInfoScalar <uint64> (-1, -1, "genomeSAsparseD", &pGe.gSAsparseD));
     parArray.push_back(new ParameterInfoScalar <uint64> (-1, -1, "genomeSuffixLengthMax", &pGe.gSuffixLengthMax));
     parArray.push_back(new ParameterInfoVector <uint64> (-1, -1, "genomeFileSizes", &pGe.gFileSizes));
-    //parArray.push_back(new ParameterInfoScalar <string> (-1, -1, "genomeConsensusFile", &pGe.gConsensusFile)); DEPRECATED
     parArray.push_back(new ParameterInfoScalar <string> (-1, -1, "genomeTransformType", &pGe.transform.typeString));
     parArray.push_back(new ParameterInfoScalar <string> (-1, -1, "genomeTransformVCF", &pGe.transform.vcfFile));
     parArray.push_back(new ParameterInfoVector <string> (-1, -1, "genomeTransformOutput", &pGe.transform.output));
     parArray.push_back(new ParameterInfoVector <string> (-1, -1, "genomeChrSetMitochondrial", &pGe.chrSet.mitoStrings));
 
-    //read
     parArray.push_back(new ParameterInfoVector <string> (-1, -1, "readFilesType", &readFiles.type));
     parArray.push_back(new ParameterInfoVector <string> (-1, -1, "readFilesIn", &readFiles.in));
     parArray.push_back(new ParameterInfoScalar <string> (-1, -1, "readFilesPrefix", &readFiles.prefix));
@@ -62,14 +52,11 @@ void Parameters::registerParameters() {
     parArray.push_back(new ParameterInfoVector <string> (-1, -1, "readFilesSAMattrKeep", &readFiles.samAttrKeepIn));
 
 
-    //input from BAM
     parArray.push_back(new ParameterInfoScalar <string> (-1, -1, "inputBAMfile", &inputBAMfile));
 
-    //BAM processing
     parArray.push_back(new ParameterInfoScalar <string> (-1, -1, "bamRemoveDuplicatesType", &removeDuplicates.mode));
     parArray.push_back(new ParameterInfoScalar <uint64>   (-1, -1, "bamRemoveDuplicatesMate2basesN", &removeDuplicates.mate2basesN));
 
-    //limits
     parArray.push_back(new ParameterInfoScalar <uint64>   (-1, -1, "limitGenomeGenerateRAM", &limit.genomeGenerateRAM));
     parArray.push_back(new ParameterInfoVector <uint64>   (-1, -1, "limitIObufferSize", &limit.IObufferSize));
     parArray.push_back(new ParameterInfoScalar <uint64>   (-1, -1, "limitOutSAMoneReadBytes", &limit.outSAMoneReadBytes));
@@ -79,7 +66,6 @@ void Parameters::registerParameters() {
     parArray.push_back(new ParameterInfoScalar <uint64>   (-1, -1, "limitSjdbInsertNsj", &limit.sjdbInsertNsj));
     parArray.push_back(new ParameterInfoScalar <uint64>   (-1, -1, "limitNreadsSoft", &limit.nreadsSoft));
 
-    //output
     parArray.push_back(new ParameterInfoScalar <string>     (-1, 2, "outFileNamePrefix", &outFileNamePrefix));
     parArray.push_back(new ParameterInfoScalar <string>     (-1, 2, "outTmpDir", &outTmpDir));
     parArray.push_back(new ParameterInfoScalar <string>     (-1, 2, "outTmpKeep", &outTmpKeep));
@@ -88,7 +74,6 @@ void Parameters::registerParameters() {
     parArray.push_back(new ParameterInfoScalar <int>        (-1, -1, "outQSconversionAdd", &outQSconversionAdd));
     parArray.push_back(new ParameterInfoScalar <string>     (-1, -1, "outMultimapperOrder", &outMultimapperOrder.mode));
 
-    //outSAM
     parArray.push_back(new ParameterInfoVector <string>     (-1, -1, "outSAMtype", &outSAMtype));
     parArray.push_back(new ParameterInfoScalar <string>     (-1, -1, "outSAMmode", &outSAMmode));
     parArray.push_back(new ParameterInfoScalar <string>     (-1, -1, "outSAMstrandField", &outSAMstrandField.in));
@@ -113,10 +98,8 @@ void Parameters::registerParameters() {
     parArray.push_back(new ParameterInfoScalar <uint64>     (-1, -1, "outSAMattrIHstart", &outSAMattrIHstart));
     parArray.push_back(new ParameterInfoScalar <int>        (-1, -1, "outSAMtlen", &outSAMtlen));
 
-    //outSJ
     parArray.push_back(new ParameterInfoVector <string>     (-1, -1, "outSJtype", &outSJ.type));
 
-    //output SJ filtering
     parArray.push_back(new ParameterInfoScalar <string>  (-1, -1, "outSJfilterReads", &outSJfilter.reads));
     parArray.push_back(new ParameterInfoVector <int32>   (-1, -1, "outSJfilterCountUniqueMin", &outSJfilter.countUniqueMin));
     parArray.push_back(new ParameterInfoVector <int32>   (-1, -1, "outSJfilterCountTotalMin", &outSJfilter.countTotalMin));
@@ -124,13 +107,11 @@ void Parameters::registerParameters() {
     parArray.push_back(new ParameterInfoVector <int32>   (-1, -1, "outSJfilterDistToOtherSJmin", &outSJfilter.distToOtherSJmin));
     parArray.push_back(new ParameterInfoVector <int32>   (-1, -1, "outSJfilterIntronMaxVsReadN", &outSJfilter.intronMaxVsReadN));
 
-    //output wiggle
     parArray.push_back(new ParameterInfoVector <string>   (-1, -1, "outWigType", &outWigType));
     parArray.push_back(new ParameterInfoVector <string>   (-1, -1, "outWigStrand", &outWigStrand));
     parArray.push_back(new ParameterInfoScalar <string>   (-1, -1, "outWigReferencesPrefix", &outWigReferencesPrefix));
     parArray.push_back(new ParameterInfoVector <string>   (-1, -1, "outWigNorm", &outWigNorm));
 
-    //output filtering
     parArray.push_back(new ParameterInfoScalar <string>   (-1, -1, "outFilterType", &outFilterType) );
 
     parArray.push_back(new ParameterInfoScalar <uint64>     (-1, -1, "outFilterMultimapNmax", &alignFilter.multimapMax));
@@ -148,7 +129,6 @@ void Parameters::registerParameters() {
     parArray.push_back(new ParameterInfoScalar <string>   (-1, -1, "outFilterIntronMotifs", &outFilterIntronMotifs));
     parArray.push_back(new ParameterInfoScalar <string>   (-1, -1, "outFilterIntronStrands", &outFilterIntronStrands));
 
-    //clipping
     parArray.push_back(new ParameterInfoVector <string> (-1, -1, "clipAdapterType", &pClip.adapterType));
     parArray.push_back(new ParameterInfoVector <uint32>   (-1, -1, "clip5pNbases", &pClip.in[0].N));
     parArray.push_back(new ParameterInfoVector <uint32>   (-1, -1, "clip3pNbases", &pClip.in[1].N));
@@ -159,7 +139,6 @@ void Parameters::registerParameters() {
     parArray.push_back(new ParameterInfoVector <double> (-1, -1, "clip5pAdapterMMp", &pClip.in[0].adMMp));
     parArray.push_back(new ParameterInfoVector <double> (-1, -1, "clip3pAdapterMMp", &pClip.in[1].adMMp));
 
-    //binning, anchors, windows
     parArray.push_back(new ParameterInfoScalar <uint64>   (-1, -1, "winBinNbits", &win.binNbits));
     parArray.push_back(new ParameterInfoScalar <uint64>   (-1, -1, "winAnchorDistNbins", &win.anchorDistNbins));
     parArray.push_back(new ParameterInfoScalar <uint64>   (-1, -1, "winFlankNbins", &win.flankNbins));
@@ -167,7 +146,6 @@ void Parameters::registerParameters() {
     parArray.push_back(new ParameterInfoScalar <double>   (-1, -1, "winReadCoverageRelativeMin", &win.readCoverageRelativeMin));
     parArray.push_back(new ParameterInfoScalar <uint64>   (-1, -1, "winReadCoverageBasesMin", &win.readCoverageBasesMin));
 
-    //scoring
     parArray.push_back(new ParameterInfoScalar <intScore>   (-1, -1, "scoreGap", &score.gap));
     parArray.push_back(new ParameterInfoScalar <intScore>   (-1, -1, "scoreGapNoncan", &score.gapNoncan));
     parArray.push_back(new ParameterInfoScalar <intScore>   (-1, -1, "scoreGapGCAG", &score.gapGCAG));
@@ -180,7 +158,6 @@ void Parameters::registerParameters() {
     parArray.push_back(new ParameterInfoScalar <intScore>   (-1, -1, "scoreInsOpen", &score.insOpen));
     parArray.push_back(new ParameterInfoScalar <intScore>   (-1, -1, "scoreInsBase", &score.insBase));
 
-    //alignment
     parArray.push_back(new ParameterInfoScalar <uint64>       (-1, -1, "seedSearchLmax", &seed.searchLmax));
     parArray.push_back(new ParameterInfoScalar <uint64>       (-1, -1, "seedSearchStartLmax", &seed.searchStartLmax));
     parArray.push_back(new ParameterInfoScalar <double>     (-1, -1, "seedSearchStartLmaxOverLread", &seed.searchStartLmaxOverLread));
@@ -211,11 +188,9 @@ void Parameters::registerParameters() {
     parArray.push_back(new ParameterInfoVector <string>     (-1, -1, "alignEndsProtrude", &align.endsProtrude.in));
     parArray.push_back(new ParameterInfoScalar <string>     (-1, -1, "alignInsertionFlush", &align.insertionFlush.in));
 
-    //peOverlap
     parArray.push_back(new ParameterInfoScalar <uint64>       (-1, -1, "peOverlapNbasesMin", &peOverlap.NbasesMin));
     parArray.push_back(new ParameterInfoScalar <double>     (-1, -1, "peOverlapMMp", &peOverlap.MMp));
 
-    //chimeric
     parArray.push_back(new ParameterInfoScalar <uint64>       (-1, -1, "chimSegmentMin", &pCh.segmentMin));
     parArray.push_back(new ParameterInfoScalar <int>        (-1, -1, "chimScoreMin", &pCh.scoreMin));
     parArray.push_back(new ParameterInfoScalar <int>        (-1, -1, "chimScoreDropMax", &pCh.scoreDropMax));
@@ -231,7 +206,6 @@ void Parameters::registerParameters() {
     parArray.push_back(new ParameterInfoScalar <uint64>       (-1, -1, "chimNonchimScoreDropMin", &pCh.nonchimScoreDropMin));
     parArray.push_back(new ParameterInfoVector <int>        (-1, -1, "chimOutJunctionFormat", &pCh.outJunctionFormat));
 
-    //sjdb
     parArray.push_back(new ParameterInfoVector <string> (-1, -1, "sjdbFileChrStartEnd", &pGe.sjdbFileChrStartEnd));
     parArray.push_back(new ParameterInfoScalar <string> (-1, -1, "sjdbGTFfile", &pGe.sjdbGTFfile));
     parArray.push_back(new ParameterInfoScalar <string> (-1, -1, "sjdbGTFchrPrefix", &pGe.sjdbGTFchrPrefix));
@@ -247,24 +221,19 @@ void Parameters::registerParameters() {
     parArray.push_back(new ParameterInfoScalar <int>    (-1, -1, "sjdbScore", &pGe.sjdbScore));
     parArray.push_back(new ParameterInfoScalar <string> (-1, -1, "sjdbInsertSave", &pGe.sjdbInsertSave));
 
-    //variation
     parArray.push_back(new ParameterInfoScalar <string> (-1, -1, "varVCFfile", &var.vcfFile));
 
-    //WASP
     parArray.push_back(new ParameterInfoScalar <string> (-1, -1, "waspOutputMode", &wasp.outputMode));
 
-    //quant
     parArray.push_back(new ParameterInfoVector <string> (-1, -1, "quantMode", &quant.mode));
     parArray.push_back(new ParameterInfoScalar <int>     (-1, -1, "quantTranscriptomeBAMcompression", &quant.trSAM.bamCompression));
     parArray.push_back(new ParameterInfoScalar <string>     (-1, -1, "quantTranscriptomeSAMoutput", &quant.trSAM.output));
     parArray.push_back(new ParameterInfoScalar <string>     (-1, -1, "quantTranscriptomeBAMprimary", &quant.trSAM.bamPrimary));
 
-    //2-pass
     parArray.push_back(new ParameterInfoScalar <uint64>   (-1, -1, "twopass1readsN", &twoPass.pass1readsN));
     twoPass.pass1readsN_par=parArray.size()-1;
     parArray.push_back(new ParameterInfoScalar <string>   (-1, -1, "twopassMode", &twoPass.mode));
 
-    //solo
     parArray.push_back(new ParameterInfoScalar <string>   (-1, -1, "soloType", &pSolo.typeStr));
     parArray.push_back(new ParameterInfoScalar <uint32>   (-1, -1, "soloCBstart", &pSolo.cbS));
     parArray.push_back(new ParameterInfoScalar <uint32>   (-1, -1, "soloUMIstart", &pSolo.umiS));

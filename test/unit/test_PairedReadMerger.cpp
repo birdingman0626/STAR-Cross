@@ -5,7 +5,6 @@
 #include <stdexcept>
 using namespace std;
 namespace {
-// Frozen pre-extraction algorithm, independent of the component under test.
 PairedReadMergeResult legacy(std::vector<char>& bases, uint64 l0, uint64 l1, uint64 minimum, double mismatch) {
     uint64 s1=localSearchNisMM(bases.data(),l0,bases.data()+l0+1,l1,mismatch);
     uint64 s0=localSearchNisMM(bases.data()+l0+1,l1,bases.data(),l0,mismatch);
@@ -47,7 +46,6 @@ TEST_CASE("Paired merger matches legacy buffer bytes and overlap decisions") {
 }
 
 TEST_CASE("Paired merger rejects insufficient scratch before mutation") {
-    // Mate 0 is the suffix of mate 1: the reverse-direction branch needs scratch.
     std::vector<char> bases{2,3,5,0,1,2,3};
     const auto saved=bases;
     CHECK_THROWS_AS(mergePairedRead(bases.data(),bases.size(),2,4,2,0),std::invalid_argument);

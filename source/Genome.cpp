@@ -29,9 +29,9 @@ Genome::Genome (Parameters &P, ParametersGenome &pGe): shmStart(NULL), P(P), pGe
     stat(pGe.gDir.c_str(), &stbuf);
     shmKey=stbuf.st_ino;
 #endif
-    genomeOut.g=this;//will change if genomeOut is different from genomeMain
+    genomeOut.g=this;
     genomeOut.convYes=false;
-    sjdbOverhang = pGe.sjdbOverhang; //will be re-defined later if another value was used for the generated genome
+    sjdbOverhang = pGe.sjdbOverhang;
     sjdbLength = pGe.sjdbOverhang==0 ? 0 : pGe.sjdbOverhang*2+1;
 };
 
@@ -62,9 +62,9 @@ void Genome::releaseSharedMemory() {
     shmStart=nullptr;
 }
 
-void Genome::freeMemory(){//free big chunks of memory used by genome and suffix array
+void Genome::freeMemory(){
 
-    if (pGe.gLoad=="NoSharedMemory") {//can deallocate only for non-shared memory
+    if (pGe.gLoad=="NoSharedMemory") {
         sequenceStorage.reset();
         G=G1=nullptr;
         SA.deallocateArray();
@@ -169,10 +169,10 @@ void Genome::HandleSharedMemoryException(const SharedMemoryException & exc, uint
 
     try
     {
-        releaseSharedMemory(); // a failed attach is not authority to remove another job's data
+        releaseSharedMemory();
     }
     catch(const std::exception& error)
-    {// report it with the original failure, which stays the exit reason
+    {
         errOut << "Releasing the shared memory also failed: " << error.what() << endl;
     }
     catch(...)
@@ -181,9 +181,7 @@ void Genome::HandleSharedMemoryException(const SharedMemoryException & exc, uint
     exitWithError(errOut.str(),std::cerr, P.inOut->logMain, exitCode, P);
 };
 
-//////////////////////////////////////////////////////////////////////////////////////////
-// One number per line of a chromosome table; STAR read them with >> unchecked, so a non-number or a
-// missing line loaded as 0 or garbage and mapped, or crashed.
+// Unchecked >> would load a malformed or missing number as 0 or garbage: it must be fatal.
 static void readChrTable(Parameters &P, std::ifstream &in, const std::string &file, std::vector<uint64> &values, uint64 n) {
     for (uint64 ii=0; ii<n; ii++) {
         if (!(in >> values[ii])) {
@@ -196,9 +194,8 @@ static void readChrTable(Parameters &P, std::ifstream &in, const std::string &fi
     };
 }
 
-void Genome::chrInfoLoad() {//find chrStart,Length,nChr from Genome G
+void Genome::chrInfoLoad() {
 
-    //load chr names
     ifstream chrStreamIn ( (pGe.gDir+"/chrName.txt").c_str() );
     if (chrStreamIn.fail()) {
         ostringstream errOut;
@@ -223,7 +220,6 @@ void Genome::chrInfoLoad() {//find chrStart,Length,nChr from Genome G
     chrStart.resize(nChrReal+1);
     chrLength.resize(nChrReal);
 
-    //load chr lengths
     chrStreamIn.open( (pGe.gDir+"/chrLength.txt").c_str() );
     if (chrStreamIn.fail()) {
         ostringstream errOut;
@@ -235,7 +231,6 @@ void Genome::chrInfoLoad() {//find chrStart,Length,nChr from Genome G
     readChrTable(P, chrStreamIn, pGe.gDir+"/chrLength.txt", chrLength, nChrReal);
     chrStreamIn.close();
 
-    //load chr starts
     chrStreamIn.open( (pGe.gDir+"/chrStart.txt").c_str() );
     if (chrStreamIn.fail()) {
         ostringstream errOut;
@@ -247,13 +242,11 @@ void Genome::chrInfoLoad() {//find chrStart,Length,nChr from Genome G
     readChrTable(P, chrStreamIn, pGe.gDir+"/chrStart.txt", chrStart, nChrReal+1);
     chrStreamIn.close();
 
-    //log
     for (uint64 ii=0; ii<nChrReal;ii++) {
         P.inOut->logMain << ii+1 <<"\t"<< chrName[ii] <<"\t"<<chrLength[ii]<<"\t"<<chrStart[ii]<<"\n"<<flush;
         chrNameIndex[chrName[ii]]=ii;
     };
 
-    //chr sets
     for (auto &cm: pGe.chrSet.mitoStrings) {
         uint64 ind1 = std::find(chrName.begin(), chrName.end(), cm) - chrName.begin();
         pGe.chrSet.mito.insert(ind1);
@@ -261,7 +254,6 @@ void Genome::chrInfoLoad() {//find chrStart,Length,nChr from Genome G
 
 };
 
-//////////////////////////////////////////////////////////
 void Genome::chrBinFill() {
     chrBinN = chrStart[nChrReal]/genomeChrBinNbases+1;
     chromosomeBinStorage.emplace_back(makeUninitArray<uint64>(chrBinN));
@@ -272,7 +264,6 @@ void Genome::chrBinFill() {
     };
 };
 
-//////////////////////////////////////////////////////////
 void Genome::initializeVariation(bool enabled) {
     variationStorage.reset(new Variation(P, chrStart, chrNameIndex, enabled));
     Var = variationStorage.get();
@@ -284,7 +275,6 @@ void Genome::allocateSAindexStarts(uint64 count) {
 }
 
 void Genome::allocateJunctionAnnotations(uint64 count) {
-    // Retain prior tables while insertion-time snapshots still borrow them.
     auto storage = std::make_unique<JunctionStorage>();
     storage->start=makeUninitArray<uint64>(count);
     storage->end=makeUninitArray<uint64>(count);
@@ -307,9 +297,9 @@ void Genome::allocateJunctionCoordinates(uint64 count) {
 
 std::unique_ptr<char[]> Genome::genomeSequenceAllocate(uint64 nGenomeIn, uint64 &nG1allocOut, char*& Gout, char*& G1out)
 {
-    nG1allocOut=(nGenomeIn + 100)*2; //extra 100 bytes at the beginning, just in case
+    nG1allocOut=(nGenomeIn + 100)*2;
     
-    if (P.limit.genomeGenerateRAM < (nG1allocOut+nG1allocOut/3)) {//allocate nG1alloc/3 for SA generation
+    if (P.limit.genomeGenerateRAM < (nG1allocOut+nG1allocOut/3)) {
         ostringstream errOut;
         errOut <<"EXITING because of FATAL PARAMETER ERROR: limitGenomeGenerateRAM="<< (P.limit.genomeGenerateRAM) <<"is too small for your genome\n";
         errOut <<"SOLUTION: please specify --limitGenomeGenerateRAM not less than "<< nG1allocOut+nG1allocOut/3 <<" and make that much RAM available \n";
@@ -320,6 +310,6 @@ std::unique_ptr<char[]> Genome::genomeSequenceAllocate(uint64 nGenomeIn, uint64 
     G1out=storage.get();
     Gout=G1out+100;
 
-    memset(G1out,GENOME_spacingChar,nG1allocOut);//initialize to K-1 all bytes
+    memset(G1out,GENOME_spacingChar,nG1allocOut);
     return storage;
 };

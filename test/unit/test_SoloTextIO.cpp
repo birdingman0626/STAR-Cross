@@ -28,7 +28,6 @@ TEST_CASE("SoloTextIO - appendNumber formats integers like operator<<") {
     checkFormat<size_t>(42);
 }
 
-// Reads the same tokens with >> and with the helpers, comparing value and stream state after each.
 template<class T> static void checkParse(const std::string& text, int tokens) {
     std::istringstream a(text), b(text);
     for (int i = 0; i < tokens; ++i) {
@@ -44,13 +43,13 @@ template<class T> static void checkParse(const std::string& text, int tokens) {
 
 TEST_CASE("SoloTextIO - readNumber matches operator>> values and stream state") {
     checkParse<uint64_t>("12 0 18446744073709551615\n", 4);
-    checkParse<uint32_t>("-1 4294967295 7", 4);              // "-1" wraps to the maximum, as with >>
+    checkParse<uint32_t>("-1 4294967295 7", 4);
     checkParse<int32_t>("-1 0 2147483647 -2147483648\n\n", 5);
     checkParse<int64_t>("  \t\r\n-42\n", 2);
-    checkParse<uint32_t>("5 x 6", 3);                         // a non-number sets failbit
+    checkParse<uint32_t>("5 x 6", 3);
     checkParse<int32_t>("", 1);
     checkParse<int32_t>("-", 1);
-    checkParse<uint64_t>("99", 2);                            // number ending the file sets eofbit
+    checkParse<uint64_t>("99", 2);
 }
 
 TEST_CASE("SoloTextIO - readChar matches operator>> into char") {
@@ -71,7 +70,6 @@ TEST_CASE("SoloTextIO - readChar matches operator>> into char") {
 }
 
 TEST_CASE("SoloTextIO - mixes with ignore on the same stream, like a Solo record file") {
-    // umi iread flag feature cbmatch cb ; second line is skipped with ignore
     std::istringstream in("100 0 3 -1 0 77\n200 1 3 5 0 78\n300 2 1 9 2 11 F 12 :\n");
     uint64_t umi, iread; uint32_t flag, feature; int32_t cbmatch; int64_t cb;
     REQUIRE(readNumber(in, umi));

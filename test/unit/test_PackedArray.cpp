@@ -34,12 +34,10 @@ TEST_CASE("PackedArray frees allocation base rather than a rebound view") {
     CHECK(external[0] == 7);
 }
 
-// Compute the value mask for a given bit-width (bitRecMask is private in PackedArray).
 static uint64 makeMask(uint64 wordLen) {
     return wordLen >= 64 ? ~(uint64)0 : ((uint64)1 << wordLen) - 1;
 }
 
-// Helper: allocate a PackedArray with given bit-width and length, write values, read back.
 static void roundtrip(uint64 wordLen, uint64 length, uint64 value) {
     uint64 mask = makeMask(wordLen);
     PackedArray pa;
@@ -69,7 +67,7 @@ TEST_CASE("PackedArray - 5-bit words round-trip (typical suffix array use)") {
     pa.defineBits(5, 100);
     pa.allocateArray();
     for (uint64 i = 0; i < 100; i++)
-        pa.writePacked(i, i % 32); // 5-bit max = 31
+        pa.writePacked(i, i % 32);
     for (uint64 i = 0; i < 100; i++)
         CHECK(pa[i] == i % 32);
     pa.deallocateArray();
@@ -94,10 +92,9 @@ TEST_CASE("PackedArray - 21-bit words round-trip (genome SA typical)") {
 }
 
 TEST_CASE("PackedArray - sequential writes do not corrupt adjacent words") {
-    // Write ascending values, verify no cross-contamination
     const uint64 bits = 7;
     const uint64 len  = 200;
-    const uint64 mask = (1u << bits) - 1; // 0x7F
+    const uint64 mask = (1u << bits) - 1;
     PackedArray pa;
     pa.defineBits(bits, len);
     pa.allocateArray();
@@ -114,7 +111,7 @@ TEST_CASE("PackedArray - overwrite same index does not corrupt neighbors") {
     pa.allocateArray();
     for (uint64 i = 0; i < 10; i++)
         pa.writePacked(i, 0xAA);
-    pa.writePacked(5, 0x55); // overwrite middle
+    pa.writePacked(5, 0x55);
     for (uint64 i = 0; i < 10; i++) {
         if (i == 5) CHECK(pa[i] == 0x55);
         else        CHECK(pa[i] == 0xAA);
@@ -126,7 +123,6 @@ TEST_CASE("PackedArray - pointArray uses external buffer") {
     const uint64 bits = 8, len = 4;
     PackedArray pa;
     pa.defineBits(bits, len);
-    // Allocate enough bytes manually
     char buf[64] = {};
     pa.pointArray(buf);
     pa.writePacked(0, 0x12);
@@ -137,8 +133,7 @@ TEST_CASE("PackedArray - pointArray uses external buffer") {
     CHECK(pa[1] == 0x34);
     CHECK(pa[2] == 0x56);
     CHECK(pa[3] == 0x78);
-    // pointArray must not call new[] so deallocateArray should be a no-op
-    pa.deallocateArray(); // must not free buf
+    pa.deallocateArray();
 }
 
 TEST_CASE("PackedArray - deallocateArray is idempotent") {
@@ -146,7 +141,7 @@ TEST_CASE("PackedArray - deallocateArray is idempotent") {
     pa.defineBits(8, 10);
     pa.allocateArray();
     pa.deallocateArray();
-    pa.deallocateArray(); // second call must not crash or double-free
+    pa.deallocateArray();
 }
 
 TEST_CASE("PackedArray rejects invalid dimensions before allocating") {

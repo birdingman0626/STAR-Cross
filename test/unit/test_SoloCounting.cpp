@@ -7,7 +7,7 @@
 #include <numeric>
 
 TEST_CASE("Directional UMI graph reaches singleton bridges in every input order") {
-    std::array<uint32_t,3> order{0,1,4}; // AA is the bridge between AC and CA.
+    std::array<uint32_t,3> order{0,1,4};
     do {
         uint32_t records[9];
         for (size_t i=0;i<3;++i) {records[3*i]=order[i];records[3*i+1]=1;}

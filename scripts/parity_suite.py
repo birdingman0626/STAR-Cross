@@ -186,8 +186,6 @@ TABLES = ["SJ.out.tab", "ReadsPerGene.out.tab", "Chimeric.out.junction"]
 RUN_SKIP = {"Log.out", "Log.progress.out", "Log.std.out", "run.json", "stdout.txt"}
 
 
-# ---------------------------------------------------------------- fetch
-
 def say(*args):
     print(*args, flush=True)
 
@@ -243,7 +241,7 @@ def download_prefix(url, dest, nbytes=None, attempts=8):
                                                    "Range": f"bytes={have}-{end}"})
         try:
             with urllib.request.urlopen(req, timeout=300) as resp, open(dest, "ab") as out:
-                if resp.status == 200 and have:  # server ignored Range: skip what we have
+                if resp.status == 200 and have:
                     resp.read(have)
                 if nbytes is None:
                     total = resp.headers.get("Content-Range", "").rpartition("/")[2]
@@ -258,7 +256,7 @@ def download_prefix(url, dest, nbytes=None, attempts=8):
             if nbytes is None:
                 return
         except urllib.error.HTTPError as e:
-            if e.code == 416 and nbytes is None:  # nothing left to fetch
+            if e.code == 416 and nbytes is None:
                 return
             failures += 1
         except OSError as e:
@@ -415,8 +413,6 @@ def fetch(args):
         sys.exit(1)
 
 
-# ---------------------------------------------------------------- index / run
-
 def run_logged(argv, workdir, record):
     """Run argv, write stdout+stderr to workdir/stdout.txt and a JSON record with exit code,
     wall time and peak RSS (Unix only). Skip when the record shows the same argv succeeded."""
@@ -479,8 +475,6 @@ def run(args):
             say(f"== run {name} ({tool})")
             run_logged(argv, out, out / "run.json")
 
-
-# ---------------------------------------------------------------- compare
 
 def bam_open(path):
     """BGZF is a series of gzip members: gzip reads it as one stream."""

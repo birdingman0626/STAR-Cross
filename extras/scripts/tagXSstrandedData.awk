@@ -30,7 +30,7 @@ BEGIN {
 
     if (mate>0 && mate <3)
     {# mate is defined - add XS tag
-       if (mate!=strType) str=1-str; #revert strand if the mate is opposite
+       if (mate!=strType) str=1-str;
        print $0 "\t" "XS:A:" strSym[str];
     } else 
     {# mate is not defined - just print

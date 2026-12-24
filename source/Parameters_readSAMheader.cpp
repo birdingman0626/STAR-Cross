@@ -47,10 +47,10 @@ void exitHeaderCommandFailed(Parameters &P, const string &command, int status, i
     err << "\nSOLUTION: check --readFilesCommand and --readFilesIn.\n";
     exitWithError(err.str(), std::cerr, P.inOut->logMain, EXIT_CODE_INPUT_FILES, P);
 };
-} // namespace
+}
 void Parameters::readSAMheader(const string commandString, const vector<string> fileNames) {
 
-    if (commandString=="") {//simply read from file
+    if (commandString=="") {
         while (inOut->readIn[0].peek()=='@') {
             string str1;
             getline(inOut->readIn[0],str1);
@@ -62,13 +62,12 @@ void Parameters::readSAMheader(const string commandString, const vector<string> 
     };
 
 #ifdef _WIN32
-    // Windows: use temp file instead of FIFO
     string tmpFile=outFileTmp+"tmp.header";
     ifstream tmpFileIn;
     for (uint32 ii=0; ii<fileNames.size(); ii++) {
         remove(tmpFile.c_str());
         string com1=commandString + "   " + shellWord(fileNames.at(ii), "STAR_READ_FILE") + " > " + shellWord(tmpFile, "STAR_READ_OUTPUT");
-        const int status=system(com1.c_str());//synchronous: the command's own exit code
+        const int status=system(com1.c_str());
         if (status != 0) exitHeaderCommandFailed(*this, com1, status, errno);
         tmpFileIn.open(tmpFile);
         while (tmpFileIn.good() && tmpFileIn.peek()=='@') {
@@ -94,7 +93,6 @@ void Parameters::readSAMheader(const string commandString, const vector<string> 
 
     ifstream tmpFifoIn;
     for (uint32 ii=0; ii<fileNames.size(); ii++) {
-        // Same /bin/sh -c as system(), but in the foreground of a child we can wait for.
         string com1=commandString + "   " + shellWord(fileNames.at(ii), "") + " > " + shellWord(tmpFifo, "");
         char* spawnArgv[] = { const_cast<char*>("/bin/sh"), const_cast<char*>("-c"),
                               const_cast<char*>(com1.c_str()), (char*) NULL };

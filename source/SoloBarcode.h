@@ -2,29 +2,27 @@
 #define CODE_SoloBarcode
 #include "IncludeDefine.h"
 #include "SoloCommon.h"
-//#include "ParametersSolo.h"
 
 class ParametersSolo;
 
-class SoloBarcode {//complex barcodes
+class SoloBarcode {
 public:
-    uint32 mate;//0 or 1
-    //array: 0=start, 1=end
-    int32 anchorType[2];//0=read start; 1=read end; 2=adapter start; 3=adapter end
-    int32 anchorDist[2];//distance to anchor
+    uint32 mate;
+    int32 anchorType[2];
+    int32 anchorDist[2];
     
-    uint32 adapterLength;//length of the adapter
+    uint32 adapterLength;
     
-    std::vector<std::vector<uintCB>> wl;//whitelists, one for each length
-    std::vector<std::vector<uintCB>> wlEd;//edited whitelists (i.e. including mismatches and indels)
-    std::vector<std::vector<uint32>> wlEdInd;//index for wlEd in the unedited wl
+    std::vector<std::vector<uintCB>> wl;
+    std::vector<std::vector<uintCB>> wlEd;
+    std::vector<std::vector<uint32>> wlEdInd;
 
-    uint64 wlFactor;//factor and modulo for converting each whitelist index into global index
-    std::vector<uint32> wlAdd;//additive for each length
-    uint32 minLen;//minimum length for this barcode
-    uint32 totalSize;//total size of all whitelists
+    uint64 wlFactor;
+    std::vector<uint32> wlAdd;
+    uint32 minLen;
+    uint32 totalSize;
     
-    uint64 iLen, iCB;//indexes, used in ParametersSolo.cpp
+    uint64 iLen, iCB;
     
     bool extractBarcode(std::string &seqIn, std::string &qualIn, const uint32 aStart, std::string &bSeq, std::string &bQual);
     void sortWhiteList(ParametersSolo *pSolo);

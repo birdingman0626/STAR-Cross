@@ -29,7 +29,6 @@ inline uint32_t collapseDirectionalUMIs(uint32_t* records, uint32_t count, uint3
                 auto* target=records+child*stride;
                 if (uint64_t(parent[1])+1<2*uint64_t(target[1])) continue;
                 uint32_t difference=parent[0]^target[0];
-                // Fold each two-bit base to one bit; exactly one changed base.
                 difference=(difference | (difference>>1)) & 0x55555555u;
                 if (!difference || (difference & (difference-1))) continue;
                 assigned[child]=1;target[2]=records[root*stride];queue.push_back(child);

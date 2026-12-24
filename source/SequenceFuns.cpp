@@ -1,14 +1,14 @@
 #include "SequenceFuns.h"
 #include <assert.h>  
 using namespace std;
-void complementSeqNumbers(char* ReadsIn, char* ReadsOut, uint64 Lread) {//complement the numeric sequences
-    for (uint64 jj=0;jj<Lread;jj++) {//0..3 -> 3..0, any other code unchanged
+void complementSeqNumbers(char* ReadsIn, char* ReadsOut, uint64 Lread) {
+    for (uint64 jj=0;jj<Lread;jj++) {
         const unsigned char c=static_cast<unsigned char>(ReadsIn[jj]);
         ReadsOut[jj]=static_cast<char>(c<4 ? 3-c : c);
     };
 };
 
-void revComplementNucleotides(char* ReadsIn, char* ReadsOut, uint64 Lread) {//complement the numeric sequences
+void revComplementNucleotides(char* ReadsIn, char* ReadsOut, uint64 Lread) {
     for (uint64 jj=0;jj<Lread;jj++) {
         switch (ReadsIn[Lread-1-jj]){
             case ('A'): ReadsOut[jj]='T';break;
@@ -48,7 +48,7 @@ void revComplementNucleotides(char* ReadsIn, char* ReadsOut, uint64 Lread) {//co
     };
 };
 
-void revComplementNucleotides(string &seq) {//complement the numeric sequences
+void revComplementNucleotides(string &seq) {
     string seq1(seq);
     for (uint64 jj=0;jj<seq.size();jj++) {
         switch (seq1[seq.size()-1-jj]){
@@ -92,7 +92,7 @@ void revComplementNucleotides(string &seq) {//complement the numeric sequences
 
 
 namespace {
-struct BamNucleotideCodes {//BAM 4-bit codes for =ACMGRSVTWYHKDBN (either case), anything else 15
+struct BamNucleotideCodes {
     unsigned char code[256];
     constexpr BamNucleotideCodes():code{} {
         for (int i=0;i<256;++i) code[i]=15;
@@ -111,7 +111,7 @@ char  nuclToNumBAM(char cc){
     return (char)bamNucleotideCodes.code[(unsigned char)cc];
 };
 
-void nuclPackBAM(char* ReadsIn, char* ReadsOut, uint64 Lread) {//pack nucleotides for BAM
+void nuclPackBAM(char* ReadsIn, char* ReadsOut, uint64 Lread) {
     const unsigned char* code=bamNucleotideCodes.code;
     for (uint64 jj=0;jj<Lread/2;jj++) {
         ReadsOut[jj]=(char)(code[(unsigned char)ReadsIn[2*jj]]<<4 | code[(unsigned char)ReadsIn[2*jj+1]]);
@@ -122,7 +122,7 @@ void nuclPackBAM(char* ReadsIn, char* ReadsOut, uint64 Lread) {//pack nucleotide
 };
 
 namespace {
-struct NucleotideCodes {//A/a=0 C/c=1 G/g=2 T/t=3, anything else (N) 4
+struct NucleotideCodes {
     char code[256];
     constexpr NucleotideCodes():code{} {
         for (int i=0;i<256;++i) code[i]=4;
@@ -131,13 +131,13 @@ struct NucleotideCodes {//A/a=0 C/c=1 G/g=2 T/t=3, anything else (N) 4
 };
 constexpr NucleotideCodes nucleotideCodes;
 }
-void convertNucleotidesToNumbers(const char* R0, char* R1, const uint64 Lread) {//transform sequence  from ACGT into 0-1-2-3 code
+void convertNucleotidesToNumbers(const char* R0, char* R1, const uint64 Lread) {
     for (uint64 jj=0;jj<Lread;jj++)
         R1[jj]=nucleotideCodes.code[(unsigned char)R0[jj]];
 };
 
 void convertCapitalBasesToNum(uint8_t *rS, uint64_t N)
-{//only capital bases are allowed
+{
     for (uint64_t ib=0; ib<N; ib++) {
         switch (rS[ib]) {
             case 'A':
@@ -158,23 +158,23 @@ void convertCapitalBasesToNum(uint8_t *rS, uint64_t N)
     };
 };
 
-uint64 convertNucleotidesToNumbersRemoveControls(const char* R0, char* R1, const uint64 Lread) {//transform sequence  from ACGT into 0-1-2-3 code
+uint64 convertNucleotidesToNumbersRemoveControls(const char* R0, char* R1, const uint64 Lread) {
     uint64 iR1=0;
     for (uint64 jj=0;jj<Lread;jj++) {
         switch (int(R0[jj])){
             case (65): case(97):
-                R1[jj]=char(0);break;//A
+                R1[jj]=char(0);break;
             case (67): case(99):
-                R1[jj]=char(1);break;//C
+                R1[jj]=char(1);break;
             case (71): case(103):
-                R1[jj]=char(2);break;//G
+                R1[jj]=char(2);break;
             case (84): case(116):
-                R1[jj]=char(3);break;//T
+                R1[jj]=char(3);break;
             default:
-                if (int(R0[jj]) < 32) {//control characters are skipped
+                if (int(R0[jj]) < 32) {
                     continue;
-                } else {//all non-control non-ACGT characters are convreted to N
-                    R1[jj]=char(4);//anything else
+                } else {
+                    R1[jj]=char(4);
                 };
         };
         ++iR1;
@@ -183,7 +183,7 @@ uint64 convertNucleotidesToNumbersRemoveControls(const char* R0, char* R1, const
 };
 
 
-char convertNt01234(const char R0) {//transform sequence  from ACGT into 0-1-2-3 code
+char convertNt01234(const char R0) {
     switch(R0)
     {
         case('a'):
@@ -212,9 +212,9 @@ int32 convertNuclStrToInt32(const string S, uint32 &intOut) {
     int32 posN=-1;
     for (uint32 ii=0; ii<S.size(); ii++) {
         uint32 nt = (uint32) convertNt01234(S.at(ii));
-        if (nt>3) {//N
+        if (nt>3) {
             if (posN>=0)
-                return -2; //two Ns
+                return -2;
             posN=ii;
             nt=0;
         };
@@ -241,9 +241,9 @@ int64 convertNuclStrToInt64(const string S, uint64 &intOut) {
     int64 posN=-1;
     for (uint64 ii=0; ii<S.size(); ii++) {
         uint64 nt = (uint64) convertNt01234(S[ii]);
-        if (nt>3) {//N
+        if (nt>3) {
             if (posN>=0)
-                return -2; //two Ns
+                return -2;
             posN=ii;
             nt=0;
         };
@@ -266,7 +266,7 @@ string convertNuclInt64toString(uint64 nuclNum, const uint32 L) {
 };
 
 
-uint64 chrFind(uint64 Start, uint64 i2, uint64* chrStart) {// find chromosome from global locus
+uint64 chrFind(uint64 Start, uint64 i2, uint64* chrStart) {
     uint64 i1=0, i3;
     while (i1+1<i2) {
         i3=(i1+i2)/2;
@@ -280,8 +280,6 @@ uint64 chrFind(uint64 Start, uint64 i2, uint64* chrStart) {// find chromosome fr
 };
 
 uint64 localSearch(const char *x, uint64 nx, const char *y, uint64 ny, double pMM){
-    //find the best alignment of two short sequences x and y
-    //pMM is the maximum percentage of mismatches
     uint64 nMatch=0, nMM=0, nMatchBest=0, nMMbest=0, ixBest=nx;
     for (uint64 ix=0;ix<nx;ix++) {
         nMatch=0; nMM=0;
@@ -304,9 +302,6 @@ uint64 localSearch(const char *x, uint64 nx, const char *y, uint64 ny, double pM
 };
 
 uint64 localSearchNisMM(const char *x, uint64 nx, const char *y, uint64 ny, double pMM){
-    //find the best alignment of two short sequences x and y
-    //pMM is the maximum percentage of mismatches
-    //Ns in x OR y are considered mismatches
     uint64 nMatch=0, nMM=0, nMatchBest=0, nMMbest=0, ixBest=nx;
     for (uint64 ix=0;ix<nx;ix++) {
         nMatch=0; nMM=0;
@@ -330,13 +325,13 @@ uint64 localSearchNisMM(const char *x, uint64 nx, const char *y, uint64 ny, doub
 uint32 localAlignHammingDist(const string &text, const string &query, uint32 &pos)
 {
     uint32 distBest=query.size();
-    if (text.size()<query.size()) {//query is longer than text, no match
+    if (text.size()<query.size()) {
     	return text.size()+1;
     };
     for (uint32 ii=0; ii<text.size()-query.size()+1; ii++) {
         uint32 dist1=0;
         for (uint32 jj=0; jj<query.size(); jj++) {
-            if (query[jj]!='N' && text[jj+ii]!=query[jj]) {//N in query does not count as mismatch
+            if (query[jj]!='N' && text[jj+ii]!=query[jj]) {
                 ++dist1;
             };
         };
@@ -348,85 +343,33 @@ uint32 localAlignHammingDist(const string &text, const string &query, uint32 &po
     return distBest;
 };
 
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-/*
-uint32 localSearchGeneral(const char *text, const uint32 textLen, const vector<char> &query, const int32 textStart, const int32 textEnd, double pMM, vector <uint32> vecMM, uint32 &nMM)
-{
-    assert(textEnd <= (int32)textLen);
-    assert(textStart + (int32)query.size() >= 0);
-
-    nMM=0;
-    
-    uint32 nMatchBest=0;
-    int32 posBest=textLen;
-    uint32 clippedL = 0;
-
-    
-    int32 dirSearch = (textStart <= textEnd ? 1 : -1); //search direction
-    
-    for (int32 pos=textStart; pos!=textEnd; pos+=dirSearch) {
-        int32 qs = max(0, -pos);
-        int32 qe = min((uint32)query.size(), (uint32)(textLen-pos) );
-                       
-        uint32 nMatch1=0, nMM1=0;
-
-        for (uint32 iq=qs; iq<qe; iq++) {
-            if (text[pos+iq]>3) 
-                continue; //Ns in the text are not counted as matches or mismatches
-            if (text[pos+iq]==query[iq]) {
-                nMatch1++;
-            } else {
-                nMM1++;
-                if ( nMM1 >= vecMM.size() ) {
-                    nMatch1=0;
-                    break; //too many mismatches
-                };
-            };
-        };
-        
-        if ( (nMatch1>nMatchBest || (nMatch1==nMatchBest && nMM1<nMM)) && nMM1<vecMM.size() && (qe-qs)>=vecMM[nMM1]) {
-            posBest=pos;
-            nMatchBest=nMatch1;
-            nMM=nMM1;
-            clippedL = (uint32)(textStart <= textEnd ? posBest+(int32)query.size(): -posBest+(int32)textLen );
-        };        
-    };
-        
-    return clippedL;
-};
-*/
-///////////////////////////////////////////////////////////////////////////////////////////////////////////////
 uint64 qualitySplit(char* r,uint64 L, uint64 maxNsplit, uint64  minLsplit, uint64** splitR) {
-    //splits the read r[L] by quality scores q[L], outputs in splitR - split coordinate/length - per base
-    //returns number of good split regions
     uint64 iR=0,iS=0,iR1,LgoodMin=0, iFrag=0;
-    while ( (iR<L) & (iS<maxNsplit) ) { //main cycle
-        //find next good base
+    while ( (iR<L) & (iS<maxNsplit) ) {
         while ( iR<L && r[iR]>3 ) {
             if (r[iR]==MARK_FRAG_SPACER_BASE) 
-                iFrag++; //count read fragments
+                iFrag++;
             iR++;
         };
 
-        if (iR==L) break; //exit when reached end of read
+        if (iR==L) break;
 
         iR1=iR;
 
-        //find the next bad base
         while ( iR<L && r[iR]<=3 ) {
             iR++;
         };
 
         if ( (iR-iR1)>LgoodMin ) LgoodMin=iR-iR1;
-        if ( (iR-iR1)<minLsplit ) continue; //too short for a good region
+        if ( (iR-iR1)<minLsplit) continue;
 
-        splitR[0][iS]=iR1;      //good region start
-        splitR[1][iS]=iR-iR1;   //good region length
-        splitR[2][iS]=iFrag;    //good region fragment
+        splitR[0][iS]=iR1;
+        splitR[1][iS]=iR-iR1;
+        splitR[2][iS]=iFrag;
         iS++;
     };
 
-    if (iS==0) splitR[1][0]=LgoodMin; //output min good piece length
+    if (iS==0) splitR[1][0]=LgoodMin;
 
     return iS;
 };

@@ -25,10 +25,10 @@ public:
 
     Solo(ReadAlignChunk **RAchunk, Parameters &Pin, Transcriptome &inTrans);
     
-    Solo(Parameters &Pin, Transcriptome &inTrans);//for soloCellFiltering
+    Solo(Parameters &Pin, Transcriptome &inTrans);
     Solo(const Solo&) = delete;
     Solo& operator=(const Solo&) = delete;
-    void releaseStorage(); // after sorting/tag consumers, before chunks/temp deletion
+    void releaseStorage();
 
     void processAndOutput();
 };

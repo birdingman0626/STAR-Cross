@@ -8,7 +8,7 @@ void ReadAlign::savePreparedRead(PreparedRead& read) const {
     read.id=iReadAll; read.fileIndex=readFilesIndex; read.filter=readFilter;
     read.fileType=readFileType; read.originalPairLength=readLengthPairOriginal;
     read.mismatchLimit=outFilterMismatchNmaxTotal;
-    read.seeds.clear(); read.seedSummary=SeedSummary{}; read.projected=SeedHitBatch{}; read.deviceConsolidated=false; read.barcode=BarcodeHint{}; // slot may be reused
+    read.seeds.clear(); read.seedSummary=SeedSummary{}; read.projected=SeedHitBatch{}; read.deviceConsolidated=false; read.barcode=BarcodeHint{};
     read.sequence.assign(Read1[0],Read1[0]+Lread);
     read.ends.resize(P.readNends);
     read.text.clear();

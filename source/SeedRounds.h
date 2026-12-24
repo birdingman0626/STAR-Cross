@@ -8,7 +8,6 @@
 #include <stdexcept>
 #include <utility>
 
-// One suspended search per read. No ReadAlign, RNG, output, or index ownership.
 struct SeedRoundIndex {
     SeedIndexView search;
     const PackedArray& prefixes;

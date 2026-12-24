@@ -66,7 +66,6 @@ uint64_t singletonProperties(const std::vector<std::vector<char>>& inputs) {
                 for(uint64 index=0;index<f.genome.nSA;++index) {
                     bool order=false;
                     const uint64 oracle=compareSeqToGenome(f.genome,q.strands,start,codes.size(),0,index,forward,order);
-                    // Every valid known prefix, including N==L and zero-length tails.
                     for(uint64 initial=0;initial<=oracle;++initial) {
                         uint64 length=initial,range[2]={~0ULL,~0ULL};
                         const uint64 count=maxMappableLength(f.genome,q.strands,start,codes.size(),index,index,forward,length,range);
@@ -81,7 +80,6 @@ uint64_t singletonProperties(const std::vector<std::vector<char>>& inputs) {
     return checked;
 }
 
-// Independent literal LCP oracle for sorted forward suffixes; no binary search.
 uint64 literalPrefix(const Fixture& f,const std::vector<char>& query,uint64 position) {
     uint64 length=0;
     while(length<query.size() && query[length]==f.genome.G[position+length]) ++length;

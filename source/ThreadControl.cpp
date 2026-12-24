@@ -4,7 +4,7 @@
 #include "ReadAlignChunk.h"
 using namespace std;
 void* ThreadControl::threadRAprocessChunks(void* chunk) {
-    FatalErrorScope fatalErrors(FatalErrorAction::throwError); // handled below, rethrown on the main thread after the join
+    FatalErrorScope fatalErrors(FatalErrorAction::throwError);
     try {static_cast<ReadAlignChunk*>(chunk)->processChunks();} catch (...) {
         g_threadChunks.recordMappingFailure(std::current_exception());
     }

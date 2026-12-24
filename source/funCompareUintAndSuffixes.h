@@ -2,24 +2,20 @@
 #define CODE_funCompareUintAndSuffixes
 
 #include "IncludeDefine.h"
-#include <string.h> //memcmp
+#include <string.h>
 #include <algorithm>
 #include <type_traits>
 
-// Orders the {insertion point, suffix start} pairs built by sjdbBuildIndex and
-// insertSeqSA. Each comparator carries its own genome context, so concurrent
-// sorts on different sequences cannot interfere. Both are strict total orders
-// (ties on the suffix fall back to the suffix start), so std::sort yields the
-// same permutation the former qsort calls did.
+// Strict total orders for {insertion point, suffix start} pairs: ties on the suffix fall
+// back to the suffix start, so the sorted permutation is unique.
 
 struct UintAndSuffix {
-    uint64 key; //insertion point in the existing suffix array
-    uint64 idx; //suffix start in the sequence
+    uint64 key;
+    uint64 idx;
 };
 static_assert(sizeof(UintAndSuffix)==2*sizeof(uint64) && std::is_standard_layout_v<UintAndSuffix>,
               "UintAndSuffix must overlay one pair of uint64 in indArray");
 
-// Suffixes are compared up to the first chromosome separator (5) they share.
 struct CompareUintAndSuffixes {
     const char *G;
 
@@ -31,7 +27,7 @@ struct CompareUintAndSuffixes {
         for (uint64 ig=0; ; ig++) {
             if (ga[ig]>gb[ig]) return 1;
             if (ga[ig]<gb[ig]) return -1;
-            if (ga[ig]==5) {//reached the end of chr, compare the indexes for a stable order
+            if (ga[ig]==5) {
                 if (a.idx==b.idx) return 0;
                 return a.idx>b.idx ? 1 : -1;
             };
@@ -42,7 +38,6 @@ struct CompareUintAndSuffixes {
     };
 };
 
-// Suffixes are compared over at most L bytes, never past the sequence length N.
 struct CompareUintAndSuffixesMemcmp {
     const char *G;
     uint64 L;
@@ -63,7 +58,6 @@ struct CompareUintAndSuffixesMemcmp {
     };
 };
 
-// indArray holds nInd consecutive {key, idx} pairs of uint64.
 template <class Compare>
 inline void sortUintAndSuffixes(uint64 *indArray, uint64 nInd, const Compare &comp) {
     UintAndSuffix *pairs=reinterpret_cast<UintAndSuffix*>(indArray);

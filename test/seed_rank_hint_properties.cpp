@@ -70,7 +70,6 @@ uint64_t check(Fixture& f) {
                 ++tests;
             }
         }
-        // Repeated prefixes may predict a boundary for every key; safe fallback is permitted.
         if(model.uniqueKeys()>2) require(usable>0,"random fixture never exercises a usable rank hint");
     }
     return tests;

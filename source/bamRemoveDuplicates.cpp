@@ -24,11 +24,10 @@ public:
     uint32 operator[](size_t index) const { return loadUnaligned<uint32>(base + 4*index); }
     const char* bytes() const { return base; }
 };
-// aD stores record addresses; each sort slot holds one address.
 BamFields recordAt(const void* slot) { return BamFields(*(const char* const*) slot); }
 }
 
-int funCompareNames(const void *a, const void *b) {//compare read names
+int funCompareNames(const void *a, const void *b) {
     const BamFields pa=recordAt(a);
     const BamFields pb=recordAt(b);
 
@@ -49,9 +48,9 @@ int funCompareNames(const void *a, const void *b) {//compare read names
     };
 };
 
-uint32 funStartExtendS(const BamFields p) {//calculates align start extending right S operation
+uint32 funStartExtendS(const BamFields p) {
     const BamFields cig(p.bytes()+9*4+((p[3]<<24)>>24));
-    if ( ((cig[0]<<28)>>28) == 4 ) {//first (right) operation is S
+    if ( ((cig[0]<<28)>>28) == 4) {
         return p[2]-(cig[0]>>4);
     } else {
         return p[2];
@@ -64,12 +63,12 @@ uint32 funCigarExtendS(const BamFields p, uint32* cigarOut) {
 
     if (((cig[0]<<28)>>28) == 4) {
         --n1;
-        memcpy((char*) cigarOut, cig.bytes()+4, n1*sizeof(uint32));//copy CIGAR starting from the 2nd operation
+        memcpy((char*) cigarOut, cig.bytes()+4, n1*sizeof(uint32));
         cigarOut[0]+=(cig[0]>>4)<<4;
     } else {
-        memcpy((char*) cigarOut, cig.bytes(), n*sizeof(uint32));//copy full CIGAR
+        memcpy((char*) cigarOut, cig.bytes(), n*sizeof(uint32));
     };
-    if (((cig[n-1]<<28)>>28) == 4) {//remove last S opeartion add length to previous M
+    if (((cig[n-1]<<28)>>28) == 4) {
         --n1;
         cigarOut[n1-1]+=(cig[n-1]>>4)<<4;
     };
@@ -94,20 +93,19 @@ int funCompareCoordFlagCigarSeq(const void *a, const void *b) {
     const BamFields pb1=recordAt(b);
     const BamFields pb2=recordAt((const char*)b+8);
 
-    compareReturn(funStartExtendS(pa1),funStartExtendS(pb1));//position match
-    compareReturn(funStartExtendS(pa2),funStartExtendS(pb2));//2nd mate position match
-    compareReturn(pa1[4]>>16,pb1[4]>>16);//FLAG match
-    compareReturn(pa2[4]>>16,pb2[4]>>16);//FLAG match - 2nd mate
+    compareReturn(funStartExtendS(pa1),funStartExtendS(pb1));
+    compareReturn(funStartExtendS(pa2),funStartExtendS(pb2));
+    compareReturn(pa1[4]>>16,pb1[4]>>16);
+    compareReturn(pa2[4]>>16,pb2[4]>>16);
 
     int ret1=funCompareCigarsExtendS(pa1,pb1);
     if (ret1!=0) return ret1;
     ret1=funCompareCigarsExtendS(pa2,pb2);
     if (ret1!=0) return ret1;
 
-    //compare sequences
     const uint8_t* sa=((const uint8_t*) pa2.bytes())+9*4+((pa2[3]<<24)>>24)+((pa2[4]<<16)>>16)*4;
     const uint8_t* sb=((const uint8_t*) pb2.bytes())+9*4+((pb2[3]<<24)>>24)+((pb2[4]<<16)>>16)*4;
-    if (((pa2[4]>>16) & 0x10) == 0) {//not reverse complemented
+    if (((pa2[4]>>16) & 0x10) == 0) {
         uint64 ii=1;
         for (; ii<g_bamRemoveDuplicatesMate2basesN; ii+=2) {
             compareReturn(sa[ii/2],sb[ii/2]);
@@ -130,16 +128,14 @@ int funCompareCoordFlagCigarSeq(const void *a, const void *b) {
 };
 
 namespace {
-// position of the group search in the loaded BAM block
 struct DedupScan {
     uint64 bamLength=0;
-    uint64 bamS=0, bamE=0, bamE1=1; //start/end/next-end position for read group search
+    uint64 bamS=0, bamE=0, bamE1=1;
     uint32 rightMax=0;
-    uint64 grN=0;//number of reads in group
-    bool bamFileEnd=false;//when the last alignment of rhe file was reached
+    uint64 grN=0;
+    bool bamFileEnd=false;
 };
 
-// one alignment as seen by the group search
 struct ScannedAlign {
     int nMult=0;
     uint32 chrE=0;
@@ -148,49 +144,44 @@ struct ScannedAlign {
     uint32 chrS=0;
 };
 
-// reached end of loaded BAM block: write out the processed part and load more BAM data
 template <class WriteBlock, class InputFailure>
 void loadBamBlock(DedupScan &scan, BGZF *bamIn, char *bamRaw, uint64 bamLengthMax, Parameters &P, const WriteBlock &writeBlock,
                   const InputFailure &inputFailure) {
     uint64 &bamLength=scan.bamLength, &bamS=scan.bamS, &bamE=scan.bamE, &bamE1=scan.bamE1;
-    if (bamLength<bamLengthMax && bamLength>0) {//reached end of BAM file, cannot load more
+    if (bamLength<bamLengthMax && bamLength>0) {
         scan.bamFileEnd=true;
     } else {
-        if (bamS==0 && bamLength>0) {//TODO
+        if (bamS==0 && bamLength>0) {
             ostringstream errOut;
             errOut <<"EXITING because of fatal ERROR: not enough memory for marking duplicates \n";
             errOut <<"SOLUTION: re-run STAR with at least --limitBAMsortRAM " <<bamLengthMax*2;
             exitWithError(errOut.str(), std::cerr, P.inOut->logMain, EXIT_CODE_PARAMETER, P);
         };
 
-        //write out processed block
         writeBlock(bamRaw,bamS);
 
         bamLength-=bamS;
-        memmove(bamRaw, bamRaw+bamS,bamLength); //move the non-processed part of the block to the beginning of bamRaw
+        memmove(bamRaw, bamRaw+bamS,bamLength);
         const ssize_t bytesRead=bgzf_read(bamIn, bamRaw+bamLength, bamLengthMax-bamLength);
         if (bytesRead<0) inputFailure("read");
-        bamLength+=(uint64) bytesRead;//marks the end of the BAM block that has been read
-        //restart search for the group
+        bamLength+=(uint64) bytesRead;
         bamS=0;
         bamE=0;
-        bamE1=bamE+loadUnaligned<uint32>(bamRaw+bamE)+4;//next alignment
+        bamE1=bamE+loadUnaligned<uint32>(bamRaw+bamE)+4;
         scan.rightMax=0;
         scan.grN=0;
     };
 }
 
-// point bamA's aux data at a record inside the loaded block
 void viewAuxData(bam1_t *bamA, char *bamRecord, const BamFields &bamP) {
-    bamA->data=((uint8_t*) bamRecord)+9*4+((bamP[3]<<24)>>24)+((bamP[4]<<16)>>16)*4+(bamP[5]+1)/2+bamP[5];//add length for: core, name, cigar, seq, qual
+    bamA->data=((uint8_t*) bamRecord)+9*4+((bamP[3]<<24)>>24)+((bamP[4]<<16)>>16)*4+(bamP[5]+1)/2+bamP[5];
     bamA->l_data=((uint8_t*) bamRecord)+bamP[0]+1-bamA->data;
 }
 
-// read NH and coordinates of the next alignment, and mark it as duplicate (un-marked later if it is the best copy)
 ScannedAlign scanAlignment(char *bamRaw, const DedupScan &scan, bam1_t *bamA, Parameters &P) {
     ScannedAlign a;
     char* bamRecord=bamRaw+scan.bamE;
-    const BamFields bamP(bamRecord);//1st mate of the pair
+    const BamFields bamP(bamRecord);
 
     viewAuxData(bamA, bamRecord, bamP);
 
@@ -205,7 +196,7 @@ ScannedAlign scanAlignment(char *bamRaw, const DedupScan &scan, bam1_t *bamA, Pa
 
     if (a.nMult==1 || (a.nMult>1 && P.removeDuplicates.markMulti))
     {
-        storeUnaligned<uint32>(bamRecord+4*4, bamP[4] | (0x400<<16));//mark all aligns as duplicate, will unmark. If multimappers, onyl mark if markMult=true
+        storeUnaligned<uint32>(bamRecord+4*4, bamP[4] | (0x400<<16));
     };
 
     a.chrE=bamP[1];
@@ -216,14 +207,12 @@ ScannedAlign scanAlignment(char *bamRaw, const DedupScan &scan, bam1_t *bamA, Pa
     return a;
 }
 
-// collapse one group: sort its pairs, and un-mark the best-scoring pair among identical pairs
 void unmarkBestPairs(uint64 *aD, uint64 grN, bam1_t *bamA, Parameters &P) {
     qsort((void*) aD, grN, sizeof(uint64), funCompareNames);
     qsort((void*) aD, grN/2, 2*sizeof(uint64), funCompareCoordFlagCigarSeq);
-    //go through the list and select non-duplicates
     int bScore=-999, bP=0;
     for (uint64 pp=0; pp<grN/2; pp++) {
-        char* bamRecord1=(char*) aD[pp*2];//1st mate of the pair
+        char* bamRecord1=(char*) aD[pp*2];
         const BamFields bamP1(bamRecord1);
         viewAuxData(bamA, bamRecord1, bamP1);
 
@@ -240,21 +229,19 @@ void unmarkBestPairs(uint64 *aD, uint64 grN, bam1_t *bamA, Parameters &P) {
             bP=pp;
         };
 
-        if ( pp==(grN/2-1) || funCompareCoordFlagCigarSeq((void*) (aD+pp*2),(void*) (aD+pp*2+2))!=0 ) {//next pair is not equal to the current one
-            //un-mark duplicates
-            for (const uint64 mate : {aD[bP*2+1], aD[bP*2]}) {//2nd, then 1st mate of the pair
+        if ( pp==(grN/2-1) || funCompareCoordFlagCigarSeq((void*) (aD+pp*2),(void*) (aD+pp*2+2))!=0) {
+            for (const uint64 mate : {aD[bP*2+1], aD[bP*2]}) {
                 char* flagField=(char*) mate+4*4;
                 storeUnaligned<uint32>(flagField, loadUnaligned<uint32>(flagField) ^ (0x400<<16));
             };
-            bScore=-999;//reset best score
+            bScore=-999;
         };
     };
 }
 
-// record this unique alignment in the current group, growing the group array when needed
 void addToGroup(std::unique_ptr<uint64[]> &aDStorage, uint64 *&aD, uint64 &grNmax, DedupScan &scan, char *bamRaw, const ScannedAlign &a) {
     uint64 &grN=scan.grN;
-    if (grN>=grNmax) {//reallocate
+    if (grN>=grNmax) {
         grNmax=grN*2;
         auto aD1=makeUninitArray<uint64>(grNmax);
         memcpy((char*) aD1.get(), (char*) aD, grN*sizeof(uint64));
@@ -264,7 +251,7 @@ void addToGroup(std::unique_ptr<uint64[]> &aDStorage, uint64 *&aD, uint64 &grNma
     };
     aD[grN]=(uint64) bamRaw+scan.bamE;
     ++grN;
-    if (a.rightE>a.leftE) {//left mate, record coordinate of its right mate
+    if (a.rightE>a.leftE) {
         scan.rightMax=max(scan.rightMax, a.rightE);
     };
 }
@@ -303,24 +290,24 @@ void bamRemoveDuplicates(const string bamFileName, const string bamFileNameOut, 
     };
     BGZF *bgzfOut=bgzf_open(bamFileNameOut.c_str(),("w"+to_string((long long) P.output.bamCompression)).c_str());
     if (bgzfOut==NULL) outputFailure("create");
-    std::unique_ptr<BGZF, int(*)(BGZF*)> bgzfOutStorage(bgzfOut, bgzf_close); // released after a checked close
+    std::unique_ptr<BGZF, int(*)(BGZF*)> bgzfOutStorage(bgzfOut, bgzf_close);
     if (bam_hdr_write(bgzfOut, bamHeaderStorage.get())<0) outputFailure("write the header of");
     const auto writeBlock = [&](const char *data, uint64 length) {
         if (length>0 && bgzf_write(bgzfOut, data, length)!=(ssize_t)length) outputFailure("write");
     };
 
-    uint64 bamLengthMax=P.limit.BAMsortRAM; //max length to load
+    uint64 bamLengthMax=P.limit.BAMsortRAM;
     if (bamLengthMax==0) bamLengthMax=16000000000;
-    uint64 grNmax=1000000;//max number of alignments
+    uint64 grNmax=1000000;
 
-    auto bamRawStorage=makeUninitArray<char>(bamLengthMax); // not zero-filled: up to --limitBAMsortRAM
+    auto bamRawStorage=makeUninitArray<char>(bamLengthMax);
     char *bamRaw=bamRawStorage.get();
     auto aDStorage=makeUninitArray<uint64>(grNmax*2);
     uint64 *aD=aDStorage.get();
 
     DedupScan scan;
     while (true) {
-        if (scan.bamE1>scan.bamLength) {//reached end of loaded BAM block, add BAM data
+        if (scan.bamE1>scan.bamLength) {
             loadBamBlock(scan, bamIn, bamRaw, bamLengthMax, P, writeBlock, inputFailure);
         };
 
@@ -330,22 +317,21 @@ void bamRemoveDuplicates(const string bamFileName, const string bamFileNameOut, 
             a=scanAlignment(bamRaw, scan, bamA, P);
         };
 
-        if ( a.chrE !=a.chrS ||  (scan.rightMax>0 && a.leftE>scan.rightMax) || scan.bamFileEnd ) {//found new group of reads to be processed, start collapsing procedure
+        if ( a.chrE !=a.chrS ||  (scan.rightMax>0 && a.leftE>scan.rightMax) || scan.bamFileEnd) {
             unmarkBestPairs(aD, scan.grN, bamA, P);
 
-            //reset for the next group
-            if (scan.bamFileEnd) break; //exit the main cycle over blocks
+            if (scan.bamFileEnd) break;
             scan.rightMax=0;
             scan.bamS=scan.bamE;
             scan.grN=0;
         };
 
-        if (a.nMult==1) {//record this alignment in the current group, unique mappers only. Multi-mappers will not be considered for collapsing, and will remain marked as duplicates
+        if (a.nMult==1) {
             addToGroup(aDStorage, aD, grNmax, scan, bamRaw, a);
         };
 
-        scan.bamE=scan.bamE1;//shift to the next record
-        scan.bamE1=scan.bamE+loadUnaligned<uint32>(bamRaw+scan.bamE)+4;//next alignment
+        scan.bamE=scan.bamE1;
+        scan.bamE1=scan.bamE+loadUnaligned<uint32>(bamRaw+scan.bamE)+4;
 
     };
 

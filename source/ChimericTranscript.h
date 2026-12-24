@@ -6,13 +6,13 @@
 #include "Transcript.h"
 
 class ChimericTranscript
-{//
+{
     public:
-        Transcript  **chTrs; //all chimeric transcripts
-        uint64        nCh;     //number of recorded (best) chimeric transcripts
-        uint64        nChSize;  //size of the chTrs array, will be increased if nCh > nChSize
+        Transcript  **chTrs;
+        uint64        nCh;
+        uint64        nChSize;
 
-        ChimericTranscript(Parameters &Pin); //allocate
+        ChimericTranscript(Parameters &Pin);
     private:
 };
 

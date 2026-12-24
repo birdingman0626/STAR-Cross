@@ -11,37 +11,27 @@
 #ifdef _WIN32
     #include "wincompat.h"
 #else
-    #include<unistd.h> // for get_current_dir
+    #include<unistd.h>
 #endif
 using namespace std;
 
 namespace {
-// Lines are batched: per-line << is slow with some standard libraries (see SoloTextIO.h).
 void writeBatch(std::string &outBatch, std::ostream &out, bool force) {
     if (force || outBatch.size() >= (1u<<20)) {
         out.write(outBatch.data(), (std::streamsize) outBatch.size());
         outBatch.clear();
     };
 };
-} // namespace
+}
 
 void SoloFeature::outputResults(bool cellFilterYes, string outputPrefixMat)
 {    
-    //make directories   
     createDirectory(outputPrefixMat,P.runDirPerm, "Solo output directory", P);
-    /* old way, does not work when parent directores are needed
-    if (mkdir(outputPrefixMat.c_str(),P.runDirPerm)!=0 && errno!=EEXIST) {//create directory
-        exitWithError("EXITING because of fatal OUTPUT FILE error: could not create Solo output directory" + outputPrefixMat + 
-                      "\nSOLUTION: check the path and permisssions\n",
-                       std::cerr, P.inOut->logMain, EXIT_CODE_FILE_OPEN, P);
-    };
-    */
     
     outputFeatures(outputPrefixMat);
-    uint64 nCellGeneEntries=outputBarcodes(cellFilterYes, outputPrefixMat);//total number of non-zero cell/gene combinations (entries in the output matrix)
+    uint64 nCellGeneEntries=outputBarcodes(cellFilterYes, outputPrefixMat);
     outputCountMatrices(cellFilterYes, outputPrefixMat, nCellGeneEntries);
     
-    //////////////////////////////////////////// output unique+multimappers
     if (pSolo.multiMap.yes.multi && !cellFilterYes
         && (featureType == SoloFeatureTypes::Gene || featureType == SoloFeatureTypes::GeneFull
          || featureType == SoloFeatureTypes::GeneFull_ExonOverIntron || featureType == SoloFeatureTypes::GeneFull_Ex50pAS) ) {
@@ -51,7 +41,6 @@ void SoloFeature::outputResults(bool cellFilterYes, string outputPrefixMat)
 
 void SoloFeature::outputFeatures(const string &outputPrefixMat)
 {
-    //write features.tsv
     switch (featureType) {
         case SoloFeatureTypes::Gene :
         case SoloFeatureTypes::GeneFull :
@@ -78,7 +67,7 @@ void SoloFeature::outputFeatures(const string &outputPrefixMat)
             //cwd+'/'+prefix form and also recognizes Windows drive-letter prefixes
             const string sjout = std::filesystem::absolute(P.outFileNamePrefix + "SJ.out.tab").string();
 
-            remove((outputPrefixMat+pSolo.outFileNames[1]).c_str()); //remove symlink before creating it
+            remove((outputPrefixMat+pSolo.outFileNames[1]).c_str());
             if ( symlink(sjout.c_str(), (outputPrefixMat+pSolo.outFileNames[1]).c_str()) != 0 )
                  exitWithError("EXITING because of fatal OUTPUT FILE error: could not sym-link "
                       + sjout + " into " + outputPrefixMat+pSolo.outFileNames[1]
@@ -89,11 +78,10 @@ void SoloFeature::outputFeatures(const string &outputPrefixMat)
 
 uint64 SoloFeature::outputBarcodes(bool cellFilterYes, const string &outputPrefixMat)
 {
-    //write barcodes.tsv
     ofstream cbStr = ofstrOpenOwned(outputPrefixMat+pSolo.outFileNames[2],ERROR_OUT, P);
-    uint64 nCellGeneEntries=0;//total number of non-zero cell/gene combinations (entries in the output matrix)
+    uint64 nCellGeneEntries=0;
     std::string outBatch;
-    if (cellFilterYes) {//filtered cells
+    if (cellFilterYes) {
         for (uint32 icb=0; icb<nCB; icb++) {
             if (filteredCells.filtVecBool[icb]) {
                 outBatch += pSolo.cbWLstr[indCB[icb]]; outBatch += '\n';
@@ -101,7 +89,7 @@ uint64 SoloFeature::outputBarcodes(bool cellFilterYes, const string &outputPrefi
                 nCellGeneEntries += nGenePerCB[icb];
             };
         };
-    } else {//unfiltered cells
+    } else {
         for (uint64 ii=0; ii<pSolo.cbWLsize; ii++) {
             outBatch += pSolo.cbWLstr[ii]; outBatch += '\n';
             writeBatch(outBatch, cbStr, false);
@@ -117,7 +105,6 @@ uint64 SoloFeature::outputBarcodes(bool cellFilterYes, const string &outputPrefi
 
 void SoloFeature::outputCountMatrices(bool cellFilterYes, const string &outputPrefixMat, uint64 nCellGeneEntries)
 {
-    //output counting matrix
     
     std::string outBatch;
     for (uint32 iCol=1; iCol<countMatStride; iCol++) {
@@ -128,7 +115,7 @@ void SoloFeature::outputCountMatrices(bool cellFilterYes, const string &outputPr
             matrixFileName += velonames[iCol-1];
             
         } else if (iCol>1 && cellFilterYes) {
-            break; //if cellFilterYes, only output first iCol, since filtering is only done for it       
+            break;
             
         } else if (pSolo.umiDedup.types.size()>1) {
             matrixFileName += "umiDedup-" + pSolo.umiDedup.typeNames[pSolo.umiDedup.types[iCol-1]] + ".mtx";
@@ -138,7 +125,6 @@ void SoloFeature::outputCountMatrices(bool cellFilterYes, const string &outputPr
         };
         ofstream countMatrixStream = ofstrOpenOwned(matrixFileName,ERROR_OUT, P);
         
-        //header
         countMatrixStream <<"%%MatrixMarket matrix coordinate integer general\n";
         countMatrixStream <<"%\n";
         countMatrixStream << featuresNumber <<' '<< (cellFilterYes ? filteredCells.nCells : pSolo.cbWLsize) <<' '<< nCellGeneEntries << '\n';
@@ -158,7 +144,6 @@ void SoloFeature::outputCountMatrices(bool cellFilterYes, const string &outputPr
                 
                 uint32 indG1=countCellGeneUMIindex[icb]+ig*countMatStride;
                 
-                //feature index, CB index, count
                 appendNumber(outBatch, countCellGeneUMI[indG1]+1); outBatch += ' ';
                 appendNumber(outBatch, cbInd1); outBatch += ' ';
                 appendNumber(outBatch, countCellGeneUMI[indG1+iCol]); outBatch += '\n';
@@ -173,10 +158,9 @@ void SoloFeature::outputCountMatrices(bool cellFilterYes, const string &outputPr
 
 void SoloFeature::outputUniqueAndMultMatrices(const string &outputPrefixMat)
 {
-    //skipping unique
     nUMIperCBmulti.resize(nCB);
     nGenePerCBmulti.resize(nCB);
-    bool nGeneUMIperCBmultiFill = true; //if true, need to fill the arrays
+    bool nGeneUMIperCBmultiFill = true;
 
     for (const auto &iMult: pSolo.multiMap.types) {               
         for (uint32 iDed=0; iDed<pSolo.umiDedup.yes.N; iDed++) {
@@ -188,18 +172,17 @@ void SoloFeature::outputUniqueAndMultMatrices(const string &outputPrefixMat)
 
             uint32 mIndex = pSolo.multiMap.countInd.I[iMult] + iDed;
                 
-            std::ostringstream matOutStringStream;//(matOutString);
+            std::ostringstream matOutStringStream;
                 
             uint64 nCellGeneEntries = 0;
                 
             for (uint32 icb=0; icb<nCB; icb++)
                 nCellGeneEntries += uniqueAndMultCellCounts(icb, iDed, mIndex, nGeneUMIperCBmultiFill, matOutStringStream);
-            nGeneUMIperCBmultiFill = false; //arrays were filled - only do it once
+            nGeneUMIperCBmultiFill = false;
 
 
             ofstream countMatrixStream = ofstrOpenOwned(matrixFileName, ERROR_OUT, P);
             
-            //header
             countMatrixStream <<"%%MatrixMarket matrix coordinate real general\n";
             countMatrixStream <<"%\n";
             countMatrixStream << featuresNumber <<' '<< pSolo.cbWLsize <<' '<< nCellGeneEntries << '\n';
@@ -210,31 +193,12 @@ void SoloFeature::outputUniqueAndMultMatrices(const string &outputPrefixMat)
     };
 };
 
-//unique+multiple counts of one cell, appended to matOut; returns the number of matrix entries
 uint64 SoloFeature::uniqueAndMultCellCounts(uint32 icb, uint32 iDed, uint32 mIndex, bool nGeneUMIperCBmultiFill, std::ostringstream &matOutStringStream)
 {
     uint64 nCellGeneEntries = 0;
     uint32  cbInd1=indCB[icb]+1;
     
-    /* just unique
-    for (uint32 igm=countCellGeneUMIindex[icb]; igm<countCellGeneUMIindex[icb+1]; igm+=countMatStride) {
-                               
-        //feature index, CB index, count
-        matOutString += to_string(countCellGeneUMI[igm]+1) +' '+ to_string(cbInd1) +' '+ to_string(countCellGeneUMI[igm+iDed]) + '\n';
-        
-        ++nCellGeneEntries;
-    };
-    */
-    
-    /*//just multiple
-    for (uint32 igm=countMatMult.i[icb]; igm<countMatMult.i[icb+1]; igm+=countMatMult.s) {                      
-        matOutStringStream << int(countMatMult.m[igm])+1 <<' '<< cbInd1 <<' '<< countMatMult.m[igm+mIndex] <<'\n';
-        ++nCellGeneEntries;
-    };
-    */
-    
-    //if (false)
-    {//sum unique+multiple: go over sorted lists. TODO: use a map to combine (check efficiency)
+    {
         auto igm1 = countCellGeneUMIindex[icb];
         auto igm2 = countMatMult.i[icb];
         while ( igm1<countCellGeneUMIindex[icb+1] || igm2<countMatMult.i[icb+1] ) {
@@ -255,17 +219,17 @@ uint64 SoloFeature::uniqueAndMultCellCounts(uint32 icb, uint32 iDed, uint32 mInd
                 g2 = (uint32)-1;
             };
             
-            if (g1<g2) {//only unique counts for this gene
+            if (g1<g2) {
                 matOutStringStream << g1+1 <<' '<< cbInd1 <<' '<< c1 <<'\n';
                 igm1 += countMatStride;
-            } else if (g1>g2) {//only multiple counts for this gene
+            } else if (g1>g2) {
                 matOutStringStream << g2+1 <<' '<< cbInd1 <<' '<< c2 <<'\n';
                 igm2 += countMatMult.s;
                 if (nGeneUMIperCBmultiFill) {
                     nUMIperCBmulti[icb] += c2;
                     nGenePerCBmulti[icb]++;
                 };
-            } else {//unique and multiple counts for this gene
+            } else {
                 matOutStringStream << g1+1 <<' '<< cbInd1 <<' '<< c1+c2 <<'\n';
                 igm1 += countMatStride;
                 igm2 += countMatMult.s;

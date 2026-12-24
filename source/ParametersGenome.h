@@ -6,31 +6,30 @@
 
 class Parameters;
 
-class ParametersGenome {//"constant" genome parameters - user input
+class ParametersGenome {
 public:
     std::string gDir;
     std::string gLoad;
     
-    uint32 gType;//type code
+    uint32 gType;
     std::string gTypeString;
     
     std::vector <std::string> gFastaFiles;
     std::vector <std::string> gChainFiles;
-    //string gConsensusFile; DEPRECATED
 
     struct {
         int32 type;
         std::string typeString;
         std::string vcfFile;
-        std::vector<std::string> output; //which output to transform
+        std::vector<std::string> output;
         bool outYes=false, outSAM=false, outSJ=false, outQuant=false;
     } transform;
     
-    uint64 gSAindexNbases;//length of the SA pre-index strings
+    uint64 gSAindexNbases;
     uint64 gChrBinNbits;
-    uint64 gSAsparseD;//SA sparsity
-    uint64 gSuffixLengthMax;//maximum length of the suffixes, has to be longer than read length
-    std::vector <uint64> gFileSizes;//size of the genome files
+    uint64 gSAsparseD;
+    uint64 gSuffixLengthMax;
+    std::vector <uint64> gFileSizes;
 
     std::vector <std::string> sjdbFileChrStartEnd;
     std::string sjdbGTFfile;

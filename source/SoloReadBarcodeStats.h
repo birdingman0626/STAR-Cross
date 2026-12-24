@@ -17,7 +17,7 @@ public:
     uint64 numInvalidBarcodes()
     {
         uint64 n=0;
-        for (uint32 ii=0; ii<9; ii++) //first eight number record all invalid barcodes
+        for (uint32 ii=0; ii<9; ii++)
             n += V[ii];
         
         return n;

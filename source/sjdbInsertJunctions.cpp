@@ -14,7 +14,6 @@ void sjdbInsertJunctions(Parameters & P, Genome & mapGen, Genome & mapGen1, Sjdb
     time_t rawtime;
 
     if (mapGen.sjdbN>0 && sjdbLoci.chr.size()==0) {
-        //load from the saved genome, only if the loading did not happen already (if sjdb insertion happens at the 1st pass, sjdbLoci will be populated
         ifstream sjdbStreamIn = ifstrOpenOwned(P.pGe.gDir+"/sjdbList.out.tab", ERROR_OUT, "SOLUTION: re-generate the genome in pGe.gDir=" + P.pGe.gDir, P);
         sjdbLoadFromStream(sjdbStreamIn, sjdbLoci);
         sjdbLoci.priority.resize(sjdbLoci.chr.size(),30);
@@ -23,8 +22,6 @@ void sjdbInsertJunctions(Parameters & P, Genome & mapGen, Genome & mapGen1, Sjdb
     };
 
     if (P.twoPass.pass2) {
-        //load 1st pass new junctions
-        //sjdbLoci already contains the junctions from before 1st pass
         ifstream sjdbStreamIn ( P.twoPass.pass1sjFile.c_str() );
         if (sjdbStreamIn.fail()) {
             ostringstream errOut;
@@ -44,11 +41,10 @@ void sjdbInsertJunctions(Parameters & P, Genome & mapGen, Genome & mapGen1, Sjdb
         gtf.transcriptGeneSJ(P.sjdbInsert.outDir);
     };
 
-    //char *Gsj=new char [2*mapGen.sjdbLength*sjdbLoci.chr.size()*(P.var.yes ? 2:1)+1];//array to store junction sequences, will be filled in sjdbPrepare
-    auto GsjStorage=makeUninitArray<char>(2*mapGen.sjdbLength*sjdbLoci.chr.size()+1);//array to store junction sequences, will be filled in sjdbPrepare
+    auto GsjStorage=makeUninitArray<char>(2*mapGen.sjdbLength*sjdbLoci.chr.size()+1);
     char *Gsj=GsjStorage.get();
 
-    sjdbPrepare (sjdbLoci, P, mapGen.chrStart[mapGen.nChrReal], P.sjdbInsert.outDir, mapGen, Gsj);//mapGen.nGenome - change when replacing junctions
+    sjdbPrepare (sjdbLoci, P, mapGen.chrStart[mapGen.nChrReal], P.sjdbInsert.outDir, mapGen, Gsj);
     time ( &rawtime );
     P.inOut->logMain  << timeMonthDayTime(rawtime) << "   Finished preparing junctions" <<endl;
 
@@ -59,17 +55,13 @@ void sjdbInsertJunctions(Parameters & P, Genome & mapGen, Genome & mapGen1, Sjdb
         errOut << "SOLUTION: re-run with at least --limitSjdbInsertNsj "<<mapGen.sjdbN<<"\n";
         exitWithError(errOut.str(),std::cerr, P.inOut->logMain, EXIT_CODE_INPUT_FILES, P);
     };
-    //insert junctions into the genome and SA and SAi
     sjdbBuildIndex (P, Gsj, mapGen.G, mapGen.SA, (P.twoPass.pass2 ? mapGen.SApass2 : mapGen.SApass1), mapGen.SAi, mapGen, mapGen1);
-    GsjStorage.reset(); //junction sequences have been added to G
+    GsjStorage.reset();
     time ( &rawtime );
     P.inOut->logMain     << timeMonthDayTime(rawtime) << " ..... finished inserting junctions into genome" <<endl;
 
-    // OOB write removed: mapGen.SA.writePacked(mapGen.nSA,0) wrote one past the end of the SA array.
-    // Fix from upstream PR #2163 (eternal-flame-AD).
-
     if (P.pGe.sjdbInsertSave=="All")
-    {//save and copy all genome files into sjdbInsert.outDir, except those created above
+    {
         if (P.pGe.gDir != P.sjdbInsert.outDir)
         {
             copyFile(P.pGe.gDir+"/chrName.txt", P.sjdbInsert.outDir+"/chrName.txt");
@@ -98,6 +90,5 @@ void sjdbInsertJunctions(Parameters & P, Genome & mapGen, Genome & mapGen1, Sjdb
         ofstrClose(saIndexOut, P.sjdbInsert.outDir+"/SAindex", ERROR_OUT, P);
     };
 
-    //re-calculate genome-related parameters
     P.win.binN = mapGen.nGenome/(1LLU << P.win.binNbits)+1;
 };

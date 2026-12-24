@@ -7,7 +7,6 @@
 #include "AdaptiveSeedTypes.h"
 #include "SeedHitBatch.h"
 
-// Isolated experimental search adapter. No alignment/candidate selection changes.
 using GpuSeedQuery = SeedQuery;
 using GpuSeedMatch = SeedMatch;
 struct GpuSeedTiming {double upload=0, kernel=0, download=0;};
@@ -28,7 +27,6 @@ public:
     GpuSeedIndex& operator=(const GpuSeedIndex&)=delete;
     std::vector<GpuSeedMatch> search(const std::vector<char>& reads,
         const std::vector<GpuSeedQuery>& queries, GpuSeedTiming& timing);
-    // A slot has exactly one worker. Upload once, then reuse across adaptive rounds.
     uint64_t uploadReads(const std::vector<char>& reads, size_t slot=0);
     std::vector<GpuSeedMatch> searchPrepared(const std::vector<GpuSeedQuery>& queries,
         GpuSeedTiming& timing, size_t slot, uint64_t generation);
@@ -46,9 +44,8 @@ public:
     void configureWindowFilter(const unsigned long long* sjDstart, const unsigned long long* sjAstart, uint64_t sjdbN,
         uint64_t sjGstart, uint64_t sjdbLength, uint64_t sjdbOverhang, unsigned winBinNbits,
         uint64_t winAnchorDistNbins, uint64_t winFlankNbins, uint64_t winAnchorMultimapNmax);
-    // Consume a bounded prefix of the remaining reads; seeds stay in this slot.
     std::vector<SeedHitBatch> projectPrepared(size_t firstRead,size_t slot,uint64_t generation,bool partial=true);
-    const void* deviceGenome() const;  // resident genome bytes (genomeBytes long)
+    const void* deviceGenome() const;
     double indexUploadSeconds=0;
     uint64_t deviceBytes=0;
     uint64_t pinnedBytes=0;

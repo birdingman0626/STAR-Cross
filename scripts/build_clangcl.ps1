@@ -18,7 +18,6 @@ $BuildName = "build-clangcl"
 if ($FastMode) { $BuildName = "build-clangcl-fast" }
 $BuildDir = Join-Path $SourceDir $BuildName
 
-# Verify toolchain
 $cmakeExe = Join-Path $ToolchainDir "cmake\bin\cmake.exe"
 $ninjaExe = Join-Path $ToolchainDir "ninja\ninja.exe"
 $clangcl  = Join-Path $ToolchainDir "llvm\bin\clang-cl.exe"
@@ -33,7 +32,6 @@ foreach ($tool in @($cmakeExe, $ninjaExe, $clangcl)) {
 # Find and source vcvars64 (needed for Windows SDK headers/libs)
 $vcvarsPath = "C:\Program Files\Microsoft Visual Studio\18\Insiders\VC\Auxiliary\Build\vcvars64.bat"
 if (-not (Test-Path $vcvarsPath)) {
-    # Try common VS paths
     $vsWhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
     if (Test-Path $vsWhere) {
         $vsPath = & $vsWhere -latest -property installationPath
@@ -50,7 +48,6 @@ if ($Clean -and (Test-Path $BuildDir)) {
     Remove-Item $BuildDir -Recurse -Force
 }
 
-# CMake args
 $cmakeArgs = @(
     "-S", $SourceDir,
     "-B", $BuildDir,
@@ -75,7 +72,6 @@ Write-Host "  Fast mode:  $FastMode"
 Write-Host "  Output dir: $BuildDir"
 Write-Host ""
 
-# Configure
 Write-Host "[CMAKE] Configuring..."
 $output = cmd /c "call $configCmd"
 if ($LASTEXITCODE -ne 0) {
@@ -85,7 +81,6 @@ if ($LASTEXITCODE -ne 0) {
 }
 $output | Select-Object -Last 5 | Write-Host
 
-# Build
 Write-Host "[BUILD] Compiling..."
 $output = cmd /c "call $buildCmd"
 if ($LASTEXITCODE -ne 0) {
@@ -94,7 +89,6 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
-# Verify
 $starExe = Join-Path $BuildDir "STAR.exe"
 if ($FastMode) { $starExe = Join-Path $BuildDir "STARfast.exe" }
 # The binary name depends on whether STAR_FAST_MODE renames it
@@ -115,7 +109,6 @@ Write-Host "=== Build Successful ==="
 Write-Host "  Binary:  $starExe"
 Write-Host "  Version: $version"
 
-# List bundled DLLs
 $dlls = Get-ChildItem (Split-Path $starExe) -Filter "*.dll" -ErrorAction SilentlyContinue
 if ($dlls) {
     Write-Host "  Bundled DLLs:"

@@ -37,7 +37,7 @@ TEST_CASE("Novel junction set is shared by Parameters pass copies") {
     Parameters parameters(streams);
     parameters.sjNovel.assign({17},{29});
     Parameters pass(parameters);
-    parameters.sjNovel.assign({},{}); // the original drops its handle; the copy keeps the set
+    parameters.sjNovel.assign({},{});
     CHECK(pass.sjNovel.contains(17,29));
     CHECK(pass.sjNovel.size()==1);
     CHECK_FALSE(parameters.sjNovel.contains(17,29));

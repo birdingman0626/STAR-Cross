@@ -8,13 +8,11 @@
 #include "htslib/htslib/hts_endian.h"
 
 
-// Writes and flushes the BAM header; returns false if any write or the flush failed.
 [[nodiscard]] bool outBAMwriteHeader (BGZF* fp, const std::string &samh, const std::vector <std::string> &chrn, const std::vector <uint64> &chrl);
 // BAM stores reference lengths and positions as int32. Exits with a parameter
 // error if any reference is longer than that, so a run never writes a BAM whose
 // header and positions have silently wrapped.
 void requireBAMreferenceLengths(const std::vector <std::string> &chrn, const std::vector <uint64> &chrl, const std::string &bamName, Parameters &P);
-// Fatal OUTPUT error for a failed BAM write, flush or close of 'what'.
 void exitBAMwriteError(const std::string &what, Parameters &P);
 int bam_read1_fromArray(char *bamChar, bam1_t *b);
 std::string bam_cigarString (bam1_t *b);
@@ -28,7 +26,7 @@ int bamAttrArrayWrite(const std::vector<int32> &attr, const char* tagName, char*
 int bamAttrArrayWriteSAMtags(std::string &attrStr, char *attrArray, size_t capacity, Parameters &P);
 
 template <class TintType>
-TintType bamAttributeInt(const char *bamAux, const char *attrName) {//not tested!!!
+TintType bamAttributeInt(const char *bamAux, const char *attrName) {
     const char *attrStart=strstr(bamAux,attrName);
     if (attrStart==NULL) return (TintType) -1;
     switch (attrStart[2]) {
@@ -48,7 +46,7 @@ TintType bamAttributeInt(const char *bamAux, const char *attrName) {//not tested
 };
 
 template <typename intType>
-int bamAttrArrayWriteInt(intType xIn, const char* tagName, char* attrArray, Parameters &P) {//adapted from samtools
+int bamAttrArrayWriteInt(intType xIn, const char* tagName, char* attrArray, Parameters &P) {
     attrArray[0]=tagName[0];attrArray[1]=tagName[1];
     #define ATTR_RECORD_INT(_intChar,_intType,_intValue) \
         attrArray[2] = _intChar; \

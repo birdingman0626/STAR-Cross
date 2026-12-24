@@ -12,48 +12,37 @@ int alignToTranscript(Transcript &aG, uint64 trS1, uint16 exN1, uint32 *exSE1, u
     bool alignSpansExonIntr =false;
     bool alignSJconcordant  =true;
     
-    //we assume that align is fully contained in the transcript, i.e. alignStart>=trStart, alignEnd<=trEnd
-    //find exon that overlaps beginning of the read
-    
-    //TODO
-    //iab=0;
-    //distTSS=aG.exons[iab][EX_G]-trS1-exSE1[2*ex1]+exLenCum1[ex1];
-    //iab=aG.nExons-1;
-    //distTTS=trLen[tr1]-(gthaG.exons[iab][EX_G]-trS1-exSE1[2*ex1]+exLenCum1[ex1]+aG.exons[iab][EX_L]);
-    //if trStr1==2: TTS=trLen[tr1]-TTS, TSS=trLen[tr1]-TSS
-    
-    for (uint32 iab=0, ex1=0, bS=0, bE=0, eE=0, enS=0;  iab<aG.nExons;  iab++) {//scan through all blocks of the align
+    for (uint32 iab=0, ex1=0, bS=0, bE=0, eE=0, enS=0;  iab<aG.nExons;  iab++) {
 
         uint64 bEprev=bE;
 
-        if (aG.exons[iab][EX_G] < trS1) //this can happen for PE reads, when the 2nd mate protrudes to the left of the first
+        if (aG.exons[iab][EX_G] < trS1)
             return -1;
     
-        bS=(uint32) (aG.exons[iab][EX_G]-trS1);//block start
-        bE=bS+aG.exons[iab][EX_L]-1;//block end
+        bS=(uint32) (aG.exons[iab][EX_G]-trS1);
+        bE=bS+aG.exons[iab][EX_L]-1;
 
-        if (iab==0 || aG.canonSJ[iab-1]==-3) {//start of alig, or jump to another mate
+        if (iab==0 || aG.canonSJ[iab-1]==-3) {
             if (!binarySearch_leLeft<uint32>(bS, exSE1, 2*exN1, ex1))
-                return -1; //bS is outside of exons for this transcript
-            ex1 = ex1/2;//ex1 index, with alignStart>=ex1start
-        } else if (aG.canonSJ[iab-1]>=0) {//splice junction
-            if (bEprev == eE && bS == enS) {//eE and enS are still from the old ex1
-                ++ex1; //junction agrees
+                return -1;
+            ex1 = ex1/2;
+        } else if (aG.canonSJ[iab-1]>=0) {
+            if (bEprev == eE && bS == enS) {
+                ++ex1;
             } else {
                 alignSJconcordant = false;
                 if (!binarySearch_leLeft<uint32>(bS, exSE1, 2*exN1, ex1))
-                    return -1; //bS is outside of exons for this transcript
-                ex1 = ex1/2;//ex1 index, with alignStart>=ex1start
+                    return -1;
+                ex1 = ex1/2;
             };
         };
 
         eE  = exSE1[2*ex1+1];
-        enS = ex1+1<exN1 ? exSE1[2*(ex1+1)] : 0;//next exon start
+        enS = ex1+1<exN1 ? exSE1[2*(ex1+1)] : 0;
 
-        if (bS <= eE) {//block starts in the ex1 exon
+        if (bS <= eE) {
             if (bE > eE) {
                 alignSpansExonIntr = true;
-                //break;//if ex/in span is detected, no need to check anything else - no true : might still have non-concordant junction
             };
             alignExonic = true;
             
@@ -62,29 +51,28 @@ int alignToTranscript(Transcript &aG, uint64 trS1, uint16 exN1, uint32 *exSE1, u
             };
             distTrEnds[1] = eE - bE + (  ex1==(uint32)exN1-1 ?  0  :  exSE1[2*exN1-1]-exSE1[2*exN1-2]+1 + exLenCum1[exN1-1]-exLenCum1[ex1+1]  );
             
-        } else {//block starts in the intron
-            if (bE >= enS) {//block overlaps next exon
+        } else {
+            if (bE >= enS) {
                 alignSpansExonIntr = true;
-                //break;//if ex/in span is detected, no need to check anything else
             };
             alignIntronic = true;
         };
-    };//cycle over align blocks
+    };
 
-    if (!alignSJconcordant) //if align has a junction, it's always checked for concordance
-        return -1;          //even for exon/intron aligns, sjs have to be concordant, otherwise align is not consistent with this transcript model
+    if (!alignSJconcordant)
+        return -1;
 
     if (alignSpansExonIntr) {
-        return AlignVsTranscript::ExonIntronSpan; //align spans exon/intron boundary
+        return AlignVsTranscript::ExonIntronSpan;
         
-    } else if (!alignIntronic) {//align is purely exonic
-        return AlignVsTranscript::Concordant; //align is fully exonic and concordant
+    } else if (!alignIntronic) {
+        return AlignVsTranscript::Concordant;
         
-    } else {//align has introns
+    } else {
         if (alignExonic) {
-            return AlignVsTranscript::ExonIntron; //mixed exonic/intronic align, but no span
+            return AlignVsTranscript::ExonIntron;
         } else {
-            return AlignVsTranscript::Intron; //purely intronic align
+            return AlignVsTranscript::Intron;
         };
     };
 };
@@ -96,79 +84,75 @@ int alignToTranscriptMinOverlap(Transcript &aG, uint64 trS1, uint32 *exSE1, uint
     bool alignSpansExonIntr =false;
     bool alignSJconcordant  =true;
     
-    //we assume that align is fully contained in the transcript, i.e. alignStart>=trStart, alignEnd<=trEnd
-    //find exon that overlaps beginning of the read
-    
-    for (uint32 iab=0; iab<aG.nExons; iab++) {//scan through all blocks of the align
+    for (uint32 iab=0; iab<aG.nExons; iab++) {
               
-        uint32 bS=(uint32) (aG.exons[iab][EX_G]-trS1);//block start
+        uint32 bS=(uint32) (aG.exons[iab][EX_G]-trS1);
 
-        uint32 ex1=binarySearch1<uint32>(bS, exSE1, 2*exN1) / 2;// alignStart>=ex1start
-        if ((uint16)ex1==exN1-1) {//reached last exon. 
+        uint32 ex1=binarySearch1<uint32>(bS, exSE1, 2*exN1) / 2;
+        if ((uint16)ex1==exN1-1) {
             //we assume that the end of align is < end of transcript was checked before this function was called
             //ex1 is positive since align is entirely inside this transcript
-            alignExonic=true;//can only be exonic
+            alignExonic=true;
             break;
         };                    
         
-        while (iab < aG.nExons-1  &&  aG.canonSJ[iab] > -3  &&  aG.canonSJ[iab] < 0) {//indel, expand the block
+        while (iab < aG.nExons-1  &&  aG.canonSJ[iab] > -3  &&  aG.canonSJ[iab] < 0) {
             ++iab;
         };
             
-        uint32 bE=(uint32) (aG.exons[iab][EX_G] - trS1 + aG.exons[iab][EX_L] - 1);//block end
+        uint32 bE=(uint32) (aG.exons[iab][EX_G] - trS1 + aG.exons[iab][EX_L] - 1);
         
-        if ( bE-bS < minOverlapMinusOne ) //block is too short
+        if ( bE-bS < minOverlapMinusOne)
             continue;
         
         
-        uint32 eE  = exSE1[2*ex1+1];//exon1 end
-        uint32 enS = exSE1[2*ex1+2];//exon2 start
-        uint32 enE = exSE1[2*ex1+3];//exon2 end
+        uint32 eE  = exSE1[2*ex1+1];
+        uint32 enS = exSE1[2*ex1+2];
+        uint32 enE = exSE1[2*ex1+3];
 
-        //bS>=eS always
-        if (bS+minOverlapMinusOne <= eE) {//start is certainly in exon1
-            if (bE<=eE+minOverlapMinusOne) {//end is in exon1
+        if (bS+minOverlapMinusOne <= eE) {
+            if (bE<=eE+minOverlapMinusOne) {
                 alignExonic=true;
-            } else {//end spans into intron1
+            } else {
                 alignSpansExonIntr = true;
             };
             
-        } else if (bS+minOverlapMinusOne < enS) {//start is in the intron1
-            if (bE>=enS+minOverlapMinusOne) {//end is certainly in exon2 or intron2
+        } else if (bS+minOverlapMinusOne < enS) {
+            if (bE>=enS+minOverlapMinusOne) {
                 alignSpansExonIntr = true;
-            } else if (bE>eE+minOverlapMinusOne) {//end is certainly in intron1
-                if (enS-eE>1000000) {//if intron is too large, do not mark this align as intronic. This is to match velocyto.py logic. TODO: make it a parameter
-                    return -1;//no intronic match since the intron is too large. This prevents large introns from swallowing small genes inside them
+            } else if (bE>eE+minOverlapMinusOne) {
+                if (enS-eE>1000000) {//too large introns are not marked as intronic, to match velocyto.py logic
+                    return -1;
                 };
                 alignIntronic=true;
-            };//otherwise start and end are too close to exon1 end, no call
+            };
             
-        } else {//start is too close to the exon2 start
-            if (bE>enE+minOverlapMinusOne) {//end is certainly in intron2
+        } else {
+            if (bE>enE+minOverlapMinusOne) {
                 alignSpansExonIntr = true;
-            } else if (bE>=enS+minOverlapMinusOne) {//end is certainly in exon2
+            } else if (bE>=enS+minOverlapMinusOne) {
                 alignExonic=true;
-            };//otherwise start and end are too close to exon2 end, no call
+            };
         };
     
-        if (aG.sjYes && (alignIntronic || alignSpansExonIntr)) {//spliced align cannot overlap an intron
+        if (aG.sjYes && (alignIntronic || alignSpansExonIntr)) {
             alignSJconcordant=false;
             break;
         };
-    };//cycle over align blocks
+    };
     
-    if (!alignSJconcordant) //if align has a junction, it's always checked for concordance
-        return -1;          //even for exon/intron aligns, sjs have to be concordant, otherwise align is not consistent with this transcript model
+    if (!alignSJconcordant)
+        return -1;
     
     if (alignSpansExonIntr) {
-        return AlignVsTranscript::ExonIntronSpan; //align spans exon/intron boundary
-    } else if (!alignIntronic) {//align is purely exonic
-        return AlignVsTranscript::Concordant; //align is fully exonic and concordant
-     } else {//align has introns
+        return AlignVsTranscript::ExonIntronSpan;
+    } else if (!alignIntronic) {
+        return AlignVsTranscript::Concordant;
+     } else {
         if (alignExonic) {
-            return AlignVsTranscript::ExonIntron; //mixed exonic/intronic align, but no span
+            return AlignVsTranscript::ExonIntron;
         } else {
-            return AlignVsTranscript::Intron; //purely intronic align
+            return AlignVsTranscript::Intron;
         };
     };
 };
@@ -180,68 +164,65 @@ void Transcriptome::classifyAlign (Transcript **alignG, uint64 nAlignG, ReadAnno
     ReadAnnotFeature &annFeat = readAnnot.annotFeatures[SoloFeatureTypes::Gene];
 
     annFeat.fAlign.resize(nAlignG);    
-    uint32 reGe=(uint32)-2;//so that the first gene can be recorded
-    std::bitset<velocytoTypeGeneBits> reAnn; //initialized to 0 (false)
+    uint32 reGe=(uint32)-2;
+    std::bitset<velocytoTypeGeneBits> reAnn;
        
     for (uint64 iag=0; iag<nAlignG; iag++) {
         
         Transcript &aG=*alignG[iag];
 
-        //binary search through transcript starts
-        uint32 tr1=binarySearch1a<uint64>(aG.exons[0][EX_G], trS, nTr);//tr1 has the maximum transcript start such that it is still <= align start
+        uint32 tr1=binarySearch1a<uint64>(aG.exons[0][EX_G], trS, nTr);
         if (tr1==(uint32) -1) 
-            continue; //this alignment is outside of range of all transcripts
+            continue;
 
-        uint64 aGend=aG.exons[aG.nExons-1][EX_G]+aG.exons[aG.nExons-1][EX_L]-1; //TODO: this estimate does work if 2nd mate end is < 1st mate end
+        uint64 aGend=aG.exons[aG.nExons-1][EX_G]+aG.exons[aG.nExons-1][EX_L]-1;
 
         ++tr1;
-        do {//cycle back through all the transcripts
+        do {
             --tr1;
             if ( aGend>trE[tr1] ||
-                 (P.pSolo.strand >= 0 && (trStr[tr1]==1 ? aG.Str : 1-aG.Str) != (uint32)P.pSolo.strand) ) //!(this transcript contains the read, and has correct strand)
+                 (P.pSolo.strand >= 0 && (trStr[tr1]==1 ? aG.Str : 1-aG.Str) != (uint32)P.pSolo.strand) )
                      continue;
                  
             array<uint32, 2> distTrEnds;     
             int aStatus=alignToTranscript(aG, trS[tr1], trExN[tr1], exSE+2*trExI[tr1], exLenCum+trExI[tr1], distTrEnds);
             
-            if (aStatus==AlignVsTranscript::Concordant) {//align conforms with the transcript
+            if (aStatus==AlignVsTranscript::Concordant) {
 
                 uint64 distTTS = (uint64) ( trStr[tr1]==1 ? distTrEnds[1] : distTrEnds[0] );
                 readAnnot.transcriptConcordant.push_back({tr1,(uint32) distTTS});
 
-                annFeat.fSet.insert(trGene[tr1]);//genes for all alignments
+                annFeat.fSet.insert(trGene[tr1]);
                 annFeat.fAlign[iag].insert(trGene[tr1]);
             };
             
-            if ((P.pSolo.featureYes[SoloFeatureTypes::Velocyto] || P.pSolo.featureYes[SoloFeatureTypes::VelocytoSimple]) && nAlignG==1) {//another calculation for velocyto with minOverlapMinusOne=6
+            if ((P.pSolo.featureYes[SoloFeatureTypes::Velocyto] || P.pSolo.featureYes[SoloFeatureTypes::VelocytoSimple]) && nAlignG==1) {
                 
-                //6 is the hard code minOverlapMinusOne, to agree with velocyto's MIN_FLANK=5
                 aStatus=alignToTranscriptMinOverlap(aG, trS[tr1], exSE+2*trExI[tr1], trExN[tr1], 6);
                 
                 if (aStatus<0)
-                    continue; //align is not concordant with this transcript because one of the align junctions does not match transcript junction
+                    continue;
                 
-                //calculate reAnn
-                if (reGe!=(uint32)-1) {//not multi-mapper
+                if (reGe!=(uint32)-1) {
 
-                    if (reGe==(uint32)-2) //first gene
+                    if (reGe==(uint32)-2)
                         reGe=trGene[tr1];
 
-                    if (reGe!=trGene[tr1]) {//
-                        reGe=(uint32)-1; //marks multi-gene align
+                    if (reGe!=trGene[tr1]) {
+                        reGe=(uint32)-1;
                     } else {
-                        if (aStatus!=AlignVsTranscript::ExonIntronSpan) {//no exon/intron span
-                            reAnn.set(AlignVsTranscript::ExonIntronSpan, true);//meaning of this bit is NoExonIntronSpan
+                        if (aStatus!=AlignVsTranscript::ExonIntronSpan) {
+                            reAnn.set(AlignVsTranscript::ExonIntronSpan, true);
                             reAnn.set(aStatus, true);
                         };
                     };
                 };
                 
-                uint8 reAnn1=0; //initialized to 0 (false)
+                uint8 reAnn1=0;
                 reAnn1 = 1 << aStatus;
-                if (aStatus==AlignVsTranscript::ExonIntronSpan) {//span
-                    reAnn1 = reAnn1 | (1 << AlignVsTranscript::Intron); //span is also considered intronic
-                    reAnn1 = reAnn1 | (1 << AlignVsTranscript::Concordant); //span is also considered exonic
+                if (aStatus==AlignVsTranscript::ExonIntronSpan) {
+                    reAnn1 = reAnn1 | (1 << AlignVsTranscript::Intron);
+                    reAnn1 = reAnn1 | (1 << AlignVsTranscript::Concordant);
                 };
                 readAnnot.trVelocytoType.push_back({tr1, reAnn1});
             };
@@ -250,7 +231,6 @@ void Transcriptome::classifyAlign (Transcript **alignG, uint64 nAlignG, ReadAnno
     
     if ( annFeat.fSet.size()>0 )
         annFeat.ovType = ReadAnnotFeature::overlapTypes::exonic;
-    //VelocytoSimple logic
-    readAnnot.geneVelocytoSimple[0]=(reGe+2==0 ? (uint32)-1 : reGe);//-2 marks no gene, convert to -1 which marks either no gene or multigene - no output     
+    readAnnot.geneVelocytoSimple[0]=(reGe+2==0 ? (uint32)-1 : reGe);
     readAnnot.geneVelocytoSimple[1]=reAnn.to_ulong();
 };

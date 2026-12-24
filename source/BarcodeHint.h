@@ -7,7 +7,7 @@
 // or missing hint falls back to the original binary searches.
 struct BarcodeHint {
     uint64_t key=0;
-    int64_t exact=-2;   // -2: no hint; -1: not in the whitelist; else the whitelist index
-    uint64_t mask=0;    // when exact==-1: bit 3*i+(j-1) set if key^(j<<2i) is in the whitelist
+    int64_t exact=-2;
+    uint64_t mask=0;
 };
 #endif

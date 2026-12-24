@@ -6,16 +6,14 @@
 #include "outputSJ.h"
 #include "sjdbInsertJunctions.h"
 using namespace std;
-void twoPassRunPass1(Parameters &P, Genome &genomeMain, Transcriptome *transcriptomeMain, SjdbClass &sjdbLoci) //2-pass: 1st pass
+void twoPassRunPass1(Parameters &P, Genome &genomeMain, Transcriptome *transcriptomeMain, SjdbClass &sjdbLoci)
 {
     if (!P.twoPass.yes)
         return;
 
-    //re-define P and genomeMain for the pass1
     Genome genomeMain1(genomeMain, Genome::Snapshot::Borrowed);
 
     Parameters P1=P;
-    //turn off unnecessary calculations
     P1.outSAMtype[0]="None";
     P1.outSAMbool=false;
     P1.outBAMunsorted=false;
@@ -40,11 +38,11 @@ void twoPassRunPass1(Parameters &P, Genome &genomeMain, Transcriptome *transcrip
 
     P1.readMapNumber=min(P.twoPass.pass1readsN, P.readMapNumber);
 
-    P1.wasp.outputMode="None"; //no WASP filtering on the 1st pass
+    P1.wasp.outputMode="None";
     P1.wasp.yes = false;
     P1.wasp.SAMtag = false;
     
-    P1.pSolo.type=P1.pSolo.SoloTypes::None; //no solo in the first pass
+    P1.pSolo.type=P1.pSolo.SoloTypes::None;
     P1.pSolo.yes = false;
     
     g_statsAll.resetN();
@@ -52,7 +50,6 @@ void twoPassRunPass1(Parameters &P, Genome &genomeMain, Transcriptome *transcrip
     P.inOut->logProgress << timeMonthDayTime(g_statsAll.timeStartMap) <<"\tStarted 1st pass mapping\n" <<flush;
     *P.inOut->logStdOut << timeMonthDayTime(g_statsAll.timeStartMap) << " ..... started 1st pass mapping\n" <<flush;
 
-    //no genome conversion for 1st pass
     P1.pGe.transform.outYes = false;
     P1.pGe.transform.outQuant = false;
     P1.pGe.transform.outSAM = false;
@@ -64,7 +61,6 @@ void twoPassRunPass1(Parameters &P, Genome &genomeMain, Transcriptome *transcrip
     genomeMain.genomeOut.convYes = false;
     genomeMain.genomeOut.g = &genomeMain;
 
-    //run mapping for Pass1
     vector<ReadAlignChunk*> RAchunk1(P.runThreadN);
     vector<std::unique_ptr<ReadAlignChunk>> chunkOwners(P.runThreadN);
     for (int ii=0;ii<P1.runThreadN;ii++) {
@@ -73,10 +69,9 @@ void twoPassRunPass1(Parameters &P, Genome &genomeMain, Transcriptome *transcrip
     };
     mapThreadsSpawn(P1, RAchunk1.data());
     P.closeReadsFiles(); // reject failed input before pass1 completion or pass2 growth
-    outputSJ(RAchunk1.data(),P1); //collapse and output junctions
+    outputSJ(RAchunk1.data(),P1);
     chunkOwners.clear(); // release pass1 arenas before pass2 index growth
 
-    //back to requested genome conversions
     genomeMain.genomeOut.convYes = convYes;
     genomeMain.genomeOut.g = gOut;
 
@@ -86,11 +81,10 @@ void twoPassRunPass1(Parameters &P, Genome &genomeMain, Transcriptome *transcrip
     ofstream logFinal1 ( (P.twoPass.dir + "/Log.final.out").c_str());
     g_statsAll.reportFinal(logFinal1);
 
-    P.twoPass.pass2=true;//starting the 2nd pass
+    P.twoPass.pass2=true;
     P.twoPass.pass1sjFile=P.twoPass.dir+"/SJ.out.tab";
 
     sjdbInsertJunctions(P, genomeMain, genomeMain1, sjdbLoci);
 
-    //reopen reads files
     P.openReadsFiles();
 };

@@ -43,12 +43,11 @@ def main():
     root = Path(tempfile.mkdtemp(prefix="star-transcript3p-"))
     print(f"Evidence retained at: {root}", flush=True)
 
-    # Genome and annotation (all genes on + strand).
     genes = list(TRUTH) + SINGLE
     span = EXON1 + INTRON + EXON2 + EXTENSION
     chrom = []
     gtf = []
-    transcripts = {}  # transcript id -> spliced sequence
+    transcripts = {}
     for gene in genes:
         chrom.append("".join(rng.choices("ACGT", k=SPACER)))
         start = sum(map(len, chrom))  # 0-based gene start
@@ -84,7 +83,6 @@ def main():
                   str(root / "ref.fa"), "--sjdbGTFfile", str(root / "genes.gtf"), "--sjdbOverhang", "89",
                   "--genomeSAindexNbases", "8"])
 
-    # Cells, molecules and reads.
     barcodes = sorted({"".join(rng.choices("ACGT", k=16)) for _ in range(CELLS_PER_CLUSTER * 2 + 10)})
     cells = barcodes[:CELLS_PER_CLUSTER * 2]
     cluster_of = {cb: 1 + (i >= CELLS_PER_CLUSTER) for i, cb in enumerate(cells)}
@@ -130,7 +128,7 @@ def main():
     rows = [line.split() for line in (solo / "matrix.mtx").read_text().splitlines()
             if line and not line.startswith("%")]
     assert int(rows[0][0]) == len(features), "matrix rows must match features.tsv"
-    estimate = {(features[int(r) - 1], int(c)): float(v) for r, c, v in rows[1:]}  # rows[0]: dimensions
+    estimate = {(features[int(r) - 1], int(c)): float(v) for r, c, v in rows[1:]}
 
     results, failures = [], []
     for gene, fractions in TRUTH.items():

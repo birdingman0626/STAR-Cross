@@ -19,9 +19,6 @@ using Clock=std::chrono::steady_clock;
 double elapsed(Clock::time_point t) {return std::chrono::duration<double>(Clock::now()-t).count();}
 void checked(cudaError_t e) {if(e!=cudaSuccess) throw std::runtime_error(cudaGetErrorString(e));}
 struct Buffer {void* p=nullptr; ~Buffer(){if(p) cudaFree(p);} void allocate(size_t n){checked(cudaMalloc(&p,n));}};
-// Large host-to-device upload through a ring of pinned chunks: host threads fill one chunk
-// while the copy engine moves the previous ones. Pageable cudaMemcpy of the 28 GB index
-// ran at about 7 GB/s.
 void uploadLarge(void* device,const void* host,size_t bytes) {
     constexpr size_t chunk=size_t(128)<<20; constexpr int ring=4; constexpr unsigned fillers=4;
     if(bytes<=chunk) {checked(cudaMemcpy(device,host,bytes,cudaMemcpyHostToDevice)); return;}
@@ -44,7 +41,7 @@ void uploadLarge(void* device,const void* host,size_t bytes) {
         const char* src=static_cast<const char*>(host); char* dst=static_cast<char*>(device);
         for(size_t off=0,i=0;off<bytes;off+=chunk,++i) {
             const int b=int(i%ring); const size_t n=std::min(chunk,bytes-off);
-            checked(cudaEventSynchronize(done[b]));  // previous copy out of this chunk finished
+            checked(cudaEventSynchronize(done[b]));
             char* to=static_cast<char*>(staging[b]); const char* from=src+off;
             const size_t part=(n+fillers-1)/fillers;
             std::vector<std::thread> pool;
@@ -74,7 +71,6 @@ __device__ U packed(Index index,U i) {
     for(unsigned k=0;k<8;++k) value|=U(index.sa[bit/8+k])<<(8*k);
     return (value>>(bit%8))&((U(1)<<(index.strand+1))-1);
 }
-// Preserve the four CPU strand branches, including the special >3 genome rule.
 __device__ U compare(Index index,const unsigned char* read,const GpuSeedQuery& q,
                      U n,U l,U isa,bool& greater) {
     U value=packed(index,isa),position=value&((U(1)<<index.strand)-1);
@@ -83,12 +79,10 @@ __device__ U compare(Index index,const unsigned char* read,const GpuSeedQuery& q
         unsigned char s=read[q.forward ? q.start+i : q.start-i];
         if(bool(q.forward)!=genomeForward && s<4) s=3-s;
         int64_t coordinate=genomeForward ? int64_t(position)+int64_t(i) : int64_t(index.bytes)-1-int64_t(position)-int64_t(i);
-        // Genome::genomeLoad attaches symbol-5 guards on both ends. Preserve
-        // those sentinels explicitly rather than reading outside the device file.
         unsigned char g=coordinate<0 || U(coordinate)>=index.bytes ? 5 : index.genome[coordinate];
         if(s!=g) {greater=genomeForward ? s>g : !(s>g || g>3);return i;}
     }
-    return n; // greater is not an output on an exact match.
+    return n;
 }
 __device__ U median(U a,U b) {return a/2+b/2+(a%2+b%2)/2;}
 __device__ U range(Index index,const unsigned char* read,const GpuSeedQuery& q,
@@ -142,8 +136,8 @@ struct GpuSeedIndex::State {
         Buffer flags,taskKept,readTasks,selected,selectedCount,selectTemp;
         Pinned hostTaskKept,hostReadTasks,hostSelectedCount;
         size_t selectTempBytes=0;
-        U keptGuess=0; // kept hits downloaded with the counts (from recent batches); the rest needs a second copy
-        unsigned eventGuess=0; // seed events downloaded with the counts (from recent batches)
+        U keptGuess=0;
+        unsigned eventGuess=0;
         std::vector<std::vector<unsigned>> readNodes;
         std::vector<U> readLengths,hitCounts;
         size_t bytes=0;
@@ -170,7 +164,6 @@ GpuSeedIndex::GpuSeedIndex(const char* genome,U genomeBytes,const char* sa,U saB
     auto s=std::make_unique<State>();s->genomeBytes=genomeBytes;s->records=records;s->strand=strand;
     s->queryCapacity=batchCapacity;s->readCapacity=readCapacity;
     checked(cudaGetDevice(&s->device));
-    // Sleep while waiting on the device: spinning host threads take cores from mapping workers.
     (void)cudaSetDeviceFlags(gpuSyncScheduleFlag());
     (void)cudaGetLastError();
     deviceBytes=genomeBytes+saBytes+slots*(readCapacity+batchCapacity*(sizeof(GpuSeedQuery)+sizeof(GpuSeedMatch)));
@@ -299,7 +292,6 @@ GpuAdaptiveSeeds GpuSeedIndex::seedReads(const std::vector<char>& reads,
             throw std::invalid_argument("adaptive read range exceeds read pool");
     GpuAdaptiveSeeds output;output.reads.resize(ranges.size());output.summaries.resize(ranges.size());
     if(ranges.empty()) return output;
-    // One owner per slot; no host decisions between individual seed searches.
     checked(cudaSetDevice(state->device));
     auto& slot=*state->slots[slotId];
     std::memcpy(slot.hostQueries.p,ranges.data(),ranges.size()*sizeof(SeedReadRange));
@@ -327,7 +319,7 @@ GpuAdaptiveSeeds GpuSeedIndex::seedReads(const std::vector<char>& reads,
     if(counts.error || counts.used>state->eventCapacity)
         throw std::runtime_error("adaptive GPU seed error mask="+std::to_string(counts.error)+
             " (1=event capacity, 2=zero stride, 4=no progress, 8=seedPerReadNmax); no partial seeds accepted");
-    if(counts.used>eventGuess) {//the guess was short: fetch the rest
+    if(counts.used>eventGuess) {
         checked(cudaMemcpyAsync(static_cast<SeedNode*>(slot.hostEvents.p)+eventGuess,static_cast<SeedNode*>(slot.events.p)+eventGuess,
             (counts.used-eventGuess)*sizeof(SeedNode),cudaMemcpyDeviceToHost,slot.stream.value));
         checked(cudaStreamSynchronize(slot.stream.value));
@@ -339,7 +331,7 @@ GpuAdaptiveSeeds GpuSeedIndex::seedReads(const std::vector<char>& reads,
     slot.readNodes.resize(ranges.size());slot.readLengths.clear();slot.hitCounts.assign(ranges.size(),0);
     for(const auto& read:ranges) slot.readLengths.push_back(read.length);
     unsigned visited=0;
-    for(size_t i=0;i<ranges.size();++i) {// size each read's lists once (pieces is checked against the chain below)
+    for(size_t i=0;i<ranges.size();++i) {
         const size_t expected=std::min<size_t>(summaries[i].pieces,counts.used);
         slot.readNodes[i].clear(); slot.readNodes[i].reserve(expected); output.reads[i].reserve(expected);
     }
@@ -476,7 +468,7 @@ std::vector<SeedHitBatch> GpuSeedIndex::filterProjected(size_t first,size_t end,
             (selected-guess)*sizeof(SeedProjectedHit),cudaMemcpyDeviceToHost,slot.stream.value));
         checked(cudaStreamSynchronize(slot.stream.value));
     }
-    slot.keptGuess=std::max<U>(slot.keptGuess*7/8,U(selected)+U(selected)/4); // follows the batch size, decays slowly
+    slot.keptGuess=std::max<U>(slot.keptGuess*7/8,U(selected)+U(selected)/4);
     const auto* projected=static_cast<const SeedProjectedHit*>(slot.hostHits.p);
     unsigned task=0;size_t offset=0;
     for(auto& output:result) {

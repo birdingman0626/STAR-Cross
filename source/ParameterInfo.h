@@ -3,9 +3,9 @@
 
 class ParameterInfoBase {
 public:
-    std::string nameString; //string that identifies parameter
-    int inputLevel; //where the parameter was defined
-    int inputLevelAllowed; //at which input level parameter definition is allowed
+    std::string nameString;
+    int inputLevel;
+    int inputLevelAllowed;
     virtual void inputValues(std::istringstream &streamIn) =0;
     friend std::ostream& operator<< (std::ostream& o, ParameterInfoBase const& b);
     virtual ~ParameterInfoBase() {};
@@ -30,11 +30,11 @@ inline parameterType inputOneValue (std::istringstream &streamIn) {
 template <>
 inline std::string inputOneValue <std::string> (std::istringstream &streamIn) {
     std::string oneV="";
-    streamIn >> std::ws;//skip whitespace
-    if (streamIn.peek()!='"') {//simple parameter with no spaces or "
+    streamIn >> std::ws;
+    if (streamIn.peek()!='"') {
         streamIn >> oneV;
     } else {
-        streamIn.get();//skip "
+        streamIn.get();
         getline(streamIn,oneV,'"');
     };
     return oneV;
@@ -47,7 +47,7 @@ inline void printOneValue (parameterType *value, std::ostream& outStr) {
 };
 template <>
 inline void printOneValue <std::string> (std::string *value, std::ostream& outStr) {
-    if ((*value).find_first_of(" \t")!=std::string::npos) {//there is white space in the argument, put "" around
+    if ((*value).find_first_of(" \t")!=std::string::npos) {
         outStr << '\"' << *value <<'\"';
     } else {
         outStr << *value;
@@ -96,7 +96,7 @@ public:
         (*value).clear();
         while (streamIn.good()) {
             (*value).push_back(inputOneValue <parameterType> (streamIn));
-            streamIn >> std::ws; //remove white space, may arrive at the end of line
+            streamIn >> std::ws;
         };
     };
 

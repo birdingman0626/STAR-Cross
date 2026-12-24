@@ -32,8 +32,7 @@ InOutStreams::~InOutStreams() {
     logFinal.flush();
     outLocalChains.flush();
 
-    //logStdOutFile.close(); //do not want to close these log files, as some destructors (e.g. ~SharedMemory) might still write there
-    //logMain.close();
+    // Log files stay open: later destructors (e.g. ~SharedMemory) may still write to them.
 
     outSAMfile.close();
     outChimSAM.close();

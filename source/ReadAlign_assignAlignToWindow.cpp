@@ -7,44 +7,43 @@ void ReadAlign::assignAlignToWindow(uint64 a1, uint64 aLength, uint64 aStr, uint
 
     uint64 iW=winBin[aStr][a1>>P.win.binNbits];
 
-    if (iW==uintWinBinMax || (!aAnchor && aLength < WALrec[iW]) ) return; //alignment does not belong to any window, or it's shorter than rec-length
+    if (iW==uintWinBinMax || (!aAnchor && aLength < WALrec[iW]) ) return;
 
-    //check if this alignment overlaps with any other alignment in the window, record the longest of the two
-    {//do not check for overlap if this is an sj-align
+    {
         uint64 iA;
         for (iA=0; iA<nWA[iW]; iA++) {
             if (aFrag==WA[iW][iA][WA_iFrag] && WA[iW][iA][WA_sjA]==sjA \
                 && a1+WA[iW][iA][WA_rStart]==WA[iW][iA][WA_gStart]+aRstart \
                 && ( (aRstart>=WA[iW][iA][WA_rStart] && aRstart<WA[iW][iA][WA_rStart]+WA[iW][iA][WA_Length]) \
-                  || (aRstart+aLength>=WA[iW][iA][WA_rStart] && aRstart+aLength<WA[iW][iA][WA_rStart]+WA[iW][iA][WA_Length]) ) ) {//this piece overlaps with iA
+                  || (aRstart+aLength>=WA[iW][iA][WA_rStart] && aRstart+aLength<WA[iW][iA][WA_rStart]+WA[iW][iA][WA_Length]) ) ) {
                 break;
             };
         };
-        if (iA<nWA[iW]) {//found overlap
-            if (aLength>WA[iW][iA][WA_Length]) {//replace
+        if (iA<nWA[iW]) {
+            if (aLength>WA[iW][iA][WA_Length]) {
 
-                uint64 iA0;//iA0 is where the align has to be inserted
+                uint64 iA0;
                 for (iA0=0;iA0<nWA[iW];iA0++)
-                {//find the insertion point TODO binary search
+                {
                     if (iA0!=iA && aRstart<WA[iW][iA0][WA_rStart])
-                    {//do not compare with the piece to be removed
+                    {
                         break;
                     };
                 };
 
                 if (iA0>iA)
-                {//true insertion place since iA will be removed
+                {
                     --iA0;
                 };
 
-                if (iA0<iA) {//shift aligns down
-                    for (uint64 iA1=iA;iA1>iA0;iA1--) {//shift aligns to free up insertion point
+                if (iA0<iA) {
+                    for (uint64 iA1=iA;iA1>iA0;iA1--) {
                         for (uint64 ii=0;ii<WA_SIZE;ii++) {
                                 WA[iW][iA1][ii]=WA[iW][iA1-1][ii];
                         };
                     };
-                } else if (iA0>iA) {//shift aligns up
-                    for (uint64 iA1=iA;iA1<iA0;iA1++) {//shift aligns to free up insertion point
+                } else if (iA0>iA) {
+                    for (uint64 iA1=iA;iA1<iA0;iA1++) {
                         for (uint64 ii=0;ii<WA_SIZE;ii++) {
                                 WA[iW][iA1][ii]=WA[iW][iA1+1][ii];
                         };
@@ -56,43 +55,43 @@ void ReadAlign::assignAlignToWindow(uint64 a1, uint64 aLength, uint64 aStr, uint
                 WA[iW][iA0][WA_Length]=aLength;
                 WA[iW][iA0][WA_gStart]=a1;
                 WA[iW][iA0][WA_Nrep]=aNrep;
-                WA[iW][iA0][WA_Anchor]=int(aAnchor);//=0 if not, =1 if yes
+                WA[iW][iA0][WA_Anchor]=int(aAnchor);
                 WA[iW][iA0][WA_iFrag]=aFrag;
                 WA[iW][iA0][WA_sjA]=sjA;
 
             };
-            return; //do not record new align
+            return;
         };
     };
 
-    if (nWA[iW]==P.seed.perWindowNmax) {//too many aligns per window,  re-calcualte min-length, remove the shortest one,
+    if (nWA[iW]==P.seed.perWindowNmax) {
 
         WALrec[iW]=Lread+1;
-        for (uint64 iA=0; iA<nWA[iW]; iA++) {//find the new min-length
-            if (WA[iW][iA][WA_Anchor]!=1) WALrec[iW]=min(WALrec[iW],WA[iW][iA][WA_Length]); //protect the anchors - they are not counted for min-length
+        for (uint64 iA=0; iA<nWA[iW]; iA++) {
+            if (WA[iW][iA][WA_Anchor]!=1) WALrec[iW]=min(WALrec[iW],WA[iW][iA][WA_Length]);
         };
 
 
-        if (WALrec[iW]==Lread+1) {//this could happen if there are too many anchors
+        if (WALrec[iW]==Lread+1) {
             mapMarker=MARKER_TOO_MANY_ANCHORS_PER_WINDOW;
             nW=0;
             return;
         };
 
 
-        if (!aAnchor && aLength < WALrec[iW]) return; //alignment is shorter than min-length, do not record - unless it's an anchor
+        if (!aAnchor && aLength < WALrec[iW]) return;
 
         uint64 iA1=0;
-        for (uint64 iA=0; iA<nWA[iW]; iA++) {//remove the shortest aligns
-            if ( WA[iW][iA][WA_Anchor]==1 || WA[iW][iA][WA_Length] > WALrec[iW] ) {//re-record the anchors and long aligns
-                for (uint64 ii=0; ii<WA_SIZE; ii++) WA[iW][iA1][ii]=WA[iW][iA][ii]; //re-record the iA-th alignment into iA1-th place
+        for (uint64 iA=0; iA<nWA[iW]; iA++) {
+            if ( WA[iW][iA][WA_Anchor]==1 || WA[iW][iA][WA_Length] > WALrec[iW] ) {
+                for (uint64 ii=0; ii<WA_SIZE; ii++) WA[iW][iA1][ii]=WA[iW][iA][ii];
                 iA1++;
             };
         };
 
         nWA[iW]=iA1;
 
-        if (!aAnchor && aLength <= WALrec[iW]) {//current align was removed, zero out its nWAP
+        if (!aAnchor && aLength <= WALrec[iW]) {
             nWAP[iW]=0;
         };
 
@@ -104,27 +103,25 @@ void ReadAlign::assignAlignToWindow(uint64 a1, uint64 aLength, uint64 aStr, uint
         };
 
         uint64 iA;
-        for (iA=0;iA<nWA[iW];iA++) {//find the insertion point in case aligns are not sorted by aRstart
-                                    //TODO binary search
+        for (iA=0;iA<nWA[iW];iA++) {
             if (aRstart<WA[iW][iA][WA_rStart]) break;
         };
-        for (uint64 iA1=nWA[iW];iA1>iA;iA1--) {//shift aligns for free up insertion point
+        for (uint64 iA1=nWA[iW];iA1>iA;iA1--) {
             for (uint64 ii=0;ii<WA_SIZE;ii++) {
                     WA[iW][iA1][ii]=WA[iW][iA1-1][ii];
             };
         };
 
-        // now iW is the window to which this align belongs, record it
         WA[iW][iA][WA_rStart]=aRstart;
         WA[iW][iA][WA_Length]=aLength;
         WA[iW][iA][WA_gStart]=a1;
         WA[iW][iA][WA_Nrep]=aNrep;
-        WA[iW][iA][WA_Anchor]=int(aAnchor);//=0 if not, =1 if yes
+        WA[iW][iA][WA_Anchor]=int(aAnchor);
         WA[iW][iA][WA_iFrag]=aFrag;
         WA[iW][iA][WA_sjA]=sjA;
 
         nWA[iW]++;
         nWAP[iW]++;
-        if (aAnchor && WlastAnchor[iW]<iA) WlastAnchor[iW]=iA; //record the index of the last anchor
+        if (aAnchor && WlastAnchor[iW]<iA) WlastAnchor[iW]=iA;
     };
 };

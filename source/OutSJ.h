@@ -5,7 +5,7 @@
 #include "Genome.h"
 #include "unaligned.h"
 
-class Junction {//one junction
+class Junction {
 public:
     const static uint64 startP=0;
     const static uint64 gapP=startP+sizeof(uint64);
@@ -37,14 +37,13 @@ private:
 class OutSJ {
 
 public:
-    //all junctions
-    char* data; //sj array[Njunctions][dataSize]
+    char* data;
     std::vector<char> dataVec;
-    uint64 N, Nstore; //N=number of junctions stored; Nstore=storage size
+    uint64 N, Nstore;
     Junction oneSJ;
 
     OutSJ(uint64 nSJmax, Parameters &Pin, Genome &genomeIn);
-    void collapseSJ();//collapse the junctions in data
+    void collapseSJ();
 
     void dataSizeIncrease();
 
@@ -52,7 +51,7 @@ private:
     Parameters &P;
 };
 
-int compareSJ(const void* i1, const void* i2); //external functions
+int compareSJ(const void* i1, const void* i2);
 
 #endif
 

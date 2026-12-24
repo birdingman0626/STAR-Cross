@@ -15,8 +15,6 @@ ChimericAlign::ChimericAlign(ChimericSegment &seg1in, ChimericSegment &seg2in, i
         ex1 = al1->Str==1 ? 0 : al1->nExons-1;
         ex2 = al2->Str==0 ? 0 : al2->nExons-1;
     } else {
-        // Find the exon pair that overlaps in read space but maps to different chromosomes.
-        // This identifies where the chimeric junction lives within multi-exon layouts.
         auto chrIdx = [this](uint64 gPos) -> uint64 {
             uint64 lo = 0, hi = mapGen.nChrReal;
             while (lo + 1 < hi) {
@@ -38,9 +36,9 @@ ChimericAlign::ChimericAlign(ChimericSegment &seg1in, ChimericSegment &seg2in, i
                 uint64 gs2 = al2->exons[i2][EX_G];
                 uint64 s = max(rs1, rs2);
                 uint64 e = min(re1, re2);
-                if (s >= e) continue; // no read-space overlap
-                if (gs1 - rs1 == gs2 - rs2) continue; // same genomic mapping, not a junction
-                if (chrIdx(gs1) == chrIdx(gs2)) continue; // same chromosome — splice, not chimeric
+                if (s >= e) continue;
+                if (gs1 - rs1 == gs2 - rs2) continue;
+                if (chrIdx(gs1) == chrIdx(gs2)) continue;
                 uint64 overlap = e - s;
                 if (overlap > bestOverlap) {
                     bestOverlap = overlap;
@@ -53,13 +51,11 @@ ChimericAlign::ChimericAlign(ChimericSegment &seg1in, ChimericSegment &seg2in, i
         if (bestEx1 >= 0) {
             ex1 = bestEx1;
             ex2 = bestEx2;
-            // Ensure iFrag ordering for chimericCheck: iFrag(ex1) <= iFrag(ex2)
             if (al1->exons[ex1][EX_iFrag] > al2->exons[ex2][EX_iFrag]) {
                 swap(al1, al2);
                 swap(ex1, ex2);
             }
         } else {
-            // Fallback: positional selection for non-overlapping segment pairs
             ex1 = al1->Str==1 ? 0 : al1->nExons-1;
             ex2 = al2->Str==0 ? 0 : al2->nExons-1;
         }
@@ -69,15 +65,8 @@ ChimericAlign::ChimericAlign(ChimericSegment &seg1in, ChimericSegment &seg2in, i
 bool ChimericAlign::chimericCheck() {
     bool chimGood=true;
 
-    chimGood = chimGood && al1->exons[ex1][EX_iFrag] <= al2->exons[ex2][EX_iFrag];//otherwise - strange configuration, both segments contain two mates
-        //if ( trChim[0].exons[e0][EX_iFrag] > trChim[1].exons[e1][EX_iFrag] ) {//strange configuration, rare, similar to the next one
-        //    chimN=0;//reject such chimeras
-            //good test example:
-            //CTTAGCTAGCAGCGTCTTCCCAGTGCCTGGAGGGCCAGTGAGAATGGCACCCTCTGGGATTTTTGCTCCTAGGTCT
-            //TTGAGGTGAAGTTCAAAGATGTGGCTGGCTGTGAGGAGGCCGAGCTAGAGATCATGGAATTTGTGAATTTCTTGAA
-        //} else
+    chimGood = chimGood && al1->exons[ex1][EX_iFrag] <= al2->exons[ex2][EX_iFrag];
 
-    //junction overhangs too short for chimerically spliced mates
     chimGood = chimGood && (al1->exons[ex1][EX_iFrag] < al2->exons[ex2][EX_iFrag] || (al1->exons[ex1][EX_L] >= pCh.junctionOverhangMin &&  al2->exons[ex2][EX_L] >= pCh.junctionOverhangMin) );
 
     return chimGood;

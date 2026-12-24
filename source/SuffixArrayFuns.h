@@ -9,7 +9,6 @@ uint64 compareSeqToGenome(const SeedIndexView &mapGen, const char* const* s2, ui
 uint64 findMultRange(const SeedIndexView &mapGen, uint64 i3, uint64 L3, uint64 i1, uint64 L1, uint64 i1a, uint64 L1a, uint64 i1b, uint64 L1b, const char* const* s, bool dirR, uint64 S);
 uint64 maxMappableLength(const SeedIndexView &mapGen, const char* const* s, uint64 S, uint64 N, uint64 i1, uint64 i2, bool dirR, uint64& L, uint64* indStartEnd);
 #ifdef STAR_SEED_HINT_REPLAY
-// Replay only: one preferred interior probe; the eligible bounds stay exact.
 uint64 maxMappableLengthHint(const SeedIndexView &mapGen, const char* const* s, uint64 S, uint64 N, uint64 i1, uint64 i2,
                            bool dirR, uint64& L, uint64* indStartEnd, uint64 preferredProbe);
 #endif

@@ -4,17 +4,11 @@
 using namespace std;
 inline uint64 medianUint2(uint64 a, uint64 b)
 {
-    // returns (a+b)/2
     return a/2 + b/2 + (a%2 + b%2)/2;
 };
 
 uint64 compareSeqToGenome(const SeedIndexView &mapGen, const char* const* s2, uint64 S, uint64 N, uint64 L, uint64 iSA, bool dirR, bool& compRes)
 {
-    /* compare s to g, find the maximum identity length
-     * s2[0] read sequence; s2[1] complementary sequence
-     * S position to start search from in s2[0],s2[1]
-     * dirR forward or reverse direction search on read sequence
-     */
 
     int64 ii;
     #ifdef STAR_CAPTURE_SEEDS
@@ -22,12 +16,12 @@ uint64 compareSeqToGenome(const SeedIndexView &mapGen, const char* const* s2, ui
     #endif
 
     uint64 SAstr=mapGen.SA[iSA];
-    bool dirG = (SAstr>>mapGen.GstrandBit) == 0; //forward or reverse strand of the genome
+    bool dirG = (SAstr>>mapGen.GstrandBit) == 0;
     SAstr &= mapGen.GstrandMask;
 
     const char *g=mapGen.G;
 
-    if (dirR && dirG) {//forward on read, forward on genome
+    if (dirR && dirG) {
         const char* s  = s2[0] + S + L;
         g += SAstr + L;
         for (ii=0;(uint64) ii < N-L; ii++)
@@ -45,7 +39,7 @@ uint64 compareSeqToGenome(const SeedIndexView &mapGen, const char* const* s2, ui
                 };
             };
         };
-        return N; //exact match
+        return N;
     } else if (dirR && !dirG) {
         const char* s  = s2[1] + S + L;
         g += (int64) (mapGen.nGenome-1-SAstr) - (int64) L; // can be -1: signed, not a wrapped unsigned offset
@@ -84,7 +78,7 @@ uint64 compareSeqToGenome(const SeedIndexView &mapGen, const char* const* s2, ui
             };
         };
         return N;
-    } else {//if (!dirR && !dirG)
+    } else {
         const char* s  = s2[0] + ((int64) S - (int64) L);
         g += (int64) (mapGen.nGenome-1-SAstr) - (int64) L; // can be -1: signed, not a wrapped unsigned offset
         for (ii=0; (uint64) ii < N-L; ii++)
@@ -107,28 +101,28 @@ uint64 compareSeqToGenome(const SeedIndexView &mapGen, const char* const* s2, ui
 };
 
 uint64 findMultRange(const SeedIndexView &mapGen, uint64 i3, uint64 L3, uint64 i1, uint64 L1, uint64 i1a, uint64 L1a, uint64 i1b, uint64 L1b, const char* const* s, bool dirR, uint64 S)
-{    // given SA index i3 and identity length L3, return the index of the farthest element with the same length, starting from i1,L1 or i1a,L1a, or i1b,L1b
+{
     #ifdef STAR_CAPTURE_SEEDS
     if(auto* w=seedTrace::worker()) ++w->ranges;
     #endif
 
     bool compRes;
 
-    if (L1<L3) { //search between i1 and i3
+    if (L1<L3) {
         L1b=L1; i1b=i1; i1a=i3;
     }
     else {
-        if (L1a<L1) {//search between i1a and i1b, else: search bewtween i1a and i1b
+        if (L1a<L1) {
             L1b=L1a; i1b=i1a; i1a=i1;
         };
     };
-    while ( (i1b+1<i1a)|(i1b>i1a+1) ) { //L1a is the target length, i1a...i1b is the initial range, i1c,L1c is the value in the middle
+    while ( (i1b+1<i1a)|(i1b>i1a+1) ) {
         uint64 i1c=medianUint2(i1a,i1b);
         uint64 L1c=compareSeqToGenome(mapGen,s,S,L3,L1b,i1c,dirR,compRes);
         if (L1c==L3) {
             i1a=i1c;
         }
-        else { //L1c<L3, move i1c
+        else {
             i1b=i1c;L1b=L1c;
         };
     };
@@ -146,10 +140,6 @@ uint64 maxMappableLength(const SeedIndexView &mapGen, const char* const* s, uint
     #ifdef STAR_CAPTURE_SEEDS
     seedTrace::Timer diagnostic(&seedTrace::Worker::extensionNs);
     #endif
-    /* find minimum mappable length of sequence s to the genome g with suffix array SA; length(s)=N; [i1 i2] is initial suffix array search bounds.
-     * returns number of mappings (1=unique);range indStartEnd; min mapped length = L
-     * binary search in SA space
-     */
 
     bool compRes;
 
@@ -161,20 +151,11 @@ uint64 maxMappableLength(const SeedIndexView &mapGen, const char* const* s, uint
     L= min(L1,L2);
 
     L1a=L1;L1b=L1;i1a=i1;i1b=i1;
-    L2a=L2;L2b=L2;i2a=i2;i2b=i2;   // track boundaries of best matching suffix array ranges
+    L2a=L2;L2b=L2;i2a=i2;i2b=i2;
 
 
-    //  suffix array
-    // ---------------------------
-    //   i1, L1
-    //
-    //   i3, L3
-    //
-    //   i2, L2
-    // --------------------------
-
-    i3=i1;L3=L1; //in case i1+1>=i2 an not iteration of the loope below is ever made
-    while (i1+1<i2) {//main binary search loop
+    i3=i1;L3=L1;
+    while (i1+1<i2) {
         #ifdef STAR_SEED_HINT_REPLAY
         if constexpr (UseHint) {
             // A hint chooses a probe, never a bound. All suffixes remain eligible
@@ -186,18 +167,16 @@ uint64 maxMappableLength(const SeedIndexView &mapGen, const char* const* s, uint
         i3=medianUint2(i1,i2);
         L3=compareSeqToGenome(mapGen,s,S,N,L,i3,dirR,compRes);
 
-        if (L3==N) break; //found exact match, exit the binary search
+        if (L3==N) break;
 
-        if (compRes) { //move 1 to 3
+        if (compRes) {
             if (L3>L1) {
                L1b=L1a; L1a=L1; i1b=i1a; i1a=i1;
-               // L1b, i1b - captures history of last time the max score shifted.
-               // L1a, i1a - tracks current shift.
             };
             i1=i3;L1=L3;
         }
         else {
-            if (L3>L2) { //move 2 to 3
+            if (L3>L2) {
                L2b=L2a; L2a=L2; i2b=i2a; i2a=i2;
             };
             i2=i3;L2=L3;
@@ -206,20 +185,18 @@ uint64 maxMappableLength(const SeedIndexView &mapGen, const char* const* s, uint
 
     };
 
-    if (L3<N) {//choose longest alignment length between L1 and L2
+    if (L3<N) {
         if (L1>L2) {
             i3=i1;L3=L1;
         } else {
             i3=i2;L3=L2;
         };
     };
-    // now i3,L3 is the "best" alignment, i.e. longest length
 
-    // find the range of SA indices in which the identiyLength is the same
     i1=findMultRange(mapGen,i3,L3,i1,L1,i1a,L1a,i1b,L1b,s,dirR,S);
     i2=findMultRange(mapGen,i3,L3,i2,L2,i2a,L2a,i2b,L2b,s,dirR,S);
 
-    L=L3; //output
+    L=L3;
     indStartEnd[0]=i1;
     indStartEnd[1]=i2;
 
@@ -241,35 +218,25 @@ uint64 maxMappableLengthHint(const SeedIndexView &mapGen, const char* const* s, 
 int compareRefEnds (const SeedIndexView &mapGen, uint64 SAstr, uint64 gInsert, bool strG, bool strR)
 {
     if ( strG)
-    {// + strand g
+    {
        return strR ? (SAstr < gInsert ? 1:-1) : 1;
     } else
-    {// - strand g
+    {
        return strR ? -1 : ( gInsert==(uint64) -1 ? -1 : ( SAstr < mapGen.nGenome-gInsert ? 1:-1) );
     };
 };
 
 uint64 compareSeqToGenome1(const SeedIndexView &mapGen, const char* const* s2, uint64 S, uint64 N, uint64 L, uint64 iSA, bool dirR, uint64 gInsert, int & compRes)
 {
-    /* compare s to g, find the maximum identity length
-     * s2[0] read sequence; s2[1] complementary sequence
-     * S position to start search from in s2[0],s2[1]
-     * dirR: strand of the s
-     * different treatment of 5 (spacer) in the sequence and genome
-     * 5 is allowed in the sequence
-     * 5 in the genome is < than 5 in the sequence
-     */
-
-    //TODO no need for complementary sequence
 
     int64 ii;
 
     uint64 SAstr=mapGen.SA[iSA];
-    bool dirG = (SAstr>>mapGen.GstrandBit) == 0; //forward or reverse strand of the genome
+    bool dirG = (SAstr>>mapGen.GstrandBit) == 0;
     SAstr &= mapGen.GstrandMask;
     const char *g=mapGen.G;
 
-    if (dirG) {//forward on read, forward on genome
+    if (dirG) {
         const char* s  = s2[0] + S + L;
         g += SAstr + L;
         for (ii=0;(uint64) ii < N-L; ii++)
@@ -286,12 +253,12 @@ uint64 compareSeqToGenome1(const SeedIndexView &mapGen, const char* const* s2, u
                     return ii+L;
                 };
             } else if (s[ii]==GENOME_spacingChar)
-            {//this already implies the s[ii]==g[ii]
+            {
                 compRes=compareRefEnds (mapGen, SAstr, gInsert, dirG, dirR);
                 return ii+L;
             };
         };
-        return N; //exact match
+        return N;
     }
     else
     {
@@ -314,7 +281,7 @@ uint64 compareSeqToGenome1(const SeedIndexView &mapGen, const char* const* s2, u
                 };
                 break;
             } else if (s[ii]==GENOME_spacingChar)
-            {//this already implies the s[ii]==g[ii]
+            {
                 compRes=compareRefEnds (mapGen, SAstr, gInsert, dirG, dirR);
                 return ii+L;
             };
@@ -326,62 +293,50 @@ uint64 compareSeqToGenome1(const SeedIndexView &mapGen, const char* const* s2, u
 
 uint64 suffixArraySearch1(const SeedIndexView &mapGen, const char* const* s, uint64 S, uint64 N, uint64 gInsert, bool strR, uint64 i1, uint64 i2, uint64 L)
 {
-    /* binary search in SA space
-     * s[0],s[1] - query sequence, complementary sequence
-     * S - start offset
-     * N - sequence length
-     * g - genome sequence
-     * gInsert - index where the sequence insertion happened
-     * SA - suffix array
-     * strR - strand of the query sequence
-     * i1,i2 = starting indices in SA
-     * L - starting length
-     * output: first SA index > searched string, i.e. g[SA[index-1]]<s<g[SA[index]]
-     */
 
     int compRes;
 
     uint64 L1=compareSeqToGenome1(mapGen,s,S,N,L,i1,strR,gInsert,compRes);
     if (compRes<0)
-    {// the sequence is smaller than the first index of the SA, cannot proceed
+    {
         L=L1;
         return 0;
     };
 
     uint64 L2=compareSeqToGenome1(mapGen, s,S,N,L,i2,strR,gInsert,compRes);
     if (compRes>0)
-    {//the sequence is bigger than the last SA index, return a huge number
+    {
         L=L2;
         return (uint64) -2;
     };
 
     L=min(L1,L2);
 
-    uint64 i3=i1,L3=L1; //in case i1+1>=i2 an not iteration of the loope below is ever made
-    while (i1+1<i2) {//main binary search loop
+    uint64 i3=i1,L3=L1;
+    while (i1+1<i2) {
         i3=medianUint2(i1,i2);
-        L3=compareSeqToGenome1(mapGen,s,S,N,L,i3,strR,gInsert,compRes);//cannot do this because these sj sequences contains spacers=5
-        if (L3==N) {//this should not really happen
+        L3=compareSeqToGenome1(mapGen,s,S,N,L,i3,strR,gInsert,compRes);
+        if (L3==N) {
             L=N;
             return i3;
         };
 
         if (compRes>0)
-        { //move 1 to 3
+        {
             i1=i3;L1=L3;
         } else if (compRes<0)
-        {//move 2 to 3
+        {
             i2=i3;L2=L3;
         }
         L= min(L1,L2);
     };
-    return i2; //index at i2 is always bigger than the sequence
+    return i2;
 };
 
 uint64 funCalcSAiFromSA(char* gSeq, PackedArray& gSA, const SeedIndexView &mapGen, uint64 iSA, int L, int & iL4)
 {
     uint64 SAstr=gSA[iSA];
-    bool dirG = (SAstr>>mapGen.GstrandBit) == 0; //forward or reverse strand of the genome
+    bool dirG = (SAstr>>mapGen.GstrandBit) == 0;
     SAstr &= mapGen.GstrandMask;
     iL4=-1;
     uint64 saind=0;

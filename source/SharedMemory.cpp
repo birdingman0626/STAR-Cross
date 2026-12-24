@@ -15,8 +15,8 @@
 #else
     #include <sys/mman.h>
     #include <sys/shm.h>
-    #include <sys/stat.h>        /* For mode constants */
-    #include <fcntl.h>           /* For O_* constants */
+    #include <sys/stat.h>
+    #include <fcntl.h>
     #include <semaphore.h>
     #include <sys/sem.h>
     #include <errno.h>
@@ -24,7 +24,6 @@
 #endif
 
 #if defined(COMPILE_FOR_MAC) || defined(__APPLE__) || defined(__FreeBSD__)
-  // macOS/FreeBSD: SHM_NORESERVE is Linux-specific; define as 0 (no-op)
   #ifndef SHM_NORESERVE
     #define SHM_NORESERVE 0
   #endif
@@ -144,13 +143,12 @@ SharedMemory::LoaderState SharedMemory::GetLoaderState()
         _lockSemID = semget(_key, 0, 0);
     if (_lockSemID < 0)
         return LoaderState::Unknown;
-    // Read "recorded" first: the creator raises both in one semop.
     const int recorded = semctl(_lockSemID, kSemLoaderRecorded, GETVAL);
     if (recorded <= 0)
         return LoaderState::Unknown;
     const int alive = semctl(_lockSemID, kSemLoaderAlive, GETVAL);
     if (alive < 0)
-        return LoaderState::Unknown; // set removed meanwhile (explicit Remove)
+        return LoaderState::Unknown;
     return alive > 0 ? LoaderState::Loading : LoaderState::Exited;
 #else
     return LoaderState::Unknown;
@@ -201,7 +199,7 @@ SharedMemory::~SharedMemory()
     try
     {
         AdmissionGuard guard(*this);
-        LoaderFinished(); // an unfinished load is abandoned; waiters detect it
+        LoaderFinished();
         int inUse = SharedObjectsUseCount()-1;
         const bool noSegment = _needsAllocation;
         Close();
@@ -255,7 +253,7 @@ void SharedMemory::Allocate(size_t shmSize)
         throw _exception;
 
     const bool created = !_exception.HasError();
-    _exception.ClearError(); // someone else came in first so retry open
+    _exception.ClearError();
 
     try {
         OpenIfExists();
@@ -264,7 +262,7 @@ void SharedMemory::Allocate(size_t shmSize)
         // unlink a pre-existing segment when attaching/mapping it fails.
         if (created) {
             _needsAllocation = false;
-            try { Unlink(); } catch (...) {} // preserve the original failure
+            try { Unlink(); } catch (...) {}
         }
         throw;
     }
@@ -307,7 +305,7 @@ void SharedMemory::CreateAndInitSharedObject(size_t shmSize)
 #ifdef POSIX_SHARED_MEM
     _shmID=shm_open(GetPosixObjectKey().c_str(), O_CREAT | O_RDWR | O_EXCL, 0666);
 #else
-    _shmID=shmget(_key, toReserve, IPC_CREAT | IPC_EXCL | SHM_NORESERVE | 0666); //        _shmID = shmget(shmKey, shmSize, IPC_CREAT | SHM_NORESERVE | SHM_HUGETLB | 0666);
+    _shmID=shmget(_key, toReserve, IPC_CREAT | IPC_EXCL | SHM_NORESERVE | 0666);
 #endif
 
     if (_shmID == -1)
@@ -328,7 +326,7 @@ void SharedMemory::CreateAndInitSharedObject(size_t shmSize)
     if (err == -1)
     {
         const int detail = errno;
-        _needsAllocation = false; // this attempt owns the newly created name
+        _needsAllocation = false;
         try { Unlink(); } catch (...) {}
         ThrowError(EFTRUNCATE, detail);
     }
@@ -347,7 +345,7 @@ void SharedMemory::OpenIfExists()
 }
     bool exists=_shmID>=0;
     if (! (exists || errno == ENOENT))
-        ThrowError(EOPENFAILED, errno); // it's there but we couldn't get a handle
+        ThrowError(EOPENFAILED, errno);
 
     if (exists)
     {
@@ -386,7 +384,7 @@ void SharedMemory::MapSharedObjectToMemory()
     _mappedSize = size;
 #else
 #ifdef _WIN32
-    ThrowError(EMAPFAILED, ENOSYS); // Windows shim deliberately does not implement IPC.
+    ThrowError(EMAPFAILED, ENOSYS);
 #else
     struct shmid_ds info;
     if (shmctl(_shmID, IPC_STAT, &info) == -1)

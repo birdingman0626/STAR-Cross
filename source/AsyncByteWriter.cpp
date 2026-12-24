@@ -6,7 +6,7 @@ using namespace std;
 AsyncByteWriter::AsyncByteWriter(size_t maximum,std::function<void(char*,size_t)> output)
     :sink(std::move(output)),maximumPacketBytes(maximum) {
     if (!maximum || !sink) throw std::invalid_argument("invalid asynchronous byte writer");
-    spare.reserve(2); // never allocates after a successful sink; see header bound
+    spare.reserve(2);
     worker=std::thread([this]{consume();});
 }
 // Normal shutdown calls finish() and handles its error. Here another failure is

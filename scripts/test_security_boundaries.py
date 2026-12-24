@@ -51,7 +51,7 @@ int main(void) {
     char literal[] = "cache/%x/%12x";
     assert(expand_cache_path(path, literal, "abc") == 0);
     assert(strcmp(path, "cache/%x/%12x/abc") == 0);
-    // Unknown escapes used to consume output without reducing capacity.
+    // Unknown escapes must reduce the remaining output capacity.
     char oversized[PATH_MAX + 4];
     for (size_t i=0; i<PATH_MAX; i++) oversized[i] = i%2 ? 'x' : '%';
     oversized[PATH_MAX] = 'a'; oversized[PATH_MAX+1] = 0;

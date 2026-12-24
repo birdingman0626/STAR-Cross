@@ -33,7 +33,7 @@ BEGIN {
 } 
 {
     if (ARGIND==1) {
-        L[FNR]=$1; # record gene names (1st column)
+        L[FNR]=$1;
     } else {
         if ($1!=L[FNR]) {
             print "File #" ARGIND ": " FILENAME " is not sorted properly, sort all files by the first column" >/dev/err;

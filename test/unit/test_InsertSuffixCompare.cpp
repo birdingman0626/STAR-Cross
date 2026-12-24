@@ -95,7 +95,7 @@ inline int compareSuffixesFromWord ( const void *a, const void *b, uint64 wordSt
 };
 int compareSuffixes ( const void *a, const void *b) {return compareSuffixesFromWord(a,b,0);};
 int compareSuffixesSkipFirstWord ( const void *a, const void *b) {return compareSuffixesFromWord(a,b,1);};
-} // namespace legacy
+}
 
 static int compareUint(const CompareUintAndSuffixes &c, const uint64 *a, const uint64 *b) {
     return c.compare(*reinterpret_cast<const UintAndSuffix*>(a), *reinterpret_cast<const UintAndSuffix*>(b));
@@ -136,7 +136,7 @@ vector<char> randomSequence(mt19937_64 &rng, uint64_t n, int letters) {
     uniform_int_distribution<int> letter(0,letters-1), sep(0,15), copyLen(4,40);
     for (uint64_t ii=0; ii<n; ii++) {
         seq[ii]= sep(rng)==0 ? 5 : (char) letter(rng);
-        if (ii>=64 && sep(rng)==1) {//repeat an earlier block
+        if (ii>=64 && sep(rng)==1) {
             uint64_t len=copyLen(rng), from=rng()%(ii-40);
             for (uint64_t jj=0; jj<len && ii<n; jj++,ii++) seq[ii]=seq[from+jj];
             ii--;
@@ -146,7 +146,6 @@ vector<char> randomSequence(mt19937_64 &rng, uint64_t n, int letters) {
     return seq;
 }
 
-// nInd distinct suffix starts in [0,idxN) with keys from a small range.
 vector<uint64> randomPairs(mt19937_64 &rng, uint64_t nInd, uint64_t idxN, uint64_t keyN) {
     vector<uint64> idx(idxN);
     for (uint64_t ii=0; ii<idxN; ii++) idx[ii]=ii;
@@ -158,7 +157,7 @@ vector<uint64> randomPairs(mt19937_64 &rng, uint64_t nInd, uint64_t idxN, uint64
     };
     return pairs;
 }
-} // namespace
+}
 
 TEST_CASE("Context comparators sort {key, suffix} pairs exactly like the former qsort") {
     mt19937_64 rng(20261104);
@@ -179,7 +178,7 @@ TEST_CASE("Context comparators sort {key, suffix} pairs exactly like the former 
         const uint64 L=(iter%5==0) ? 10000 : 1+rng()%64;
         uint64 maxIdx=0;
         for (uint64 ii=0; ii<nInd; ii++) maxIdx=max(maxIdx, pairs[2*ii+1]);
-        const uint64 N=n-rng()%(n-maxIdx); //N>maxIdx, so some suffixes are cut by N
+        const uint64 N=n-rng()%(n-maxIdx);
         oldOrder=pairs; newOrder=pairs;
         legacy::memcmpG=seq.data(); legacy::memcmpL=L; legacy::memcmpN=N;
         qsort(oldOrder.data(), nInd, 2*sizeof(uint64), legacy::compareUintAndSuffixesMemcmp);
@@ -192,8 +191,8 @@ TEST_CASE("Context suffix-array comparator sorts exactly like the former qsort")
     mt19937_64 rng(4110626);
     for (int iter=0; iter<300; iter++) {
         const int letters=1+iter%4;
-        const uint64 L=1+rng()%6; //words compared
-        const uint64 pad=8*L+8;   //bytes read before the suffix start
+        const uint64 L=1+rng()%6;
+        const uint64 pad=8*L+8;
         const uint64 n=pad+200+rng()%3000;
         vector<char> seq=randomSequence(rng, n, letters);
         const char *G=seq.data();

@@ -5,14 +5,13 @@ using namespace std;
 SoloFeature::SoloFeature(Parameters &Pin, ReadAlignChunk **RAchunk, Transcriptome &inTrans, int32 feTy, SoloReadBarcode *readBarSumIn, SoloFeature **soloFeatAll)
             : P(Pin), RAchunk(RAchunk), Trans(inTrans), soloFeatAll(soloFeatAll), pSolo(P.pSolo), readBarSum(readBarSumIn), featureType(feTy)
 {
-    if (featureType>=0) {//otherwise we do not need these arrays - e.g. with --runMode soloCellFiltering 
+    if (featureType>=0) {
         summaryStorage.reset(new SoloReadFeature(featureType,P,-1));
         readFeatSum=summaryStorage.get();
         threadFeatureViews=makeUninitArray<SoloReadFeature*>(P.runThreadN);
         readFeatAll=threadFeatureViews.get();
     };
     
-    //number of features
     switch (featureType) {
         case SoloFeatureTypes::Gene :
         case SoloFeatureTypes::GeneFull :
@@ -25,7 +24,7 @@ SoloFeature::SoloFeature(Parameters &Pin, ReadAlignChunk **RAchunk, Transcriptom
             featuresNumber=P.sjAll[0].size();
             break;
         default:
-            featuresNumber = (uint32) -1; //undefined
+            featuresNumber = (uint32) -1;
     };    
 };
 

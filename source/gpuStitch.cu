@@ -14,7 +14,6 @@ using stitchcore::Frame;
 using Clock=std::chrono::steady_clock;
 void checked(cudaError_t e) {if(e!=cudaSuccess) throw std::runtime_error(std::string("GPU stitch: ")+cudaGetErrorString(e));}
 
-// Growable device buffer; contents are not preserved on growth.
 struct DeviceArray {
     void* p=nullptr; size_t bytes=0;
     ~DeviceArray() {if(p) cudaFree(p);}
@@ -27,7 +26,6 @@ struct DeviceArray {
     }
 };
 
-// Growable pinned host buffer for one-copy staging; contents are not preserved on growth.
 struct PinnedArray {
     void* p=nullptr; size_t bytes=0;
     ~PinnedArray() {if(p) cudaFreeHost(p);}
@@ -48,7 +46,7 @@ __global__ void stitchReadsKernel(stitchcore::Params P,stitchcore::GenomeView gv
         unsigned long long* cursor,unsigned long long headCapacity,unsigned long long rowCapacity) {
     const unsigned lane=blockIdx.x*blockDim.x+threadIdx.x;
     if(lane>=nReads) return;
-    const unsigned r=order[lane];  // reads sorted by estimated work, so a warp's reads finish together
+    const unsigned r=order[lane];
     const StitchReadDesc d=reads[r];
     StitchReadResult out;
     out.status=stitchOk; out.mates[0]=out.mates[1]=out.mates[2]=0; out.resultBase=0; out.resultCount=0;
@@ -68,7 +66,7 @@ __global__ void stitchReadsKernel(stitchcore::Params P,stitchcore::GenomeView gv
     Tr* pointer[32];
     for(unsigned k=0;k<d.windowCount;++k) {
         const StitchWindowDesc W=windows[d.windowBegin+k];
-        if (trNtotal+P.transcriptsPerWindowNmax >= P.transcriptsPerReadNmax) break; // CPU logs and breaks
+        if (trNtotal+P.transcriptsPerWindowNmax >= P.transcriptsPerReadNmax) break;
         for(unsigned s=0;s<slotsPerRead;++s) pointer[s]=&mine[s];
         Tr& init=*pointer[0];
         stitchcore::resetTr(init);
@@ -84,7 +82,6 @@ __global__ void stitchReadsKernel(stitchcore::Params P,stitchcore::GenomeView gv
         if(w.n) {
             unsigned long long nRows=0;
             for(u64 j=0;j<w.n;++j) nRows+=stitchcore::liveRows(*w.slot[j]);
-            // cursor[0]: headers, cursor[1]: rows. A read that fails later leaves a gap, which is harmless.
             const unsigned long long base=atomicAdd(cursor,static_cast<unsigned long long>(w.n));
             unsigned long long row=atomicAdd(cursor+1,nRows);
             if(base+w.n>headCapacity || row+nRows>rowCapacity) {out.status|=stitchOutputOverflow; break;}
@@ -92,7 +89,7 @@ __global__ void stitchReadsKernel(stitchcore::Params P,stitchcore::GenomeView gv
                 stitchcore::packTr(*w.slot[j],heads[base+j],rows+row,row);
                 row+=stitchcore::liveRows(*w.slot[j]);
             }
-            windowResults[d.windowBegin+k].first=static_cast<unsigned>(base);  // absolute; resultBase stays 0
+            windowResults[d.windowBegin+k].first=static_cast<unsigned>(base);
         }
         windowResults[d.windowBegin+k].count=static_cast<unsigned>(w.n);
         trNtotal+=w.n; produced+=static_cast<unsigned>(w.n);
@@ -100,15 +97,15 @@ __global__ void stitchReadsKernel(stitchcore::Params P,stitchcore::GenomeView gv
     if(out.status==stitchOk) out.resultCount=produced;
     readResults[r]=out;
 }
-} // namespace
+}
 
 struct GpuStitcher::State {
     struct Slot {
         cudaStream_t stream=nullptr;
         cudaEvent_t kernelStart=nullptr,kernelEnd=nullptr;
-        DeviceArray up,stacks,slots,results,heads,rows;  // results: read results, window results, cursors
+        DeviceArray up,stacks,slots,results,heads,rows;
         PinnedArray hostUp,hostDown,hostOut;
-        unsigned long long headGuess=0,rowGuess=0; // heads/rows downloaded with the small results (recent batches)
+        unsigned long long headGuess=0,rowGuess=0;
         std::vector<unsigned long long> cost; std::vector<unsigned> order, lanes;
         ~Slot() {if(kernelStart) cudaEventDestroy(kernelStart); if(kernelEnd) cudaEventDestroy(kernelEnd); if(stream) cudaStreamDestroy(stream);}
     };
@@ -170,7 +167,6 @@ void GpuStitcher::run(const StitchBatch& batch,StitchResults& results,size_t slo
     checked(cudaSetDevice(state->device));
     auto& total=deviceBytes;
     const unsigned F=state->framesPerRead,S=state->slotsPerRead;
-    // One upload: read descriptors, sequences, windows and anchor rows packed into pinned memory.
     const size_t bReads=nReads*sizeof(StitchReadDesc), bSeq=batch.seq.size(), bWindows=nWindows*sizeof(StitchWindowDesc),
                  bWa=batch.wa.size()*sizeof(u64);
     const size_t bOrder=nReads*sizeof(unsigned);
@@ -181,7 +177,7 @@ void GpuStitcher::run(const StitchBatch& batch,StitchResults& results,size_t slo
     if(bSeq) std::memcpy(hUp+oSeq,batch.seq.data(),bSeq);
     if(bWindows) std::memcpy(hUp+oWindows,batch.windows.data(),bWindows);
     if(bWa) std::memcpy(hUp+oWa,batch.wa.data(),bWa);
-    {   // Work estimate: the stitching search grows with anchors per window, roughly quadratically.
+    {
         auto& cost=slot.cost; cost.resize(nReads);
         auto& order=slot.order; order.resize(nReads);
         for(size_t i=0;i<nReads;++i) {
@@ -202,7 +198,6 @@ void GpuStitcher::run(const StitchBatch& batch,StitchResults& results,size_t slo
     char* dUp=static_cast<char*>(slot.up.reserve(upBytes,total));
     auto* dStacks=slot.stacks.reserve(nReads*F*sizeof(Frame),total);
     auto* dSlots=slot.slots.reserve(nReads*S*sizeof(Tr),total);
-    // Small results in one block so they come back in one copy: cursors, read results, window results.
     const size_t bReadResults=nReads*sizeof(StitchReadResult), bWindowResults=nWindows*sizeof(StitchWindowResult);
     const size_t oReadResults=256, oWindowResults=oReadResults+aligned(bReadResults), smallBytes=oWindowResults+aligned(bWindowResults);
     char* dSmall=static_cast<char*>(slot.results.reserve(smallBytes,total));
@@ -245,7 +240,7 @@ void GpuStitcher::run(const StitchBatch& batch,StitchResults& results,size_t slo
     for(size_t i=0;i<nReads;++i) {results.reads[i].windowBegin=batch.reads[i].windowBegin; results.reads[i].windowCount=batch.reads[i].windowCount;}
     results.transcripts.resize(nHeads); results.rows.resize(nRows);
     const size_t bHeads=nHeads*sizeof(stitchcore::TrHead), bRows=nRows*sizeof(stitchcore::TrRow);
-    if(bHeads>gHeads || bRows>gRows) {//the guess was short: fetch the rest
+    if(bHeads>gHeads || bRows>gRows) {
         if(bHeads>gHeads) checked(cudaMemcpyAsync(hOut+gHeads,static_cast<char*>(static_cast<void*>(dHeads))+gHeads,bHeads-gHeads,cudaMemcpyDeviceToHost,stream));
         if(bRows>gRows) checked(cudaMemcpyAsync(hOut+oOutRows+gRows,static_cast<char*>(static_cast<void*>(dRows))+gRows,bRows-gRows,cudaMemcpyDeviceToHost,stream));
         checked(cudaStreamSynchronize(stream));

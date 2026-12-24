@@ -7,7 +7,7 @@ BEGIN {
     tT[$1]=$2;
   };
   OFS="\t";
-  rt[1]=0; #declare array
+  rt[1]=0;
   delete rt;
 } 
 

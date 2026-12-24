@@ -29,7 +29,7 @@ struct SeedHitBatch;
 
 class ReadAlign {
     public:
-        ReadAlign (Parameters& Pin, Genome &genomeIn, Transcriptome *TrIn, int iChunk);//allocate arrays
+        ReadAlign (Parameters& Pin, Genome &genomeIn, Transcriptome *TrIn, int iChunk);
         ReadAlign(const ReadAlign&) = delete;
         ReadAlign& operator=(const ReadAlign&) = delete;
         ~ReadAlign();
@@ -40,70 +40,67 @@ class ReadAlign {
         void savePreparedRead(PreparedRead& read) const;
         void restorePreparedRead(const PreparedRead& read);
 
-        Genome &mapGen, &genOut; //mapped-to-genome structure
+        Genome &mapGen, &genOut;
 
         uint64 iRead, iReadAll;
         char **Read1;
 
-        Stats statsRA; //mapping statistics
+        Stats statsRA;
 
         std::istream* readInStream[MAX_N_MATES];
-        BAMoutput *outBAMcoord, *outBAMunsorted, *outBAMquant;//sorted by coordinate, unsorted, transcriptomic BAM structure
+        BAMoutput *outBAMcoord, *outBAMunsorted, *outBAMquant;
         std::fstream chunkOutChimSAM, *chunkOutChimJunction, chunkOutUnmappedReadsStream[MAX_N_MATES], chunkOutFilterBySJoutFiles[MAX_N_MATES];
         OutSJ *chunkOutSJ, *chunkOutSJ1;
 
         std::ostream* outSAMstream;
-        uint64 outBAMbytes; //number of bytes output to SAM/BAM with oneRead
-        char *outBAMarray;//pointer to the (last+1) position of the SAM/BAM output array
+        uint64 outBAMbytes;
+        char *outBAMarray;
 
         uint64 outFilterMismatchNmaxTotal;
         uint64 Lread, readLength[MAX_N_MATES], readLengthOriginal[MAX_N_MATES], readLengthPair, readLengthPairOriginal;
-        std::string readBarcodeSeq, readBarcodeQual; //Solo barcode sequence
+        std::string readBarcodeSeq, readBarcodeQual;
         
         intScore maxScoreMate[MAX_N_MATES];
 
         uint32 readFilesIndex;
         
-        //quality histogram
         std::array<std::array<uint64,256>,MAX_N_MATES> qualHist;
         
-        //transcripts (aligns)
         uint64 nW;
-        uint64 *nWinTr; //number of recorded transcripts per window
-        Transcript trA, trA1, *trInit; //transcript, best tr, next best tr, initialized tr
-        Transcript ***trAll; //all transcripts for all windows
-        Transcript *trArray; //linear array of transcripts to store all of them from all windows
-        Transcript **trArrayPointer; //linear array of transcripts to store all of them from all windows
+        uint64 *nWinTr;
+        Transcript trA, trA1, *trInit;
+        Transcript ***trAll;
+        Transcript *trArray;
+        Transcript **trArrayPointer;
 
-        uint64 nTr; // number of transcripts called
-        Transcript *trMult[MAX_N_MULTMAP];//selected alignments - to the mapGen        
-        Transcript *trBest;//bset transcripts
+        uint64 nTr;
+        Transcript *trMult[MAX_N_MULTMAP];
+        Transcript *trBest;
         
         struct {
             bool yes;
             uint64 alN;
-            Transcript **alMult;//multimapping transcripts - transformed to output genome
-            Transcript *alBest;//best align
+            Transcript **alMult;
+            Transcript *alBest;
         } alignsGenOut;
         
         
-        Transcript *alignTrAll;//alignments to transcriptome        
+        Transcript *alignTrAll;
 
-        ReadAlign *waspRA=nullptr; //borrowed from chunk's alternative WASP alignment
-        int waspType, waspType1; //alignment ASE-WASP type and
+        ReadAlign *waspRA=nullptr;
+        int waspType, waspType1;
 
-        ReadAlign *peMergeRA=nullptr; //borrowed from chunk's merged PE alignment
+        ReadAlign *peMergeRA=nullptr;
 
         ChimericDetection *chimDet;
         void peOverlapChimericSEtoPE(const Transcript *seTrIn1, const Transcript *seTrIn2, Transcript *peTrOut1, Transcript *peTrOut2);
 
-        SoloRead *soloRead; //counts reads per CB per and outputs CB/UMI/gene into file, per thread
+        SoloRead *soloRead;
         
         SpliceGraph *splGraph;
         
         std::vector<std::vector<ClipMate>> clipMates;
 
-	//input,output
         char** outBAMoneAlign;
         uint64* outBAMoneAlignNbytes;
         int alignBAM(Transcript const &trOut, uint64 nTrOut, uint64 iTrOut, uint64 trChrStart, uint64 mateChr, uint64 mateStart, char mateStrand, int unmapType, bool *mateMap, const std::vector<int> &outSAMattrOrder, char** outBAMarrayOut, uint64* outBAMarrayN, bool transcriptomic=false);
@@ -120,22 +117,17 @@ class ReadAlign {
     private:
         struct Storage;
         std::unique_ptr<Storage> storage;
-        Parameters& P; //pointer to the parameters, will be initialized on construction
+        Parameters& P;
         const std::vector<SeedEmission>* preparedSeeds=nullptr;
         const SeedSummary* preparedSeedSummary=nullptr;
         const SeedHitBatch* preparedHits=nullptr;
 
-        //quantification
         Transcriptome *chunkTr;
 
-        //mapping time
         time_t timeStart, timeFinish;
 
-        //random number generators
-        std::mt19937 rngMultOrder;//initialize in ReadAlign.cpp
-        std::uniform_real_distribution<double> rngUniformReal0to1;//initialize in ReadAlign.cpp
-
-        //input,output
+        std::mt19937 rngMultOrder;
+        std::uniform_real_distribution<double> rngUniformReal0to1;
 
         std::ostringstream samStreamCIGAR, samStreamSJmotif, samStreamSJintron;
         std::vector <std::string> matesCIGAR;
@@ -143,14 +135,13 @@ class ReadAlign {
         intScore *scoreSeedToSeed, *scoreSeedBest;
         uint64 *scoreSeedBestInd, *seedChain, *scoreSeedBestMM;
 
-        bool outFilterBySJoutPass; //true if alignment passed all filters and is output
-        bool outSAMfilterPass; //true if alignment passed SAM filter
+        bool outFilterBySJoutPass;
+        bool outSAMfilterPass;
 
-        //read
         uint64 iMate;
-        char readFilter; //Illumina not passed Y/N
-        bool revertStrand; //what to do with the strand, according to strandType and iMate
-        int readFileType; //file type: 1=fasta; 2=fastq
+        char readFilter;
+        bool revertStrand;
+        int readFileType;
 
         std::vector<std::string>readNameExtra;
 
@@ -161,64 +152,55 @@ class ReadAlign {
         char* readName;
 
         uint64 readNmates;
-        //split
         uint64** splitR;
         uint64 Nsplit;
 
-//         uint64 fragLength[MAX_N_FRAG], fragStart[MAX_N_FRAG]; //fragment Lengths and Starts in read space
+        FastResetVector<uintWinBin> winBin[2];
 
-        //binned alignments
-        FastResetVector<uintWinBin> winBin[2]; //binned genome: window ID (number) per bin
+        uiPC *PC;
+        uiWC *WC;
+        uiWA **WA;
 
-        //alignments
-        uiPC *PC; //pieces coordinates
-        uiWC *WC; //windows coordinates
-        uiWA **WA; //aligments per window
+        int unmapType;
 
-        int unmapType; //marker for why a read is unmapped
+        uint64 mapMarker;
+        uint64 nA, nP, nWall, nUM[2];
+        uint64 *nWA, *nWAP, *WALrec, *WlastAnchor;
+        bool *WAincl;
 
-        uint64 mapMarker; //alignment marker (typically, if there is something wrong)
-        uint64 nA, nP, nWall, nUM[2]; //number of all alignments,  pieces, windows, U/M,
-        uint64 *nWA, *nWAP, *WALrec, *WlastAnchor; //number of alignments per window, per window per piece, min recordable length per window
-        bool *WAincl; //alginment inclusion mask
-
-        uint64 *swWinCov, *swWinGleft, *swWinGright, *swWinRleft, *swWinRright; //read coverage per window
+        uint64 *swWinCov, *swWinGleft, *swWinGright, *swWinRleft, *swWinRright;
         char *swT;
 
-        struct {//seed length/multiplicity extremes for the current read (reset per read, filled by storeAligns or the seed summary)
+        struct {
             uint64 storedLmin=0, uniqLmax=0, uniqLmaxInd=0, multLmax=0, multLmaxN=0, multNmin=0, multNminL=0, multNmax=0, multNmaxL=0;
         } seedStats;
-        intScore maxScore;//maximum alignment score
+        intScore maxScore;
         bool mateMapped[2];
         
-        struct {//old chimeric detection (chimericDetectionOld*)
-            uint64 N, repeat, str; //number of segments, repeat length at the junction, strand
+        struct {
+            uint64 N, repeat, str;
             int motif;
-            uint64 repeat0, repeat1, j0, j1; //repeat lengths and junction coordinates of the two segments
+            uint64 repeat0, repeat1, j0, j1;
             Transcript tr[MAX_N_CHIMERAS];
         } chimOld;
-        //new chimeric detection
-        bool chimRecord; //true if chimeric aligment was detected
+        bool chimRecord;
 
         struct {
             bool yes;
-            uint64 nOv;//number of overlapping bases
-            uint64 ovS;//first read base of the overlap
-            uint64 mateStart[2];//mates starts in the merged read
-        } peOv;//PE  mates overlap/merge/remap structure
+            uint64 nOv;
+            uint64 ovS;
+            uint64 mateStart[2];
+        } peOv;
         
-        //read annotations
         ReadAnnotations readAnnot;
 
         #ifdef DEBUG_OutputLastRead
             ofstream lastReadStream;
         #endif
 
-        /////////////////////////////////////////////////////////////////// METHODS
-        void resetN();//resets the counters to 0
+        void resetN();
         void multMapSelect();
         int mapOneRead();
-        //mapOneRead steps (ReadAlign_mapOneRead.cpp)
         void initReadTranscript();
         void loadPreparedSeeds();
         void searchSeeds();
@@ -229,7 +211,6 @@ class ReadAlign {
         bool outputTranscript(Transcript *trOut, uint64 nTrOut, std::ofstream *outBED);
 
         uint64 outputTranscriptSAM(Transcript const &trOut, uint64 nTrOut, uint64 iTrOut, uint64 mateChr, uint64 mateStart, char mateStrand, int unmapTypeArg, bool *mateMap, std::ostream *outStream);
-        //outputTranscriptSAM steps (ReadAlign_outputTranscriptSAM.cpp)
         void samUnmappedMates(Transcript const &trOut, int unmapTypeArg, bool *mateMap, std::ostream *outStream);
         void samCIGARandJunctions(Transcript const &trOut, uint64 iEx1, uint64 iEx2, uint64 Mate, uint64 leftMate, std::string &CIGAR, std::string &SJmotif, std::string &SJintron);
         void samTextNM_MD(Transcript const &trOut, uint64 iEx1, uint64 iEx2, uint64 &tagNM, std::string &tagMD);
@@ -241,7 +222,6 @@ class ReadAlign {
         uint64 outputSpliceGraphSAM(Transcript const &trOut, uint64 nTrOut, uint64 iTrOut, std::ostream *outStream);
 
         void samAttrNM_MD (Transcript const &trOut, uint64 iEx1, uint64 iEx2, uint64 &tagNM, std::string &tagMD);
-        //alignBAM steps (ReadAlign_alignBAM.cpp)
         struct BamRecordContext;
         struct BamMateRecord;
         void bamUnmappedMate(BamRecordContext &c, BamMateRecord &m, uint64 imate);
@@ -253,13 +233,12 @@ class ReadAlign {
 
         void outputTranscriptSJ(Transcript const &trOut, uint64 nTrOut, OutSJ *outStream, uint64 sjReadStartN );
         std::string outputTranscriptCIGARp(Transcript const &trOut);
-        int createExtendWindowsWithAlign(uint64 a1, uint64 aStr); //extends and windows with one alignment
-        void assignAlignToWindow(uint64 a1, uint64 aLength, uint64 aStr, uint64 aNrep, uint64 aFrag, uint64 aRstart,bool aAnchor, uint64 sjA); //assigns one alignment to a window
+        int createExtendWindowsWithAlign(uint64 a1, uint64 aStr);
+        void assignAlignToWindow(uint64 a1, uint64 aLength, uint64 aStr, uint64 aNrep, uint64 aFrag, uint64 aRstart,bool aAnchor, uint64 sjA);
 
         void mappedFilter();
         void chimericDetection();
         bool chimericDetectionOld();
-        //chimericDetectionOld steps (ReadAlign_chimericDetectionOld.cpp)
         void findChimericPartner(int &chimScoreBest, int &chimScoreNext, Transcript* &trChim1, uint64 &chimStrBest);
         bool chimericJunctionInMate(uint64 e0, uint64 e1, int &chimScoreBest);
         void chimericRepeats();
@@ -271,14 +250,13 @@ class ReadAlign {
         void outputAlignments();
         void calcCIGAR(Transcript const &trOut, uint64 nMates, uint64 iExMate, uint64 leftMate);
 
-        void stitchWindowSeeds (uint64 iW, uint64 iWrec, bool *WAexcl, char *R);//stitches all seeds in one window: iW
+        void stitchWindowSeeds (uint64 iW, uint64 iWrec, bool *WAexcl, char *R);
         void stitchPieces(char **R, uint64 LreadArg);
-        //stitchPieces steps (ReadAlign_stitchPieces.cpp)
-        bool takeInjectedTranscripts();//device-stitched read: take its transcripts, skip window building
+        bool takeInjectedTranscripts();
         void createWindowsFromAnchors(uint64 LreadArg);
         void extendWindowFlanks();
         void assignAlignsToWindows(uint64 LreadArg);
-        void filterWindowsByCoverage();//long reads only
+        void filterWindowsByCoverage();
         void collectStitchWindows(char **R, uint64 LreadArg);
         void stitchAllWindows(char **R, uint64 LreadArg);
         void warnTranscriptSpace();
@@ -291,7 +269,6 @@ class ReadAlign {
         void peMergeMates();
         void peOverlapSEtoPE(ReadAlign &seRA);
         
-        //output alignments functions
         void outFilterBySJout();
         void outReadsUnmapped();
         void spliceGraphWriteSAM();

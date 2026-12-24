@@ -9,20 +9,19 @@ uint64 ReadAlign::outputSpliceGraphSAM(Transcript const &trOut, uint64 nTrOut, u
 
     uint16 samFLAG=0;
     if (readFilter=='Y') 
-        samFLAG |= 0x200; //not passing quality control
+        samFLAG |= 0x200;
         
-    if (unmapType>=0) {//unmapped reads: SAM
+    if (unmapType>=0) {
         samFLAG |= 0x4;
         
         *outStream << readName+1 <<"\t"<< samFLAG <<"\t"<< '*' <<"\t"<< '0' <<"\t"<< '0' <<"\t"<< '*';
-        //mate
         *outStream <<"\t"<< '*' <<"\t"<< '0' <<"\t"<< '0' ;
         
         *outStream <<"\t"<< Read0[0] <<"\t"<< (readFileType==2 ? Qual0[0]:"*") \
                 <<"\tNH:i:0" <<"\tHI:i:0" <<"\tAS:i:"<<trOut.maxScore <<"\tnM:i:"<<trOut.nMM<<"\tuT:A:" <<unmapType;
         if (!P.outSAMattrRG.empty()) *outStream<< "\tRG:Z:" <<P.outSAMattrRG.at(readFilesIndex);
 
-        if (P.readFiles.typeN==10 && !readNameExtra[0].empty()) {//SAM files as input - output extra attributes
+        if (P.readFiles.typeN==10 && !readNameExtra[0].empty()) {
             *outStream << "\t" <<readNameExtra[0];
         };
         *outStream <<"\n";
@@ -30,7 +29,6 @@ uint64 ReadAlign::outputSpliceGraphSAM(Transcript const &trOut, uint64 nTrOut, u
         return (uint64)outStream->tellp()-outStreamPos0;
     };
     
-    //mapped
     if (!trOut.primaryFlag)
         samFLAG |= 0x100;
     if (trOut.Str==1)
@@ -45,7 +43,7 @@ uint64 ReadAlign::outputSpliceGraphSAM(Transcript const &trOut, uint64 nTrOut, u
     char seqRev[DEF_readSeqLengthMax+1], qualRev[DEF_readSeqLengthMax+1];
     char *seqOut=NULL, *qualOut=NULL;
 
-    if ( trOut.Str==0 )  {//seq strand is correct
+    if ( trOut.Str==0)  {
         seqOut=Read0[0];
         qualOut=Qual0[0];
     } else {
@@ -55,7 +53,7 @@ uint64 ReadAlign::outputSpliceGraphSAM(Transcript const &trOut, uint64 nTrOut, u
         seqOut=seqRev;
         qualOut=qualRev;
     };
-    seqOut[Lread]=0;//to ensure string termination
+    seqOut[Lread]=0;
     qualOut[Lread]=0;
     
     int MAPQ=P.output.uniqueMapq;
@@ -74,7 +72,7 @@ uint64 ReadAlign::outputSpliceGraphSAM(Transcript const &trOut, uint64 nTrOut, u
 
     *outStream <<"\t"<< seqOut;
 
-    if (readFileType==2 && P.outSAMmode != "NoQS") {//fastq
+    if (readFileType==2 && P.outSAMmode != "NoQS") {
         *outStream <<"\t"<< qualOut ;
     } else {
         *outStream <<"\t"<< "*";
@@ -104,7 +102,6 @@ uint64 ReadAlign::outputSpliceGraphSAM(Transcript const &trOut, uint64 nTrOut, u
                     *outStream<< "\tRG:Z:" <<P.outSAMattrRG.at(readFilesIndex);
                     break;
                     
-                //do nothing - this attributes only work for BAM output
                 case ATTR_jM:
                 case ATTR_jI:
                 case ATTR_XS:
@@ -133,11 +130,11 @@ uint64 ReadAlign::outputSpliceGraphSAM(Transcript const &trOut, uint64 nTrOut, u
             };
         };
 
-    if (P.readFiles.typeN==10 && !readNameExtra[0].empty()) {//SAM files as input - output extra attributes
+    if (P.readFiles.typeN==10 && !readNameExtra[0].empty()) {
          *outStream << "\t" << readNameExtra.at(0);
     };
 
-    *outStream << "\n"; //done with one SAM line
+    *outStream << "\n";
 
     return (uint64)outStream->tellp()-outStreamPos0;
 };

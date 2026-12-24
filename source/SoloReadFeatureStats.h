@@ -24,17 +24,6 @@ public:
         return V[yesWLmatch];
     };
     
-    /*
-    void calcUnique(bool multYes)
-    {
-        if ( multYes  ) {//multi-genic reads were counted in yesWLmatch
-            V[yessubWLmatch_UniqueFeature] = V[yesWLmatch] - V[MultiFeature];
-        } else {//no multi-genic reads
-            V[yessubWLmatch_UniqueFeature] =  V[yesWLmatch];
-        };
-    };
-    */
-    
     uint64 numMappedToTranscriptomeUnique()
     {
         return V[yessubWLmatch_UniqueFeature];
@@ -42,7 +31,7 @@ public:
     
     double numSequencingSaturation()
     {
-        return 1.0 - double(V[yesUMIs])/V[yessubWLmatch_UniqueFeature]; //yesUMIs is calculated for unqiue-gene reads
+        return 1.0 - double(V[yesUMIs])/V[yessubWLmatch_UniqueFeature];
     };
 };
 

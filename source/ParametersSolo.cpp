@@ -13,18 +13,17 @@ void ParametersSolo::initialize(Parameters *pPin)
     pP=pPin;
 
     cellFiltering();
-    if (pP->runMode=="soloCellFiltering") {//only filtering happens, do not need any other parameters
+    if (pP->runMode=="soloCellFiltering") {
         yes=true;
-        umiDedup.typesIn = {"NoDedup"}; //this does not affect the results - the dedup had been done when raw matrix was generated
+        umiDedup.typesIn = {"NoDedup"};
         umiDedup.initialize(this);
         return;
     };
 
-    //constants - may turn into parameters in the future
     redistrReadsNfiles = 3*pP->runThreadN;
 
-    if (!initSoloType()) {//Solo off
-        initStrand(); //GX/GN without Solo still annotate genes with --soloStrand (Transcriptome::classifyAlign)
+    if (!initSoloType()) {
+        initStrand();
         return;
     };
     initCBtype();
@@ -32,7 +31,6 @@ void ParametersSolo::initialize(Parameters *pPin)
     initStrand();
     initFeatures();
 
-    //initialize CB match to WL types
     init_CBmatchWL();
 
     umiDedup.initialize(this);
@@ -46,10 +44,10 @@ void ParametersSolo::initialize(Parameters *pPin)
 };
 
 bool ParametersSolo::initSoloType()
-{//--soloType and barcode geometry; false for --soloType None (Solo off)
-    barcodeStart=barcodeEnd=0; //this means that the entire barcodeRead is considered barcode. Will change it for simple barcodes.    
+{
+    barcodeStart=barcodeEnd=0;
     yes = true;
-    if (typeStr=="None" || typeStr=="SmartSeq") {//solo SAM attributes not allowed
+    if (typeStr=="None" || typeStr=="SmartSeq") {
             
         if (   pP->outSAMattrPresent.CR  || pP->outSAMattrPresent.CY  || pP->outSAMattrPresent.UR 
             || pP->outSAMattrPresent.UY  || pP->outSAMattrPresent.CB  || pP->outSAMattrPresent.UB
@@ -92,7 +90,7 @@ bool ParametersSolo::initSoloType()
         
     } else if (typeStr=="CB_UMI_Complex") {
         type=SoloTypes::CB_UMI_Complex;
-        bL=0;//no fixed length for barcode sequence
+        bL=0;
         cbumiL=0;
 
     } else if (typeStr=="CB_samTagOut") {
@@ -118,7 +116,7 @@ bool ParametersSolo::initSoloType()
 };
 
 void ParametersSolo::initCBtype()
-{//--soloCBtype
+{
     if (CBtype.typeString=="Sequence") {
         CBtype.type = 1;
     } else if (CBtype.typeString=="String") {
@@ -141,26 +139,25 @@ void ParametersSolo::initCBtype()
 };
 
 void ParametersSolo::initBarcodeRead()
-{//which input read carries the barcode (FASTQ) or which SAM tags (SAM input)
+{
     barcodeRead=(uint32) -1; 
     barcodeReadSeparate=false;
     
-    if (pP->readFiles.typeN != 10) {//input from FASTQ
-        if (type==SoloTypes::SmartSeq) {//no barcode read
-            //TODO: a lot of parameters should not be defined for SmartSeq option - check it here
-        } else {//all other types require barcode read
-            if (barcodeReadIn == 0) {//barcode read is separate - needs to be the last read in --readFilesIn
+    if (pP->readFiles.typeN != 10) {
+        if (type==SoloTypes::SmartSeq) {
+        } else {
+            if (barcodeReadIn == 0) {
                 if (pP->readNends < 2) {
                     exitWithError("EXITING because of fatal PARAMETERS error: --soloType (except SmartSeq) with --soloBarcodeMate 0 (default) require 2 reads or 3 reads, where the last read is the barcode read.\n"
                                   "SOLUTION: if barcode is in a separate mate, specify it as the last file in --readFilesIn. If barcode sequence is a part of one of the mates, specify that mate with --soloBarcodeMate 1 (or 2 or 3)"
                                   ,std::cerr, pP->inOut->logMain, EXIT_CODE_PARAMETER, *pP);
                 };
-                pP->readNmates = pP->readNends-1; //true mates, excluding barcode read
-                barcodeRead = pP->readNends-1;//the barcode read is always the last one 
+                pP->readNmates = pP->readNends-1;
+                barcodeRead = pP->readNends-1;
             } else if (barcodeReadIn > pP->readNends) {
                 exitWithError("EXITING because of fatal PARAMETERS error: --soloBarcodeMate " +to_string(barcodeReadIn)+ "is larger than number of mates " + to_string(pP->readNends) +
                                 "\nSOLUTION: specify --soloBarcodeMate <= than the number of mates.",std::cerr, pP->inOut->logMain, EXIT_CODE_PARAMETER, *pP);
-            } else {//barcode sequence is in one of the mates
+            } else {
                 if (type != SoloTypes::CB_UMI_Simple) {
                     exitWithError("EXITING because of fatal PARAMETERS error: --soloBarcodeMate " +to_string(barcodeReadIn)+ ">0 for is not allowed for --soloType " + typeStr +
                                     "\nSOLUTION: specify --soloBarcodeMate 0   or   --soloType CB_UMI_Simple",std::cerr, pP->inOut->logMain, EXIT_CODE_PARAMETER, *pP);
@@ -168,16 +165,16 @@ void ParametersSolo::initBarcodeRead()
                 
                 barcodeRead = barcodeReadIn-1;
                 barcodeReadSeparate = true;
-                bL = 0; //>0 only for separate barcode read
+                bL = 0;
                     
-                if ( pP->pClip.in[0].N[barcodeRead] == 0 && pP->pClip.in[1].N[barcodeRead] == 0 ){//clipping not specified for the mate with barcodes
+                if ( pP->pClip.in[0].N[barcodeRead] == 0 && pP->pClip.in[1].N[barcodeRead] == 0){
                     exitWithError("EXITING because of fatal PARAMETERS error: --soloBarcodeMate " +to_string(barcodeReadIn)+ " specifies that barcode sequence is a part of the mate " +to_string(barcodeReadIn)+
                                     ", which requires clipping the barcode off this mate."
                                     "\nSOLUTION: clip the barcode sequence from 5' or/and 3' with --clip5pNbases   or/and --clip3pNbases . The values for mate1 and mate2 have to specified, specify 0 for no clipping.",std::cerr, pP->inOut->logMain, EXIT_CODE_PARAMETER, *pP);
                 };
             };
         };
-    } else if (pP->readFiles.typeN == 10) {//input from SAM
+    } else if (pP->readFiles.typeN == 10) {
         if (typeStr=="SmartSeq") {
             exitWithError("EXITING because of fatal PARAMETERS error: --readFilesType SAM SE/PE cannot be used with --soloType SmartSeq\n"
                           "SOLUTION: for Smart-seq input from BAM files, use --soloType CB_UMI_Simple , create whitelist of SmartSeq file names, and specify the SAM tag that records these file names in --soloInputSAMattrBarcodeSeq"
@@ -217,7 +214,7 @@ void ParametersSolo::initBarcodeRead()
 };
 
 void ParametersSolo::initStrand()
-{//--soloStrand
+{
     if (strandStr=="Unstranded") {
         strand=-1;
     } else if (strandStr=="Forward") {
@@ -233,7 +230,7 @@ void ParametersSolo::initStrand()
 };
 
 void ParametersSolo::initFeatures()
-{//--soloFeatures and the quantification they switch on
+{
     featureInd.fill(-1);
     featureYes.fill(false);
     featureFirst = -1;
@@ -243,7 +240,7 @@ void ParametersSolo::initFeatures()
                 featureYes[ii]=true;
                 features.push_back(ii);
                 if (featureFirst == -1)
-                    featureFirst = ii; //recored the first feature on the list
+                    featureFirst = ii;
                 break;
             };
         };
@@ -292,11 +289,11 @@ void ParametersSolo::initFeatures()
         pP->quant.geneFull_Ex50pAS.yes = true;
         pP->quant.yes = true;
         if (!featureYes[SoloFeatureTypes::Gene]) 
-            pP->quant.gene.yes=false; //if GeneFull is requested, but Gene is not, turn it off - it could have been turned on because of GX/GN attributes
+            pP->quant.gene.yes=false;
     };
     if (featureYes[SoloFeatureTypes::GeneFull_ExonOverIntron]) {
         pP->quant.geneFull_ExonOverIntron.yes = true;
-        pP->quant.gene.yes = true; //needed to prioritize exons over introns
+        pP->quant.gene.yes = true;
         pP->quant.yes = true;
     };          
     
@@ -304,16 +301,14 @@ void ParametersSolo::initFeatures()
         if (type==SoloTypes::SmartSeq || clusterCBfile=="-")
             exitWithError("EXITING because of fatal PARAMETERS error: Transcript3p requires barcode-based input and --soloClusterCBfile.\n",
                           std::cerr, pP->inOut->logMain, EXIT_CODE_PARAMETER, *pP);
-        // Transcript3p records are produced by classifyAlign, even without Gene output.
         pP->quant.gene.yes=true;
         pP->quant.yes=true;
     }
 };
 
 void ParametersSolo::initOutputDirAndMasks()
-{//Solo output directory, quality constants and UMI masks
-    //make output directory if needed
-    if ( outFileNames[0].find_last_of("/") < outFileNames[0].size() ) {//need to create dir
+{
+    if ( outFileNames[0].find_last_of("/") < outFileNames[0].size() ) {
         string dir1=pP->outFileNamePrefix+outFileNames[0].substr(0,outFileNames[0].find_last_of("/"));
         if (mkdir(dir1.c_str(),pP->runDirPerm)!=0 && errno!=EEXIST) {
             ostringstream errOut;
@@ -323,7 +318,7 @@ void ParametersSolo::initOutputDirAndMasks()
         };
     };
 
-    QSbase=33;//TODO make these user-definable
+    QSbase=33;
     QSmax=33;
     cbMinP=0.975f;
 
@@ -332,8 +327,8 @@ void ParametersSolo::initOutputDirAndMasks()
 };
 
 void ParametersSolo::loadCBwhitelist()
-{//read, sort and deduplicate the CB whitelist(s)
-    if (type==SoloTypes::CB_UMI_Simple || type==SoloTypes::CB_samTagOut) {//simple whitelist
+{
+    if (type==SoloTypes::CB_UMI_Simple || type==SoloTypes::CB_samTagOut) {
         if (soloCBwhitelist.size()>1) {
             ostringstream errOut;
             errOut << "EXITING because of FATAL ERROR in INPUT parameters: --soloCBwhitelist contains more than one file which is not allowed with --soloType CB_UMI_Simple \n";
@@ -358,21 +353,21 @@ void ParametersSolo::loadCBwhitelist()
                     exitWithError(errOut.str(),std::cerr, pP->inOut->logMain, EXIT_CODE_INPUT_FILES, *pP);
                 };
                 uint64 cb1;
-                if (convertNuclStrToInt64(seq1,cb1)) {//convert to 2-bit format
+                if (convertNuclStrToInt64(seq1,cb1)) {
                     cbWL.push_back(cb1);
                 } else {
                     pP->inOut->logMain << "WARNING: CB whitelist sequence contains non-ACGT base and is ignored: " << seq1 <<endl;
                 };
             };
-            if (cbWL.size()==0) {//empty whitelist
+            if (cbWL.size()==0) {
                 exitWithError("EXITING because of FATAL ERROR: CB whitelist file " + soloCBwhitelist[0] + \
                                " is empty. \nSOLUTION: provide non-empty whitelist.\n" , \
                                std::cerr, pP->inOut->logMain, EXIT_CODE_INPUT_FILES, *pP);
             };
         };
 
-        std::sort(cbWL.begin(),cbWL.end());//sort
-        auto un1=std::unique(cbWL.begin(),cbWL.end());//collapse identical
+        std::sort(cbWL.begin(),cbWL.end());
+        auto un1=std::unique(cbWL.begin(),cbWL.end());
         cbWL.resize(std::distance(cbWL.begin(),un1));        
         cbWLsize=cbWL.size();
         pP->inOut->logMain << "Number of CBs in the whitelist = " << cbWLsize <<endl;
@@ -381,14 +376,12 @@ void ParametersSolo::loadCBwhitelist()
         for (uint64 ii=0; ii<cbWLsize; ii++)
              cbWLstr[ii] = convertNuclInt64toString(cbWL[ii],cbL);        
         
-    //////////////////////////////////////////////////////////////////////////////////
     } else if (type==SoloTypes::SmartSeq) {
         cbWLstr=pP->outSAMattrRG;
         cbWLsize=cbWLstr.size();
         cbWLyes=true; 
-    /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////    
-    } else if (type==SoloTypes::CB_UMI_Complex) {//complex barcodes: multiple whitelist (one for each CB), varying CB length
-        cbWLyes=true; //for complex barcodes, no-whitelist option is not allowed for now
+    } else if (type==SoloTypes::CB_UMI_Complex) {
+        cbWLyes=true;
         
         adapterYes=false;
         if (adapterSeq!="-")
@@ -406,26 +399,26 @@ void ParametersSolo::loadCBwhitelist()
         };
         
         umiV.extractPositionsFromString(umiPositionStr);
-        umiL = 0; //this will be defined when the first barcode is processed
+        umiL = 0;
               
-        umiV.adapterLength=adapterSeq.size();//one adapter for all
+        umiV.adapterLength=adapterSeq.size();
         cbWLsize=1;
-        for (uint32 icb=0; icb<cbV.size(); icb++) {//cycle over WL files
-            cbV[icb].adapterLength=adapterSeq.size();//one adapter for all
+        for (uint32 icb=0; icb<cbV.size(); icb++) {
+            cbV[icb].adapterLength=adapterSeq.size();
             
             ifstream cbWlStream = ifstrOpenOwned(soloCBwhitelist[icb], ERROR_OUT, "SOLUTION: check the path and permissions of the CB whitelist file: " + soloCBwhitelist[icb], *pP);
             
             string seq1;
-            while (cbWlStream >> seq1) {//cycle over one WL file
+            while (cbWlStream >> seq1) {
                 uint64 cb1;
-                if (!convertNuclStrToInt64(seq1,cb1)) {//convert to 2-bit format
+                if (!convertNuclStrToInt64(seq1,cb1)) {
                     pP->inOut->logMain << "WARNING: CB whitelist sequence contains non-ACGT base and is ignored: " << seq1 <<endl;
                     continue;
                 };
                 
                 uint32 len1=seq1.size();
                 if (len1>=cbV[icb].wl.size())
-                    cbV[icb].wl.resize(len1+1);//add new possible lengths to this CB
+                    cbV[icb].wl.resize(len1+1);
                 cbV[icb].wl.at(len1).push_back(cb1);
             };
             
@@ -443,7 +436,7 @@ void ParametersSolo::loadCBwhitelist()
 };
 
 void ParametersSolo::initReadInfo()
-{//CB/UB SAM attributes and which feature fills readInfo
+{
     samAttrYes=false;
     if ( (pP->outSAMattrPresent.CB || pP->outSAMattrPresent.UB) && type!=SoloTypes::CB_samTagOut) {
         samAttrYes=true;
@@ -458,16 +451,14 @@ void ParametersSolo::initReadInfo()
                       "SOLUTION: instead, use UR (uncorrected UMI) in --outSAMattributes\n",   std::cerr, pP->inOut->logMain, EXIT_CODE_PARAMETER, *pP);
     };
     
-    ////////////////////////////////////////////////////////////////readInfoYes: which feature is used to fill readInfo. Only one feature is allowed
     readInfoYes.fill(false);
-    if (featureYes[SoloFeatureTypes::VelocytoSimple] || featureYes[SoloFeatureTypes::Velocyto]) {//turn readInfo on for Gene needed by VelocytoSimple
+    if (featureYes[SoloFeatureTypes::VelocytoSimple] || featureYes[SoloFeatureTypes::Velocyto]) {
         readInfoYes[SoloFeatureTypes::Gene]=true;
     };
     samAttrFeature = featureFirst;
-    if (samAttrYes){//pSolo.samAttrFeature=0 by default, so need to check samAttrYes
+    if (samAttrYes){
         if (   featureFirst == SoloFeatureTypes::Gene || featureFirst == SoloFeatureTypes::GeneFull ||
                featureFirst == SoloFeatureTypes::GeneFull_Ex50pAS || featureFirst == SoloFeatureTypes::GeneFull_ExonOverIntron ) {
-            //all good
         } else {
             ostringstream errOut;
             errOut << "EXITING because of fatal PARAMETERS error: CB and/or UB attributes in --outSAMattributes require --soloFeatures Gene OR/AND GeneFull OR/AND GeneFull_Ex50pAS.\n";
@@ -480,16 +471,16 @@ void ParametersSolo::initReadInfo()
 };
 
 void ParametersSolo::initReadStats()
-{//--soloCellReadStats
+{
     readStats.yes = false;
     readStatsYes.fill(false);
     if (readStats.type == "Standard") {
         readStats.yes = true;
         readStatsYes.fill(true);
-        readStatsYes[SoloFeatureTypes::VelocytoSimple] = false; //this could be allowed, but it will have the same info as Gene
+        readStatsYes[SoloFeatureTypes::VelocytoSimple] = false;
         readStatsYes[SoloFeatureTypes::Velocyto] = false;
-        readStatsYes[SoloFeatureTypes::SJ] = false; //output for SJ requires careful consideration for SoloReadFeature_record.cpp, for output of reads that do not have splice junction
-        for (uint32 ff=0; ff<readIndexYes.size(); ff++) {//merge with previous values
+        readStatsYes[SoloFeatureTypes::SJ] = false;
+        for (uint32 ff=0; ff<readIndexYes.size(); ff++) {
             readIndexYes[ff] |= readStatsYes[ff];
         };
     } else if (readStats.type != "None" ) {
@@ -500,7 +491,7 @@ void ParametersSolo::initReadStats()
 };
 
 void ParametersSolo::initUMIfiltering()
-{//--soloUMIfiltering
+{
     if (umiFiltering.type[0]=="MultiGeneUMI") {
         umiFiltering.MultiGeneUMI = true;
         umiFiltering.yes = true;
@@ -514,7 +505,6 @@ void ParametersSolo::initUMIfiltering()
                             "\nSOLUTION: rerun with --soloUMIfiltering MultiGeneUMI_CR --soloUMIdedup 1MM_CR \n",
                             std::cerr, pP->inOut->logMain, EXIT_CODE_PARAMETER, *pP);
     } else if (umiFiltering.type[0]=="-") {
-        //nothing to do
     } else {
         exitWithError("EXITING because of fatal PARAMETERS error: unrecognized option in --soloUMIfiltering=" + umiFiltering.type[0] 
                       + "\nSOLUTION: use allowed options: - or MultiGeneUMI or MultiGeneUMI_CR \n",
@@ -523,7 +513,7 @@ void ParametersSolo::initUMIfiltering()
 };
 
 void ParametersSolo::initMultiMappers()
-{//--soloMultiMappers
+{
     multiMap.initialize(this);
     if (multiMap.yes.multi) {
         if (type==SoloTypes::CB_samTagOut || type==SoloTypes::SmartSeq) {
@@ -539,33 +529,32 @@ void ParametersSolo::initMultiMappers()
 };
 
 
-/////////////////////////////////
 void ParametersSolo::umiSwapHalves(uint32 &umi) {
     uint32 high=umi>>(umiL);
-    umi &= umiMaskLow; //remove high
-    umi <<= (umiL); //move low to high
-    umi |= high; //add high
+    umi &= umiMaskLow;
+    umi <<= (umiL);
+    umi |= high;
 };
 
 void ParametersSolo::complexWLstrings() {
     
     cbWLstr.resize(cbWLsize);
     
-    for (auto &cb : cbV) {//initialize
+    for (auto &cb : cbV) {
         cb.iCB=0;
         cb.iLen=cb.minLen;
     };
 
-    for (uint32 ii=0; ii<cbWLsize; ii++) {//cycle over full WL
-        for (uint64 ii=0; ii<cbV.size(); ii++) {//check for overflow and re-calculate all indexes
+    for (uint32 ii=0; ii<cbWLsize; ii++) {
+        for (uint64 ii=0; ii<cbV.size(); ii++) {
             SoloBarcode &cb=cbV[ii];
-            if (cb.iCB == cb.wl[cb.iLen].size()) {//advance length
+            if (cb.iCB == cb.wl[cb.iLen].size()) {
                 cb.iLen++;
-                cb.iCB=0;//reset iCB
+                cb.iCB=0;
             };
-            if (cb.iLen == cb.wl.size()){//advance barcode
+            if (cb.iLen == cb.wl.size()){
                 cbV[ii+1].iCB++;
-                cb.iLen=cb.minLen;//reset length
+                cb.iLen=cb.minLen;
             };
         };
         
@@ -573,12 +562,12 @@ void ParametersSolo::complexWLstrings() {
             cbWLstr[ii] += convertNuclInt64toString(cb.wl[cb.iLen][cb.iCB], cb.iLen) + "_";
         cbWLstr[ii].pop_back();
         
-        cbV[0].iCB++;//shift by one for the next CB
+        cbV[0].iCB++;
     };
 };
 
 void ParametersSolo::cellFiltering()
-{//cell filtering
+{
     const auto invalidFilter = [&]() {
         exitWithError("EXITING because of fatal PARAMETERS error: invalid --soloCellFilter parameters.\n",
                       std::cerr, pP->inOut->logMain, EXIT_CODE_PARAMETER, *pP);
@@ -587,7 +576,7 @@ void ParametersSolo::cellFiltering()
         if (!it->empty() && (*it)[0]=='-') invalidFilter();
     string pars1;
     for (auto s=cellFilter.type.begin()+1; s!=cellFilter.type.end(); s++)
-        pars1 += ' ' + *s; //concatenate parameters into one string - easier to process that way
+        pars1 += ' ' + *s;
     
     if (cellFilter.type[0]=="CellRanger2.2") {           
         if (cellFilter.type.size()==1) {
@@ -646,7 +635,6 @@ void ParametersSolo::cellFiltering()
         if (!(value >> count) || count==0 || count>numeric_limits<uint32>::max() || (value >> extra)) invalidFilter();
         cellFilter.topCells=static_cast<uint32>(count);
     } else if (cellFilter.type[0]=="None") {
-        //nothing to do
     } else {
         exitWithError("EXITING because of fatal PARAMETERS error: unrecognized option in --soloCellFilterType=" + cellFilter.type[0] + "\nSOLUTION: use allowed options: CellRanger2.2 or None\n",
                     std::cerr, pP->inOut->logMain, EXIT_CODE_PARAMETER, *pP);
@@ -656,20 +644,20 @@ void ParametersSolo::cellFiltering()
 void UMIdedup::initialize(ParametersSolo *pS)
 {
     yes.N = 0;
-    countInd.I.fill((uint32_t) -1); //marks types not used
+    countInd.I.fill((uint32_t) -1);
     yes.B.fill(false);
 
     for (uint32_t iin=0; iin<typesIn.size(); iin++) {
         uint32_t itype;
         for (itype=0; itype<tN; itype++) {
             if (typesIn[iin] == typeNames[itype])
-                break; //found match
+                break;
         };
         
-        if (itype==tN) {//no match
+        if (itype==tN) {
             std::string tall;
             for (auto &t: typeNames)
-                tall +=" " + t; // concatenate allowed values
+                tall +=" " + t;
             
             exitWithError("EXITING because of fatal PARAMETERS error: unrecognzied option --soloUMIdedup = " + typesIn[iin] + '\n'
                           + "SOLUTION: use allowed values: " + tall + '\n'
@@ -679,7 +667,7 @@ void UMIdedup::initialize(ParametersSolo *pS)
         types.push_back(itype);
         yes.B[itype] = true;
         yes.N++;
-        countInd.I[itype] = iin + 1; //for each type, which column itype's recorded in
+        countInd.I[itype] = iin + 1;
             
         if (pS->type == pS->SoloTypes::SmartSeq && (yes.All || yes.Directional || yes.CR) )
             exitWithError("EXITING because of fatal PARAMETERS error: --soloUMIdedup = " + typesIn[iin] + " is not allowed for --soloType SmartSeq\n"
@@ -687,28 +675,27 @@ void UMIdedup::initialize(ParametersSolo *pS)
                     ,std::cerr, pS->pP->inOut->logMain, EXIT_CODE_PARAMETER, *pS->pP);            
     };
        
-    //hard-coded for now
-    typeMain = types[0]; //main is the 0th entry in typesIn
-    countInd.main = 1;   //hard-coded - 1 column is always main
+    typeMain = types[0];
+    countInd.main = 1;
 };
 
 void MultiMappers::initialize(ParametersSolo* pS)
 {
     yes.N = 0;
-    countInd.I.fill((uint32) -1); //marks types not used
+    countInd.I.fill((uint32) -1);
     yes.B.fill(false);
 
     for (uint32 iin=0; iin<typesIn.size(); iin++) {
         uint32 itype;
         for (itype=0; itype<tN; itype++) {
             if (typesIn[iin] == typeNames[itype])
-                break; //found match
+                break;
         };
         
-        if (itype==tN) {//no match
+        if (itype==tN) {
             std::string tall;
             for (auto &t: typeNames)
-                tall +=" " + t; // concatenate allowed values
+                tall +=" " + t;
             
             exitWithError("EXITING because of fatal PARAMETERS error: unrecognzied option --soloMultiMappers = " + typesIn[iin] + '\n'
                           + "SOLUTION: use allowed values: " + tall + '\n'
@@ -716,7 +703,7 @@ void MultiMappers::initialize(ParametersSolo* pS)
         };
         
         if (itype == typeI::Unique)
-            continue; //Unique type does not have to be recorded TODO use it to perform filtering and stats
+            continue;
 
         
         types.push_back(itype);
@@ -724,27 +711,25 @@ void MultiMappers::initialize(ParametersSolo* pS)
         yes.N++;
     };
     
-    if (yes.N==0) {//only Unique, no multimappers
+    if (yes.N==0) {
         yes.multi=false;
         return;
     };
     
-    uint32 ind1=1; //start
+    uint32 ind1=1;
     for (const auto &itype : types) {
         countInd.I[itype] = ind1;
         ind1 += pS->umiDedup.yes.N;
     };
     
-    //hard-coded for now
-    typeMain = types[0]; //main is the 0th entry in typesIn
-    countInd.main = 1;   //hard-coded - 1 column is always main
+    typeMain = types[0];
+    countInd.main = 1;
     
     yes.multi = yes.Uniform | yes.Rescue | yes.PropUnique | yes.EM;
 };
 
-////////////////////////////////////////////////////
 void ParametersSolo::init_CBmatchWL()
-{//CBmatchWL
+{
     bool incomp1 =        typeStr=="CB_UMI_Complex" && (CBmatchWL.type!="Exact" && CBmatchWL.type!="1MM" && CBmatchWL.type!="EditDist_2");
     incomp1 = incomp1 || (typeStr=="CB_samTagOut"   && (CBmatchWL.type!="Exact" && CBmatchWL.type!="1MM"));
     incomp1 = incomp1 || (typeStr!="CB_UMI_Complex" &&  CBmatchWL.type=="EditDist_2");
@@ -761,8 +746,7 @@ void ParametersSolo::init_CBmatchWL()
     CBmatchWL.mm1_multi = false;
     CBmatchWL.mm1_multi_pc = false;        
     CBmatchWL.mm1_multi_Nbase = false;
-    CBmatchWL.oneExact = false; //if true, for a CB matching with 1 mismatch to a WL-CB, requires at least one other read to match this WL-CB. 
-                                //this is true for all options except pseudocount
+    CBmatchWL.oneExact = false;
     CBmatchWL.EditDist_2 = false;
         
     if (CBmatchWL.type=="Exact") {    

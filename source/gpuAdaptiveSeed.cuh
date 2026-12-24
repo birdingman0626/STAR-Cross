@@ -87,9 +87,8 @@ __device__ void adaptiveRead(Index index,AdaptiveIndex prefix,SeedRoundConfig co
     const auto* read=reads+range.offset;
     U cursor=0,splits=0,fragment=0;
     while(cursor<range.length && splits<config.maxSplits) {
-        // Same ordered qualitySplit contract, without arrays or host resumes.
         while(cursor<range.length && read[cursor]>3) {
-            if(read[cursor]==11) ++fragment; // MARK_FRAG_SPACER_BASE
+            if(read[cursor]==11) ++fragment;
             ++cursor;
         }
         if(cursor==range.length) break;

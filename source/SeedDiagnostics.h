@@ -9,7 +9,6 @@
 #include <array>
 #include <memory>
 
-// Diagnostic builds only. Nested worker intervals are not process wall time.
 namespace seedTrace {
 inline uint64_t mix(uint64_t x) {
     x+=0x9e3779b97f4a7c15ULL;
@@ -50,8 +49,6 @@ struct Worker {
     }
     ~Worker() {
         queries.close();seeds.close();
-        // No completion statistics on a failed flush; the collector rejects
-        // missing worker receipts without throwing from a destructor.
         if(!queries || !seeds) return;
         std::ofstream out(path.string()+".json");
         out<<"{\"format\":1,\"reads_seen\":"<<readsSeen<<",\"reads_selected\":"<<readsSelected
@@ -132,7 +129,6 @@ template<class Table> inline void finalSeeds(uint64_t count,const Table& pc) {
     auto& out=w->seeds;out<<"{\"read_id\":"<<w->readId<<",\"seeds\":[";
     for(uint64_t i=0;i<count;++i) {
         if(i) out<<',';out<<'[';
-        // PC_Str is not assigned by storeAligns; record the seven semantic fields.
         for(unsigned j:{PC_rStart,PC_Length,PC_Dir,PC_Nrep,PC_SAstart,PC_SAend,PC_iFrag}) {
             if(j!=PC_rStart) out<<',';out<<pc[i][j];
         }

@@ -1,19 +1,9 @@
 #include "SoloFeature.h"
 #include "streamFuns.h"
-//#include "TimeFunctions.h"
-//#include "SequenceFuns.h"
-//#include "Stats.h"
-//#include "GlobalVariables.h"
 using namespace std;
 void SoloFeature::redistributeReadsByCB()
-{//redistribute reads in files by CB - each file with the approximately the same number of reads, each CB is on one file only
+{
     
-    /* SoloFeature vars that have to be setup:
-     * nCB
-     * readFeatSum->cbReadCount[]
-    */
-    
-    //find boundaries for cells
     uint64 nReadRec=std::accumulate(readFeatSum->cbReadCount.begin(), readFeatSum->cbReadCount.end(), 0LLU);
     
     uint64 nReadRecBin=nReadRec/pSolo.redistrReadsNfiles;
@@ -39,18 +29,15 @@ void SoloFeature::redistributeReadsByCB()
         redistrFilesNreads.push_back(nreads);
     };
     
-    //open output files
     redistrFilesStreams.resize(redistrFilesNreads.size());
     redistributionStorage.resize(redistrFilesNreads.size());
     for (uint32 ii=0; ii<redistrFilesNreads.size(); ii++) {
-        //open file with flagDelete=true
         redistributionStorage[ii] = std::make_unique<std::fstream>(fstrOpenOwned(P.outFileTmp + "solo"+SoloFeatureTypes::Names[featureType]+"_redistr_"+std::to_string(ii), ERROR_OUT, P, true));
         redistrFilesStreams[ii]=redistributionStorage[ii].get();
     };
 
-    //main cycle
     for (int ii=0; ii<P.runThreadN; ii++) {
-        readFeatAll[ii]->streamReads->clear();//this is needed if eof was reached before
+        readFeatAll[ii]->streamReads->clear();
         readFeatAll[ii]->streamReads->seekg(0,ios::beg);
         
         while ( true ) {
@@ -70,7 +57,6 @@ void SoloFeature::redistributeReadsByCB()
             *redistrFilesStreams[redistrFilesCBindex[indCBwl[cb1]]] << line1 <<'\n';
             
         };
-        //TODO: delete streamReads files one by one to save disk space
     };
     
 };

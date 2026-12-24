@@ -26,7 +26,6 @@ public:
         uint64 iChunkIn=0;
     };
     using Fill=std::function<void(Chunk&)>;
-    // nextEmptyIndex: chunk number for an end-of-input chunk handed out after the producer stopped.
     ChunkInputPrefetcher(size_t depth,size_t ends,size_t bytes,Fill fillChunk,std::function<uint64()> nextEmptyIndex)
         :fill(std::move(fillChunk)),emptyIndex(std::move(nextEmptyIndex)) {
         for(size_t i=0;i<depth;++i) {
@@ -43,7 +42,6 @@ public:
     ChunkInputPrefetcher& operator=(const ChunkInputPrefetcher&)=delete;
     ~ChunkInputPrefetcher(){finish();}
 
-    // Swap the caller's buffers for the next filled chunk; the caller's old buffers become free.
     void take(std::vector<std::unique_ptr<char[]>>& storage,std::array<uint64,MAX_N_MATES>& sizes,bool& noReadsLeft,uint64& iChunkIn) {
         std::unique_lock<std::mutex> lock(mutex);
         changed.wait(lock,[this]{return !ready.empty() || stopped;});

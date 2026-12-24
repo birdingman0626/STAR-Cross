@@ -10,7 +10,7 @@ void Transcript::reset() {
 
     primaryFlag=false;
 
-    rStart=0; roStart=0; rLength=0; gStart=0; gLength=0; //read and genomic coordinates
+    rStart=0; roStart=0; rLength=0; gStart=0; gLength=0;
 
     maxScore=0;
     nMatch=0;
@@ -34,14 +34,14 @@ void Transcript::add(Transcript *trIn) {
 void Transcript::extractSpliceJunctions(vector<array<uint64,2>> &sjOut, bool &annotYes)
 {
     annotYes=true;
-    for (uint64 iex=0; iex<nExons-1; iex++) {//record all junctions
-        if (canonSJ[iex]>=0) {//only record junctions, not indels or mate gap
+    for (uint64 iex=0; iex<nExons-1; iex++) {
+        if (canonSJ[iex]>=0) {
             array<uint64,2> sj;
-            sj[0]=exons[iex][EX_G]+exons[iex][EX_L];//start
-            sj[1]=exons[iex+1][EX_G] - sj[0]; //gap
+            sj[0]=exons[iex][EX_G]+exons[iex][EX_L];
+            sj[1]=exons[iex+1][EX_G] - sj[0];
             sjOut.push_back(sj);
             if (sjAnnot[iex]==0)
-                annotYes=false;//if one of the SJs is unannoated, annotYes=false
+                annotYes=false;
         };
     };
 };

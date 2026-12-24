@@ -21,19 +21,15 @@ BEGIN {
         ii++;
         WL[$1]=ii;
     };
-    #print length(WL) > stderr;
 
-    #getline < fileGenes; #skip header
     ii=0;
     while (getline < fileGenes) {
         ii++;
         geneID[$1]=ii;
     };
-    #print length(geneID) > stderr;
 }
 
 {
-    #if ((NR%1000000)==0) printf NR/1000000 " "$3 " " nTot+0 "  "  > "/dev/stderr";
 
     GX=getTag("GX:Z:");
     if (GX=="0" || GX=="-")
@@ -46,10 +42,6 @@ BEGIN {
     UB=getTag("UB:Z:");
     if (UB=="0" || UB=="-")
         next;
-
-    # this is needed for CR
-    #if (substr(CB,length(CB)-1,1)=="-")
-    #    CB=substr(CB,1, length(CB)-2);
 
 
     cb=WL[CB];

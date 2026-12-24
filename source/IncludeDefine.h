@@ -1,7 +1,6 @@
 #ifndef INCLUDEDEFINE_DEF
 #define INCLUDEDEFINE_DEF
 
-//standard libs
 #include <algorithm>
 #include <cstring>
 #include <string>
@@ -35,11 +34,10 @@
 #include <math.h>
 #include <assert.h>
 
-#include "STARVersion.h" // not "VERSION": shadows C++20 <version> on case-insensitive filesystems
+#include "STARVersion.h"
 
 #define ERROR_OUT string ( __FILE__ ) +":"+ to_string ( (uint64) __LINE__ ) +":"+ string ( __FUNCTION__ )
 
-//external libs
 #define SAMTOOLS_BGZF_H "htslib/htslib/bgzf.h"
 #define SAMTOOLS_SAM_H  "htslib/htslib/sam.h"
 
@@ -71,7 +69,6 @@ static_assert(sizeof(uint64) == 8 && sizeof(uint32) == 4 && sizeof(uint16) == 2,
 static_assert(sizeof(int64) == 8 && sizeof(int32) == 4 && sizeof(uchar) == 1,
               "STAR binary formats require fixed-width integer types");
 
-// 128-bit unsigned integer type
 #if defined(_MSC_VER)
     // MSVC: no native __uint128_t, defined in wincompat.h as a struct
     #ifndef STAR_UINT128_STRUCT
@@ -83,7 +80,6 @@ static_assert(sizeof(int64) == 8 && sizeof(int32) == 4 && sizeof(uchar) == 1,
     #define STAR_UINT128_STRUCT 1
     #endif
 #else
-    // GCC/Clang extension
     #define uint128 __uint128_t
 #endif
 
@@ -98,11 +94,8 @@ static_assert(sizeof(int64) == 8 && sizeof(int32) == 4 && sizeof(uchar) == 1,
 
 #define scoreMatch 1
 
-//cleaned
-//output
 #define BAMoutput_oneAlignMaxBytes 100000
 
-//SAM attributes
 #define ATTR_NH 1
 #define ATTR_HI 2
 #define ATTR_AS 3
@@ -136,7 +129,6 @@ static_assert(sizeof(int64) == 8 && sizeof(int32) == 4 && sizeof(uchar) == 1,
 #define ATTR_gn 31
 #define ATTR_sF 32
 
-//BAM definitions
 #define BAM_CIGAR_MaxSize 10000
 #define BAM_CIGAR_OperationShift 4
 #define BAM_CIGAR_M 0
@@ -159,7 +151,6 @@ static_assert(sizeof(int64) == 8 && sizeof(int32) == 4 && sizeof(uchar) == 1,
     #define MAX_N_EXONS 20
 #endif
 
-//input reads
 #define MAX_N_MATES 3
 #define DEF_readNameLengthMax 50000
 #if defined COMPILE_FOR_LONG_READS
@@ -187,22 +178,19 @@ static_assert(sizeof(int64) == 8 && sizeof(int32) == 4 && sizeof(uchar) == 1,
 #define EXIT_CODE_INCONSISTENT_DATA 111
 #define EXIT_CODE_FIFO 112
 
-//cleaned-end
 
-
-//exit codes
 #define EXIT_createExtendWindowsWithAlign_TOO_MANY_WINDOWS 101
 
-#define SJ_MOTIF_SIZE 7 //number of recorded SJ motifs
+#define SJ_MOTIF_SIZE 7
 #define SJ_SAM_AnnotatedMotifShift 20
 
-#define EXTEND_ORDER 1 //1-first extend to the 5' of the read, then 3'; 2- first extend to the left, then to the right
+#define EXTEND_ORDER 1
 
 #define MAX_N_FRAG 2
 #define MARK_FRAG_SPACER_BASE 11
 #define MAX_N_CHIMERAS 5
-#define MAX_N_MULTMAP 100000 //max number of multiple mappers
-#define MAX_SJ_REPEAT_SEARCH 255 //max length of a repeat to search around a SJ
+#define MAX_N_MULTMAP 100000
+#define MAX_SJ_REPEAT_SEARCH 255
 #define MAX_QS_VALUE 60
 #define MAX_OUTPUT_FLAG 10
 
@@ -238,13 +226,12 @@ static_assert(sizeof(int64) == 8 && sizeof(int32) == 4 && sizeof(uchar) == 1,
 #define EX_sjA 4
 #define EX_SIZE 5
 
-//mapType
-#define MT_PE 0 //paired end type
+#define MT_PE 0
 #define MT_SIZE 5
 
-#define MARKER_ALL_PIECES_EXCEED_seedMultimapNmax 999901 //marks the reads that map too many time, more than seedMultimapNmax
-#define MARKER_NO_UNIQUE_PIECES 999902 //the best transcript does not contain any unique pieces
-#define MARKER_NO_GOOD_WINDOW 999903 //did not find any good windows
+#define MARKER_ALL_PIECES_EXCEED_seedMultimapNmax 999901
+#define MARKER_NO_UNIQUE_PIECES 999902
+#define MARKER_NO_GOOD_WINDOW 999903
 #define MARKER_NO_GOOD_PIECES 999904
 #define MARKER_TOO_MANY_ANCHORS_PER_WINDOW 999905
 #define MARKER_MAX_N_MULT_EXCEEDED 999906
@@ -268,16 +255,11 @@ typedef uint64 uiPC[PC_SIZE];
 typedef uint64 uiWC[WC_SIZE];
 typedef uint64 uiWA[WA_SIZE];
 
-// debugging
-//#define DEBUG_Nread 1000000
-//#define DEBUG
 #if defined DEBUG
     #define DEBUG_stitch
     #define DEBUG_Nread 200000
     #define DEBUG_NreadStart 1
     #define DEBUG_extend
 #endif
-
-// #define DEBUG_NreadStart 500000
 
 #endif

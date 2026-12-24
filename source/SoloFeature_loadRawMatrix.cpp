@@ -7,7 +7,6 @@
 using namespace std;
 void SoloFeature::loadRawMatrix()
 {    
-    //make directories
     if (P.runModeIn.size()<3) {
         string errOut = "Exiting because of fatal PARAMETER error: --runMode soloCellFiltering should contain paths to count matrix input directorry and output prefix.";
         errOut       += "\nSOLUTION: re-run with --runMode soloCellFiltering </path/to/raw/count/dir/> </path/to/output/prefix>\n";
@@ -18,8 +17,6 @@ void SoloFeature::loadRawMatrix()
     outputPrefix= P.runModeIn[2];
     outputPrefixFiltered= outputPrefix;
 
-    /////////////////////////////////////////////////////////////
-    //load counting matrix
     string matrixFileName=inputPrefix+pSolo.outFileNames[3];
     ifstream matStream = ifstrOpenOwned(matrixFileName, ERROR_OUT, "SOLUTION: check path and permission for the matrix file" + matrixFileName, P);
 
@@ -45,7 +42,7 @@ void SoloFeature::loadRawMatrix()
         invalidInput("invalid dimensions or empty matrix");
     featuresNumber=static_cast<uint32>(nFeatures);
     const uint32 nCB1=static_cast<uint32>(nColumns);
-    countMatStride=3; //gene, cell, count. Recording cell at shift=1 is temporary: later will replace cell with count
+    countMatStride=3;
     // Downstream offsets are uint32; reject before multiplication/allocation.
     if (nTot>numeric_limits<uint32>::max()/countMatStride || nTot>countCellGeneUMI.max_size()/countMatStride)
         invalidInput("entry count exceeds supported index range");
@@ -75,12 +72,11 @@ void SoloFeature::loadRawMatrix()
             invalidInput("duplicate coordinates are unsupported; combine them before filtering");
     }
     
-    //count number of detected cell
     nCB=0;
     uint32 ciprev=(uint32) -1;
     for (uint32 ii=0; ii<nTot; ii++) {
         uint32 ci1=countCellGeneUMI[ii*countMatStride+1];
-        if (ci1!=ciprev) {//new cell
+        if (ci1!=ciprev) {
             ciprev=ci1;
             nCB++;
         };
@@ -92,11 +88,11 @@ void SoloFeature::loadRawMatrix()
     nGenePerCB.resize(nCB,0);
     nReadPerCB.resize(nCB,0);
     
-    uint32 cellIndex=(uint32) -1; // nCB remains a count, not the final index
+    uint32 cellIndex=(uint32) -1;
     ciprev=(uint32) -1;
     for (uint32 ii=0; ii<nTot; ii++) {
         uint32 ci1 = countCellGeneUMI[ii*countMatStride+1];
-        if (ci1 != ciprev) {//new cell
+        if (ci1 != ciprev) {
             ciprev = ci1;
             cellIndex++;
             indCB[cellIndex] = ci1;
@@ -106,10 +102,10 @@ void SoloFeature::loadRawMatrix()
         if (countCellGeneUMI[ii*countMatStride+2]>numeric_limits<uint32>::max()-nUMIperCB[cellIndex])
             invalidInput("per-cell total exceeds supported count range");
         nUMIperCB[cellIndex] += countCellGeneUMI[ii*countMatStride+2];
-        countCellGeneUMI[ii*countMatStride+1]=countCellGeneUMI[ii*countMatStride+2];//replace cell with count to keep standard convention about countCellGeneUMI
+        countCellGeneUMI[ii*countMatStride+1]=countCellGeneUMI[ii*countMatStride+2];
     };
     
-    {//load barcodes
+    {
         ifstream wlstream = ifstrOpenOwned(inputPrefix+pSolo.outFileNames[2], ERROR_OUT, "SOLUTION: check the path and permissions of the barcodes file", P);
         pSolo.cbWLstr.clear();
         string cb;
@@ -121,7 +117,7 @@ void SoloFeature::loadRawMatrix()
         if (pSolo.cbWLstr.size()!=nCB1) invalidInput("barcode axis is shorter than matrix columns");
     };
     
-    {//copy features
+    {
         std::ifstream infeat = ifstrOpenOwned(inputPrefix + pSolo.outFileNames[1], ERROR_OUT, "SOLUTION: check the path and permissions of the features file", P);
         uint64 featureRows=0;
         string line;

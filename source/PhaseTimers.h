@@ -4,8 +4,6 @@
 #include <cstddef>
 #include <ostream>
 
-// Per-worker wall-time accumulators reported in Log.out. Each enum lists the
-// phases in report order; the names are the Log.out keys.
 enum class ChunkPhase {read, load, seed, project, collect, stitch, align, write, clip, count};
 enum class AlignPhase {map, select, chimeric, output, collectMap, annot, cbumi, soloRecord, otherOutput,
                        stitchPieces, loadRead, loadSave, restore, count};
@@ -30,7 +28,6 @@ inline const char* phaseName(AlignPhase p) {
     return names[static_cast<std::size_t>(p)];
 }
 
-// Writes " key=value" for every phase, in enum order, with the stream's current format.
 template<class Phase>
 std::ostream& operator<<(std::ostream& out, const PhaseSeconds<Phase>& t) {
     for (std::size_t i = 0; i < PhaseSeconds<Phase>::size; ++i)

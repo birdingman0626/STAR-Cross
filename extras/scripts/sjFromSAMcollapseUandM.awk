@@ -5,10 +5,6 @@ BEGIN {
 {
 if (substr($1,1,1)!="@") {
 
-    # not used
-    #m=and($2,0x80)/0x80+1;
-    #m = int($2/0x80)%2 + 1; #in case and() is not available
-
     if ($1!=readNameOld) delete readSJs;
     readNameOld=$1;
 
@@ -32,7 +28,7 @@ if (substr($1,1,1)!="@") {
                };
            };
            g+=L[k];
-        } else { # M operation
+        } else {
            g+=L[k];
            t+=L[k];
         };

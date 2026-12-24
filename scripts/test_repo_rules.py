@@ -192,7 +192,6 @@ class TrackedFiles(unittest.TestCase):
         return sorted(set(git("ls-files", "-z").split("\0")) - {""})
 
     def test_no_large_files(self):
-        # bin/ held 31 MB of upstream STAR 2.7.11b executables that were not STAR-Cross.
         # Binaries belong in releases; data belongs in data/ (gitignored).
         large = [f"{f}: {(ROOT / f).stat().st_size // 1024} KB" for f in self.tracked()
                  if (ROOT / f).is_file() and not f.startswith(self.LARGE_OK_PREFIXES)
@@ -200,22 +199,19 @@ class TrackedFiles(unittest.TestCase):
         self.assertEqual(large, [], f"files over {self.MAX_KB} KB: attach binaries to a release, keep data out of git")
 
     def test_every_source_file_is_built(self):
-        # Four upstream .cpp files sat in source/ for years outside the build, defining
-        # functions nothing declared. A file CMake does not compile is dead or forgotten.
+        # A file CMake does not compile is dead or forgotten.
         cmake = CMAKE + (ROOT / "test/CMakeLists.txt").read_text(encoding="utf-8")
         unbuilt = [f for f in self.tracked() if re.fullmatch(r"source/[^/]+\.(cpp|c|cu)", f)
                    and not re.search(rf"(?<![\w/]){re.escape(f.split('/')[-1])}\b", cmake)]
         self.assertEqual(unbuilt, [], "add the file to STAR_SOURCES in source/CMakeLists.txt, or delete it")
 
     def test_release_notes_cover_every_release(self):
-        # The 2026/12/05 release shipped without its RELEASEnotes.md entry.
         heading = re.compile(r"^(STAR-Cross --- \d{4}/\d{2}/\d{2} ::: .+)$", re.M)
         changes = heading.findall((ROOT / "CHANGES.md").read_text(encoding="utf-8"))
         notes = set(heading.findall((ROOT / "RELEASEnotes.md").read_text(encoding="utf-8")))
         self.assertEqual([h for h in changes if h not in notes], [], "add a RELEASEnotes.md entry with the same heading")
 
     def test_scripts_index_lists_every_tool(self):
-        # Ten tools lost their only description when the dated docs were archived.
         index = (ROOT / "scripts/README.md").read_text(encoding="utf-8")
         listed = set(re.findall(r"^\| `([^`]+)` \|", index, re.M))
         tools = {f.split("/", 1)[1] for f in self.tracked() if f.startswith("scripts/") and "/" not in f.split("/", 1)[1]
@@ -265,7 +261,6 @@ class TrackedText(unittest.TestCase):
                 self.assertTrue(path in tracked, f"{name} names a missing file: {path}")
 
     def test_links_to_this_project_use_its_repository(self):
-        # F-02: CONTRIBUTING.md sent issues to birdingman0626/STAR, which is not this repository.
         wrong = []
         for doc in sorted(f for f in self.tracked() if f.endswith((".md", ".yml", ".py")) and not f.startswith("source/htslib/")):
             text = (ROOT / doc).read_text(encoding="utf-8", errors="replace")

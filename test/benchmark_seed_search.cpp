@@ -123,7 +123,7 @@ int main(int argc,char** argv) try {
                     throw std::runtime_error("invalid captured replay query");
                 ++fileRecords;
                 ++availableCaptureRecords;
-                if(observed>=limit) continue; // Still validate every trailing record, including capped inputs.
+                if(observed>=limit) continue;
                 if(q.readBytes>16*1024*1024-reads.size()) throw std::runtime_error("captured read pool exceeds 16 MiB; reduce read count");
                 q.offset=reads.size();reads.insert(reads.end(),record.begin(),record.end());
                 queries.push_back(q);captured.push_back(match);readIds.push_back(readId);
@@ -137,7 +137,6 @@ int main(int argc,char** argv) try {
         }
         for(char code:reads) complement.push_back(code<4?3-code:code);
     } else {
-    // Use the actual frozen prefix index to capture production-like search bounds.
     std::ifstream prefix(root/"SAindex",std::ios::binary);uint64 nbases=0;
     prefix.read(reinterpret_cast<char*>(&nbases),8);if(nbases<1 || nbases>16) throw std::runtime_error("invalid prefix width");
     std::vector<uint64> starts(nbases+1);prefix.read(reinterpret_cast<char*>(starts.data()),starts.size()*8);
@@ -170,7 +169,7 @@ int main(int argc,char** argv) try {
                     uint64 next=sai[starts[lind-1]+key+1];if(!(next&absent)) {hi=(next&~nmark)-1;upperGood=true;}
                 }
                 bool noN=!(lo&nmark);
-                if(lind<nbases && noN && upperGood) {++skipped;continue;} // actual CPU caller's prefix-only shortcut.
+                if(lind<nbases && noN && upperGood) {++skipped;continue;}
                 queries.push_back({offset,sequence.size(),start,length,lo&~nmark,hi,noN&&upperGood?lind:0,forward});
             }
             begin=end+1;

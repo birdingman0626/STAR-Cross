@@ -6,12 +6,11 @@ using namespace std;
 void SoloFeature::statsOutput()
 {
     ofstream strOut = ofstrOpenOwned(outputPrefix+"Summary.csv", ERROR_OUT, P);
-    //Sequencing
     strOut << "Number of Reads," << g_statsAll.readN <<'\n';
     strOut << "Reads With Valid Barcodes," << 1.0 - double( readBarSum->stats.numInvalidBarcodes() + readFeatSum->stats.numInvalidBarcodes() )/g_statsAll.readN <<'\n';
     strOut << "Sequencing Saturation," << readFeatSum->stats.numSequencingSaturation() <<'\n';
     
-    if (pSolo.type != pSolo.SoloTypes::SmartSeq) {//qualHist for CB+UMI
+    if (pSolo.type != pSolo.SoloTypes::SmartSeq) {
         uint64 q30=0, ntot=0;
         for (uint32 ix=0; ix<256; ix++) {
             ntot += readBarSum->qualHist[ix];
@@ -22,7 +21,7 @@ void SoloFeature::statsOutput()
         strOut << "Q30 Bases in CB+UMI,"   << double(q30)/ntot <<'\n';
     };
     
-    {//qualHist for RNA
+    {
         uint64 q30=0, ntot=0;
         for (int ichunk=0; ichunk<P.runThreadN; ichunk++) {
             for (uint32 imate=0; imate<P.readNmates; imate++) {
@@ -53,7 +52,6 @@ void SoloFeature::statsOutput()
     if (pSolo.cellFilter.type[0]!="None"
         && (featureType==SoloFeatureTypes::Gene || featureType==SoloFeatureTypes::GeneFull
          || featureType==SoloFeatureTypes::GeneFull_ExonOverIntron || featureType==SoloFeatureTypes::GeneFull_Ex50pAS)) {
-        //if (pSolo.cellFilter.type[0]=="CellRanger2.2") 
         {
             strOut << "Estimated Number of Cells," << filteredCells.nCells <<'\n';
 
@@ -71,7 +69,6 @@ void SoloFeature::statsOutput()
             strOut << "Total "  << SoloFeatureTypes::Names[featureType] << " Detected," << filteredCells.nGeneDetected <<'\n';    
         };
 
-        //output UMI per cell, sorted
         ofstream strOutUMIperCell = ofstrOpenOwned(outputPrefix+"UMIperCellSorted.txt", ERROR_OUT, P);
 
         for (auto & n : nUMIperCBsorted) {
@@ -84,7 +81,6 @@ void SoloFeature::statsOutput()
     
     ofstrClose(strOut, outputPrefix+"Summary.csv", ERROR_OUT, P);
 
-    ///////////////////////////////////////////////// readStatsOutput
     if (pSolo.readStatsYes[featureType]) {
         ofstream strOut = ofstrOpenOwned(outputPrefix+"CellReads.stats", ERROR_OUT, P);
 
@@ -105,11 +101,11 @@ void SoloFeature::statsOutput()
             for (uint32 ib=0; ib<readFlagCounts.nBits; ib++)
                 strOut <<'\t'<< cbc.second[ib];
 
-            if (indCBwl[cbc.first]==(uint32)-1) {//this CB did not have any reads mapped to features
+            if (indCBwl[cbc.first]==(uint32)-1) {
                 strOut <<'\t'<< 0 <<'\t'<< 0 <<'\t'<< 0 <<'\t'<< 0;
             } else {
                 strOut <<'\t'<< nUMIperCB[indCBwl[cbc.first]] <<'\t'<< nGenePerCB[indCBwl[cbc.first]];
-                if (nUMIperCBmulti.size()==0) {//no multi
+                if (nUMIperCBmulti.size()==0) {
                     strOut <<'\t'<< 0 <<'\t'<< 0;
                 } else {
                     strOut <<'\t'<< nUMIperCBmulti[indCBwl[cbc.first]] <<'\t'<< nGenePerCBmulti[indCBwl[cbc.first]];

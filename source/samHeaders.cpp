@@ -4,16 +4,15 @@
 using namespace std;
 void samHeaders(Parameters &P, Genome &genomeOut, Transcriptome &transcriptomeMain) 
 {
-    /////////////////////////////////////////////////////////////////////////////////// transcriptome BAM header
-    if ( P.quant.trSAM.bamYes ) {//header for transcriptome BAM
+    if ( P.quant.trSAM.bamYes) {
         ostringstream samHeaderStream;
         vector <uint64> trlength;
         for (uint32 ii=0;ii<transcriptomeMain.trID.size();ii++) {
-            uint32 iex1=transcriptomeMain.trExI[ii]+transcriptomeMain.trExN[ii]-1; //last exon of the transcript
+            uint32 iex1=transcriptomeMain.trExI[ii]+transcriptomeMain.trExN[ii]-1;
             trlength.push_back(transcriptomeMain.exLenCum[iex1]+transcriptomeMain.exSE[2*iex1+1]-transcriptomeMain.exSE[2*iex1]+1);
             samHeaderStream << "@SQ\tSN:"<< transcriptomeMain.trID.at(ii) <<"\tLN:"<<trlength.back()<<"\n";
         };
-        for (uint32 ii=0;ii<P.outSAMattrRGlineSplit.size();ii++) {//@RG lines
+        for (uint32 ii=0;ii<P.outSAMattrRGlineSplit.size();ii++) {
             samHeaderStream << "@RG\t" << P.outSAMattrRGlineSplit.at(ii) <<"\n";
         };
         requireBAMreferenceLengths(transcriptomeMain.trID, trlength, P.outQuantBAMfileName, P);
@@ -21,8 +20,7 @@ void samHeaders(Parameters &P, Genome &genomeOut, Transcriptome &transcriptomeMa
             exitBAMwriteError("the BAM header of " + P.outQuantBAMfileName, P);
     };
     
-    //////////////////////////////////////////////////////////////////////////////// main headers
-    if (P.outSAMmode == "None" || P.outSAMtype[0] == "None") {//no SAM output
+    if (P.outSAMmode == "None" || P.outSAMtype[0] == "None") {
         return;
     };
     
@@ -34,16 +32,16 @@ void samHeaders(Parameters &P, Genome &genomeOut, Transcriptome &transcriptomeMa
 
     genomeOut.chrNameAll=genomeOut.chrName;
     genomeOut.chrLengthAll=genomeOut.chrLength;
-    {//add exra references
+    {
         ifstream extrastream (P.pGe.gDir + "/extraReferences.txt");
         while (extrastream.good()) {
             string line1;
             getline(extrastream,line1);
             istringstream stream1 (line1);
             string field1;
-            stream1 >> field1;//should check for @SQ
+            stream1 >> field1;
 
-            if (field1!="") {//skip blank lines
+            if (field1!="") {
                 samHeaderStream << line1 <<"\n";
 
                 stream1 >> field1;
@@ -70,7 +68,7 @@ void samHeaders(Parameters &P, Genome &genomeOut, Transcriptome &transcriptomeMa
         while (comstream.good()) {
             string line1;
             getline(comstream,line1);
-            if (line1.find_first_not_of(" \t\n\v\f\r")!=std::string::npos) {//skip blank lines
+            if (line1.find_first_not_of(" \t\n\v\f\r")!=std::string::npos) {
                 samHeaderStream << line1 <<"\n";
             };
         };
@@ -78,7 +76,7 @@ void samHeaders(Parameters &P, Genome &genomeOut, Transcriptome &transcriptomeMa
     };
 
 
-    for (uint32 ii=0;ii<P.outSAMattrRGlineSplit.size();ii++) {//@RG lines
+    for (uint32 ii=0;ii<P.outSAMattrRGlineSplit.size();ii++) {
         samHeaderStream << "@RG\t" << P.outSAMattrRGlineSplit.at(ii) <<"\n";
     };
 
@@ -98,10 +96,9 @@ void samHeaders(Parameters &P, Genome &genomeOut, Transcriptome &transcriptomeMa
 
 
     P.samHeader=P.samHeaderHD+"\n"+samHeaderStream.str();
-    //for the sorted BAM, need to add SO:cooridnate to the header line
     P.samHeaderSortedCoord=P.samHeaderHD + (P.outSAMheaderHD.size()==0 ? "" : "\tSO:coordinate") + "\n" + samHeaderStream.str();
 
-    if (P.outSAMbool) {//
+    if (P.outSAMbool) {
         *P.inOut->outSAM << P.samHeader;
     };
     if (P.outBAMunsorted || P.outBAMcoord) //the sorted header is written after mapping; check before it starts

@@ -11,7 +11,6 @@
 // MSVC's standard library (and ~2x with libstdc++) than these helpers. The
 // file bytes and the parsed values are the same as with << and >>.
 
-// Appends the decimal form of an integer, exactly as operator<< writes it.
 template<class T> inline void appendNumber(std::string& line, T value) {
     static_assert(std::is_integral_v<T> && !std::is_same_v<T, bool> && sizeof(T) > 1,
                   "operator<< prints char types as characters, not numbers");
@@ -22,7 +21,6 @@ template<class T> inline void appendNumber(std::string& line, T value) {
 
 namespace soloTextIO {
 inline bool isSpace(int c) { return c == ' ' || c == '\n' || c == '\t' || c == '\r' || c == '\v' || c == '\f'; }
-// Skips leading white space like operator>>; sets eof+fail and returns EOF at the end.
 inline int skipSpace(std::istream& in) {
     auto* buffer = in.rdbuf();
     int c = buffer->sgetc();
@@ -69,7 +67,6 @@ template<class T> inline bool readNumber(std::istream& in, T& value) {
     return true;
 }
 
-// Reads one non-white-space character, like operator>> into a char.
 inline bool readChar(std::istream& in, char& value) {
     if (!in.good()) { in.setstate(std::ios::failbit); return false; }
     const int c = soloTextIO::skipSpace(in);

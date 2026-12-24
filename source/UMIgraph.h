@@ -1,16 +1,12 @@
-// UMIgraph.h — Union-Find + connected-component logic for UMI graph collapsing.
-// Extracted from SoloFeature_collapseUMI_Graph.cpp so it can be tested independently.
-// Uses only <vector>/<array>/<cstdint>/<algorithm> — no STAR-specific types required.
 #pragma once
 #include <vector>
 #include <array>
 #include <cstdint>
 #include <algorithm>
 
-// Path-halving Union-Find (iterative, no recursion, no stack-overflow risk on long chains)
 static inline uint32_t ufFind(std::vector<uint32_t> &parent, uint32_t x) {
     while (parent[x] != x) {
-        parent[x] = parent[parent[x]]; // path compression (halving)
+        parent[x] = parent[parent[x]];
         x = parent[x];
     }
     return x;
@@ -26,10 +22,6 @@ static inline void ufUnite(std::vector<uint32_t> &parent, std::vector<uint32_t> 
     if (rank[a] == rank[b]) rank[a]++;
 }
 
-// Count connected components in an undirected graph with N nodes and edge list V.
-// nodeColor[i] is set to the root node index for connected nodes, left as (uint32_t)-1
-// for isolated nodes (no edges).
-// Returns the total number of connected components (isolated + non-isolated groups).
 inline uint32_t graphNumberOfConnectedComponents(
         uint32_t N,
         std::vector<std::array<uint32_t, 2>> V,
@@ -49,17 +41,15 @@ inline uint32_t graphNumberOfConnectedComponents(
         hasEdge[V[ii][1]] = true;
     }
 
-    // Count isolated nodes and assign colors to connected nodes
     uint32_t nConnComp = 0;
     for (uint32_t ii = 0; ii < N; ii++) {
         if (!hasEdge[ii]) {
-            ++nConnComp; // isolated node counts as its own component
+            ++nConnComp;
         } else {
             nodeColor[ii] = ufFind(parent, ii);
         }
     }
 
-    // Count distinct roots among connected nodes
     std::vector<bool> rootSeen(N, false);
     for (uint32_t ii = 0; ii < N; ii++) {
         if (hasEdge[ii]) {

@@ -11,18 +11,16 @@ void SoloReadBarcode::matchCBtoWL(string &cbSeq1, string &cbQual1, vector<uint64
     cbMatch1=-1;
     cbMatchString1="";
     cbMatchInd1.clear();
-    //convert CB and check for Ns
     uint64 cbB1;
     int64 posN=convertNuclStrToInt64(cbSeq1,cbB1);
-    //device lookup for this read: valid only for the main whitelist and the same barcode key
     const BarcodeHint hint1=hint;
     hint.exact=-2;
     const bool useHint = hint1.exact!=-2 && hint1.key==cbB1 && posN==-1 && &cbWL==&pSolo.cbWL;
 
-    if (!pSolo.cbWLyes) {//no whitelist - no search
-        if (posN!=-1) {//Ns are present, discard this read
+    if (!pSolo.cbWLyes) {
+        if (posN!=-1) {
             cbMatch1=-2;
-        } else {//no Ns
+        } else {
             cbMatchInd1.push_back(cbB1);//all possible barcodes are accepted. This will overflow if CB is longer than 31b
             cbMatchString1 = to_string(cbB1);
             cbMatch1=0;
@@ -30,12 +28,12 @@ void SoloReadBarcode::matchCBtoWL(string &cbSeq1, string &cbQual1, vector<uint64
         return;
     };
 
-    if (posN==-2) {//>2 Ns, might already be filtered by Illumina
+    if (posN==-2) {
         cbMatch1=-2;
         return;
-    } else if (posN==-1) {//no Ns, count only for featureType==gene
+    } else if (posN==-1) {
         int64 cbI=useHint ? hint1.exact : binarySearchExact<uint64>(cbB1,cbWL.data(),cbWL.size());
-        if (cbI>=0) {//exact match
+        if (cbI>=0) {
             cbMatchInd1.push_back((uint64) cbI);
             cbMatchString1 = to_string(cbMatchInd1[0]);
             cbMatch1=0;
@@ -43,37 +41,35 @@ void SoloReadBarcode::matchCBtoWL(string &cbSeq1, string &cbQual1, vector<uint64
         };
     };
     
-    if (!pSolo.CBmatchWL.mm1) //only exact matches allowed
+    if (!pSolo.CBmatchWL.mm1)
         return;
 
     cbMatch1=0;
-    if (posN>=0) {//one N
-        uint32 posNshift=2*(cbSeq1.size()-1-posN);//shift bits for posN
+    if (posN>=0) {
+        uint32 posNshift=2*(cbSeq1.size()-1-posN);
         bool matched = false;
         for (uint32 jj=0; jj<4; jj++) {
             uint64 cbB11=cbB1^(jj<<posNshift);
             int64 cbI1=binarySearchExact<uint64>(cbB11,cbWL.data(),cbWL.size());
-            if (cbI1>=0) {//found match
+            if (cbI1>=0) {
                 if (!pSolo.CBmatchWL.mm1_multi_Nbase && matched) {
                     cbMatchInd1.clear();
                     cbMatch1=-3;
-                    break; //this is 2nd match, not allowed for N-bases
+                    break;
                 };
                 matched = true;
-                //output all
                 cbMatchInd1.push_back(cbI1);
                 ++cbMatch1;
                 cbMatchString1 += ' ' +to_string(cbI1) + ' ' + cbQual1[posN];
             };
         };
-    } else {//look for 1MM; posN==-1, no Ns
+    } else {
         for (uint32 ii=0; ii<cbSeq1.size(); ii++) {
             for (uint32 jj=1; jj<4; jj++) {
                 if (useHint && !((hint1.mask>>(3*ii+jj-1))&1))
-                    continue; //the device found no whitelist entry for this neighbour
+                    continue;
                 int64 cbI1=binarySearchExact<uint64>(cbB1^(jj<<(ii*2)),cbWL.data(),cbWL.size());
-                if (cbI1>=0) {//found match
-                    //output all
+                if (cbI1>=0) {
                     cbMatchInd1.push_back(cbI1);
                     ++cbMatch1;
                     cbMatchString1 += ' ' +to_string(cbI1) + ' ' + cbQual1.at(cbSeq1.size()-1-ii);
@@ -81,31 +77,31 @@ void SoloReadBarcode::matchCBtoWL(string &cbSeq1, string &cbQual1, vector<uint64
             };
         };
     };
-    if (cbMatch1==0) {//no matches
+    if (cbMatch1==0) {
         cbMatch1=-1;
-    } else if (cbMatch1==1) {//1 match, no need to record the quality
+    } else if (cbMatch1==1) {
         cbMatchString1 = to_string(cbMatchInd1[0]);
-    } else if (!pSolo.CBmatchWL.mm1_multi) {//>1 matches, but this is not allowed
+    } else if (!pSolo.CBmatchWL.mm1_multi) {
         cbMatch1=-3;
         cbMatchInd1.clear();
         cbMatchString1="";
-    };// else cbMatch contains number of matches, and cbMatchString has CBs and qualities
+    };
 };
 
 void SoloReadBarcode::addStats(const int32 cbMatch1)
 {
-    if (!pSolo.cbWLyes) //no stats if no WL
+    if (!pSolo.cbWLyes)
         return;
        
     switch (cbMatch1) {
-        case 0://exact matches
-            cbReadCountExact[cbMatchInd[0]]++;//note that this simply counts reads per exact CB, no checks of genes or UMIs
+        case 0:
+            cbReadCountExact[cbMatchInd[0]]++;
             stats.V[stats.yesWLmatchExact]++;
             break;
-        case 1: //one WL match counted here, but they may still get rejected in SoloReadFeature_inputRecords.cpp
+        case 1:
             stats.V[stats.yesOneWLmatchWithMM]++;
             break;
-        default: //multiple WL matches are counted here, but they may still get rejected in SoloReadFeature_inputRecords.cpp
+        default:
             stats.V[stats.yesMultWLmatchWithMM]++;
             break;            
         case -1 :
@@ -118,27 +114,26 @@ void SoloReadBarcode::addStats(const int32 cbMatch1)
             stats.V[stats.noTooManyWLmatches]++;
             break;
         case -11 :            
-            stats.V[stats.noNoCB]++;//CB sequence cannot be extracted
+            stats.V[stats.noNoCB]++;
             break;
         case -12 :
             stats.V[stats.noTooManyMM]++;            
             break;
         case -23:
-            stats.V[stats.noNinUMI]++;//UMIs are not allowed to have Ns
+            stats.V[stats.noNinUMI]++;
             break;
         case -24:
             stats.V[stats.noUMIhomopolymer]++;            
     };
 };
 
-///////////////////////////////////////////////////////////////////////////////////////
 bool SoloReadBarcode::convertCheckUMI()
-{//check UMIs, return if bad UMIs
-    if (convertNuclStrToInt64(umiSeq,umiB)!=-1) {//convert and check for Ns
+{
+    if (convertNuclStrToInt64(umiSeq,umiB)!=-1) {
         umiCheck=-23;
         return false;
     };
-    if (homoPolymerL==0) //length unknown at construction (CB_UMI_Complex): this object belongs to one thread
+    if (homoPolymerL==0)
         setHomoPolymer((uint32) umiSeq.size());
     if (umiB==homoPolymer[0] || umiB==homoPolymer[1] || umiB==homoPolymer[2] || umiB==homoPolymer[3]) {
         umiCheck=-24;        
@@ -147,14 +142,13 @@ bool SoloReadBarcode::convertCheckUMI()
     return true;
 };
 
-//////////////////////////////////////////////////////////////////////////////////////
 void SoloReadBarcode::getCBandUMI(char **readSeq, char **readQual, uint64 *readLen, const string &readNameExtraIn, const uint32 &readFilesIndex, const char *readName)
 {
     if (pSolo.type==0)
         return;
 
-    if (pSolo.type==pSolo.SoloTypes::SmartSeq) {//the cell is the input file
-        cbSeq=cbQual=cbSeqCorrected=""; //TODO make cbSeq=file label
+    if (pSolo.type==pSolo.SoloTypes::SmartSeq) {
+        cbSeq=cbQual=cbSeqCorrected="";
         cbMatch=0;
         cbMatchInd={readFilesIndex};
         cbMatchString=to_string(cbMatchInd[0]);
@@ -166,21 +160,20 @@ void SoloReadBarcode::getCBandUMI(char **readSeq, char **readQual, uint64 *readL
     cbMatchString="";
     cbMatchInd.clear();
 
-    if (P.readFiles.typeN != 10) {//not SAM: barcode seq/qual are the barcode read
+    if (P.readFiles.typeN != 10) {
         bSeq=std::string(readSeq[pSolo.barcodeRead], readLen[pSolo.barcodeRead]);
         bQual=std::string(readQual[pSolo.barcodeRead], readLen[pSolo.barcodeRead]);
-    } else {//SAM: barcode seq/qual is collected from SAM tags
+    } else {
         barcodeFromSAMtags(readNameExtraIn, readName);
     };
     checkBarcodeLength(readName);
 
     if ( pSolo.type != pSolo.SoloTypes::CB_UMI_Simple ) {
-        for (uint64 ix=0; ix<( P.pSolo.bL>0 ? P.pSolo.bL : bQual.size() ); ix++) {//bL==0 use the whole barcode read for quality scores histogram
+        for (uint64 ix=0; ix<( P.pSolo.bL>0 ? P.pSolo.bL : bQual.size() ); ix++) {
             qualHist[(uint8)bQual[ix]]++;
         };
     };
 
-    //cbSeq and umiSeq, and match CB to WL, different CB_UMI types
     if ( pSolo.type==pSolo.SoloTypes::CB_UMI_Simple ) {
         if (!cbUMIsimple()) return;
     } else if ( pSolo.type==pSolo.SoloTypes::CB_samTagOut ) {
@@ -193,8 +186,8 @@ void SoloReadBarcode::getCBandUMI(char **readSeq, char **readQual, uint64 *readL
 };
 
 string SoloReadBarcode::samTagValue(const string &attributes, const string &tag, const char *what, const char *option, const char *readName)
-{// value of one SAM tag in a tab-led attribute string; exits if the tag is missing
-    size_t pos1 = attributes.find(tag); //find tag
+{
+    size_t pos1 = attributes.find(tag);
     if ( pos1 == std::string::npos ) {
         ostringstream errOut;
         errOut << "EXITING because of FATAL ERROR in input read file: could not find barcode " << what << " SAM attribute "  << tag << " in read " <<readName <<"\n" ;
@@ -202,17 +195,17 @@ string SoloReadBarcode::samTagValue(const string &attributes, const string &tag,
         errOut << "SOLUTION: make sure that all reads in the input SAM/BAM have all attributes from " << option << "\n";
         exitWithError(errOut.str(),std::cerr, P.inOut->logMain, EXIT_CODE_INPUT_FILES, P);
     };
-    pos1 +=6; //skip 6 chars, e.g. \tCB:Z:
-    size_t pos2 = attributes.find('\t', pos1); //find next \t
+    pos1 +=6;
+    size_t pos2 = attributes.find('\t', pos1);
     return attributes.substr(pos1,pos2-pos1);
 }
 
 void SoloReadBarcode::barcodeFromSAMtags(const string &readNameExtraIn, const char *readName)
-{// bSeq, bStrings and bQual from the SAM attributes of the read
-    uint32 pos1 = readNameExtraIn.find_first_not_of(" \t"); //to remove whitespace
+{
+    uint32 pos1 = readNameExtraIn.find_first_not_of(" \t");
     string readNameExtraT;
     if (pos1==0) {
-        readNameExtraT = '\t' + readNameExtraIn;//\t needs to be in front of readNameExtra for efficient search
+        readNameExtraT = '\t' + readNameExtraIn;
     } else {
         readNameExtraT = readNameExtraIn;
         readNameExtraT[pos1] = '\t';
@@ -226,7 +219,7 @@ void SoloReadBarcode::barcodeFromSAMtags(const string &readNameExtraIn, const ch
     };
 
     bQual = {};
-    if (pSolo.samAtrrBarcodeQual.size()==0) {//if quality tags are not supplied
+    if (pSolo.samAtrrBarcodeQual.size()==0) {
         bQual.resize(bSeq.size(), 'H');
     } else {
         for (auto &tag: pSolo.samAtrrBarcodeQual)
@@ -243,7 +236,7 @@ void SoloReadBarcode::barcodeFromSAMtags(const string &readNameExtraIn, const ch
 }
 
 void SoloReadBarcode::checkBarcodeLength(const char *readName)
-{// the barcode read must have the declared length; with --soloBarcodeReadLength 0 a short one is padded with Ns
+{
     if ( bSeq.size() == P.pSolo.bL )
         return;
     if (P.pSolo.bL > 0) {
@@ -254,15 +247,15 @@ void SoloReadBarcode::checkBarcodeLength(const char *readName)
                   "If UMI+CB length is not equal to the barcode read length, specify barcode read length with --soloBarcodeReadLength\n" <<
                   "To avoid checking of barcode read length, specify --soloBarcodeReadLength 0" ;
         exitWithError(errOut.str(),std::cerr, P.inOut->logMain, EXIT_CODE_INPUT_FILES, P);
-    } else if (bSeq.size()<P.pSolo.cbumiL) {//barcode sequence too short - append Ns, will work only if P.pSolo.cbumiL>0
+    } else if (bSeq.size()<P.pSolo.cbumiL) {
         bSeq.append(P.pSolo.cbumiL-bSeq.size(), 'N');
         bQual.append(P.pSolo.cbumiL-bQual.size(), 'H');
     };
 }
 
 bool SoloReadBarcode::cbUMIsimple()
-{// CB_UMI_Simple a.k.a Droplet. Returns false if the read was rejected for its UMI (stats already added)
-    if (pSolo.CBtype.type==1) {//sequence cb
+{
+    if (pSolo.CBtype.type==1) {
         cbSeq=bSeq.substr(pSolo.cbS-1,pSolo.cbL);
         umiSeq=bSeq.substr(pSolo.umiS-1,pSolo.umiL);
         cbQual=bQual.substr(pSolo.cbS-1,pSolo.cbL);
@@ -276,7 +269,7 @@ bool SoloReadBarcode::cbUMIsimple()
         };
 
         matchCBtoWL(cbSeq, cbQual, pSolo.cbWL, cbMatch, cbMatchInd, cbMatchString);
-    } else if (pSolo.CBtype.type==2) {//string cb: every new string gets the next index
+    } else if (pSolo.CBtype.type==2) {
         cbSeq = bStrings[0];
         umiSeq = bStrings[1];
         pSolo.CBtype.strMtx->lock();
@@ -295,7 +288,7 @@ bool SoloReadBarcode::cbUMIsimple()
         cbMatch=0;
     };
 
-    if (!convertCheckUMI()) {//UMI conversion
+    if (!convertCheckUMI()) {
         #ifdef MATCH_CellRanger
         // this is what CR does - will not use it to avoid differences with / 2.7.6a
         // this affects <10 reads raw, only 1 UMI count filtered
@@ -312,7 +305,7 @@ bool SoloReadBarcode::cbUMIsimple()
 }
 
 void SoloReadBarcode::cbSamTagOut()
-{// CB_samTagOut: like CB_UMI_Simple, but no UMI check; defines cbSeqCorrected for the CB tag
+{
     cbSeq=bSeq.substr(pSolo.cbS-1,pSolo.cbL);
     umiSeq=bSeq.substr(pSolo.umiS-1,pSolo.umiL);
     cbQual=bQual.substr(pSolo.cbS-1,pSolo.cbL);
@@ -324,7 +317,7 @@ void SoloReadBarcode::cbSamTagOut()
         if (pSolo.cbWLyes) {
             cbSeqCorrected = pSolo.cbWLstr[cbMatchInd[0]];
         } else {
-            cbSeqCorrected = cbSeq; //no WL - no correction
+            cbSeqCorrected = cbSeq;
         };
     } else {
         cbSeqCorrected="-";
@@ -332,8 +325,7 @@ void SoloReadBarcode::cbSamTagOut()
 }
 
 bool SoloReadBarcode::cbUMIcomplex()
-{// CB_UMI_Complex: adapter, UMI and several CBs at variable positions. Returns false if the
- // adapter or UMI was not found (stats already counted, no addStats)
+{
     cbSeq="";
     cbQual="";
     umiSeq="";
@@ -344,7 +336,7 @@ bool SoloReadBarcode::cbUMIcomplex()
         if (localAlignHammingDist(bSeq, pSolo.adapterSeq, adapterStart) > pSolo.adapterMismatchesNmax) {
             stats.V[stats.noNoAdapter]++;
             cbMatch=-21;
-            return false; //no adapter found
+            return false;
         };
     };
 
@@ -359,16 +351,15 @@ bool SoloReadBarcode::cbUMIcomplex()
 
     bool cbMatchGood=true;
     if (!convertCheckUMI()) {
-        cbMatchGood = false;//CB matching will not be done, just extract the sequences
+        cbMatchGood = false;
         cbMatch = umiCheck;
     };
 
     cbMatchInd={0};
-    for (auto &cb : pSolo.cbV) {//cycle over multiple barcodes
+    for (auto &cb : pSolo.cbV) {
         string cbSeq1, cbQual1;
         if ( !cb.extractBarcode(bSeq, bQual, adapterStart, cbSeq1, cbQual1)
              || cbSeq1.size() < cb.minLen || cbSeq1.size() >= cb.wl.size() || cb.wl[cbSeq1.size()].size()==0 ) {
-            //barcode cannot be extracted
             if (cbMatchGood) {
                 cbMatch=-11;
                 cbMatchGood=false;
@@ -378,24 +369,24 @@ bool SoloReadBarcode::cbUMIcomplex()
         cbQual += cbQual1 + "_";
 
         if (!cbMatchGood)
-            continue; //continue - to be able to record full cbSeq, cbQual, but no need to match to the WL
+            continue;
 
         uint64 cbLen1 = cbSeq1.size();
         if ( pSolo.CBmatchWL.EditDist_2 ) {
-            cbMatch=0; //0: no MM, 1: >=1MM. 2: multi-match: not allowed for this option
+            cbMatch=0;
             uintCB cbB1;
             int64 posN=convertNuclStrToInt64(cbSeq1,cbB1);
-            if (posN!=-1) {//Ns in barcode: no good match
+            if (posN!=-1) {
                 cbMatch = -2;
                 cbMatchGood = false;
             } else {
                 int64 cbI=binarySearchExact<uint64>(cbB1,cb.wl[cbSeq1.size()].data(),cb.wl[cbLen1].size());
-                if (cbI>=0) {//exact match
+                if (cbI>=0) {
                     cbMatchInd[0] += cb.wlFactor*(cbI+cb.wlAdd[cbLen1]);
-                } else {//no exact match
+                } else {
                     cbI=binarySearchExact<uint64>(cbB1,cb.wlEd[cbLen1].data(),cb.wlEd[cbLen1].size());
-                    if (cbI>=0) {//find match in the edited list
-                        cbMatch = 1; //>=1MM
+                    if (cbI>=0) {
+                        cbMatch = 1;
                         cbI = cb.wlEdInd[cbLen1][cbI];
                         cbMatchInd[0] += cb.wlFactor*(cbI+cb.wlAdd[cbLen1]);
                     } else {
@@ -404,23 +395,23 @@ bool SoloReadBarcode::cbUMIcomplex()
                     };
                 };
             };
-        } else {// Exact or 1MM
+        } else {
             int32 cbMatch1;
             vector<uint64> cbMatchInd1;
-            matchCBtoWL(cbSeq1, cbQual1, cb.wl[cbLen1], cbMatch1, cbMatchInd1, cbMatchString); //cbMatchString is not used for now, multiple matches are not allowed
-            if (cbMatch1<0) {//no match
+            matchCBtoWL(cbSeq1, cbQual1, cb.wl[cbLen1], cbMatch1, cbMatchInd1, cbMatchString);
+            if (cbMatch1<0) {
                 cbMatchGood=false;
                 cbMatch = cbMatch1;
-            } else if (cbMatch1>0 && cbMatch>0) {//this barcode has >1 1MM match, or previous barcode had a mismatch
+            } else if (cbMatch1>0 && cbMatch>0) {
                 cbMatchGood=false;
-                cbMatch = -12; //marks mismatches in multiple barcodes
-            } else {//good match
+                cbMatch = -12;
+            } else {
                 cbMatchInd[0] += cb.wlFactor*(cbMatchInd1[0]+cb.wlAdd[cbLen1]);
-                cbMatch=max(cbMatch,cbMatch1);//1 wins over 0
+                cbMatch=max(cbMatch,cbMatch1);
             };
         };
     };
-    cbSeq.pop_back();//remove last "_" from file
+    cbSeq.pop_back();
     cbQual.pop_back();
 
     if (cbMatchGood) {

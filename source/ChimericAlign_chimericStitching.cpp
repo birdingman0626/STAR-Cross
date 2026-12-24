@@ -2,7 +2,6 @@
 using namespace std;
 
 namespace {
-// drop the first toRemove exons of a, shifting the rest (and their junction data) to the front
 void shiftExonsLeft(Transcript &a, uint64 toRemove) {
     uint64 remaining = a.nExons - toRemove;
     for (uint64 iex = 0; iex < remaining; iex++) {
@@ -27,25 +26,25 @@ void ChimericAlign::chimericStitching(char *genSeq, char **Read1) {
 
     stitchingDone=true;
 
-    char *readSeq=Read1[0]; //only direct read sequence is used - reverse complemented if necessary in the algorithm
+    char *readSeq=Read1[0];
 
     al1=new Transcript(*al1);
     al2=new Transcript(*al2);
 
     Transcript &a1=*al1;
-    Transcript &a2=*al2;//to use instead of pointers
+    Transcript &a2=*al2;
 
     if (!P.pCh.legacyScoring) {
         trimToJunctionExons();
     }
 
-    chimStr = max(seg1.str,seg2.str); //segment strands are either equal, or one is zero - select the non-zero strand
+    chimStr = max(seg1.str,seg2.str);
 
     chimRepeat1=0; chimRepeat2=0; chimJ1=0; chimJ2=0; chimMotif=0;
 
-    if ( a1.exons[ex1][EX_iFrag] < a2.exons[ex2][EX_iFrag] ) {//mates bracket the chimeric junction
+    if ( a1.exons[ex1][EX_iFrag] < a2.exons[ex2][EX_iFrag] ) {
         setMateBracketedJunction();
-    } else {//chimeric junctions is within one of the mates, check and shift chimeric junction if necessary
+    } else {
         if (!stitchJunctionWithinMate(genSeq, readSeq)) {
             chimScore=0;
             return;
@@ -53,12 +52,10 @@ void ChimericAlign::chimericStitching(char *genSeq, char **Read1) {
     };
 
     if (chimMotif>=0 && (a1.exons[ex1][EX_L]<P.pCh.junctionOverhangMin || a2.exons[ex2][EX_L]<P.pCh.junctionOverhangMin) ) {
-        //filter out cases where linear junctions that are very close to chimeric junction
         chimScore=0;
         return;
     };
 
-    //re-calculate chimScore for adjusted transcripts
     chimScore=a1.alignScore(Read1,genSeq,P) + a2.alignScore(Read1,genSeq,P) + (chimMotif==0 ? P.pCh.scoreJunctionNonGTAG : 0);
 };
 
@@ -69,14 +66,12 @@ void ChimericAlign::trimToJunctionExons() {
     Transcript &a1=*al1;
     Transcript &a2=*al2;
 
-    // al1 spans lower read-order space: keep exons up to (Str=0) or from (Str=1) ex1
     if (a1.Str == 0) {
         a1.nExons = ex1 + 1;
     } else if (ex1 > 0) {
         shiftExonsLeft(a1, ex1);
         ex1 = 0;
     }
-    // al2 spans higher read-order space: keep exons from (Str=0) or up to (Str=1) ex2
     if (a2.Str == 1) {
         a2.nExons = ex2 + 1;
     } else if (ex2 > 0) {
@@ -85,32 +80,29 @@ void ChimericAlign::trimToJunctionExons() {
     }
 }
 
-// mates bracket the chimeric junction: the junction is at the inner ends of the two mates
 void ChimericAlign::setMateBracketedJunction() {
     Transcript &a1=*al1;
     Transcript &a2=*al2;
 
     chimMotif=-1;
-    if (a1.Str==1) {//negative strand
+    if (a1.Str==1) {
         chimJ1=a1.exons[ex1][EX_G]-1;
     } else {
         chimJ1=a1.exons[ex1][EX_G]+a1.exons[ex1][EX_L];
     };
-    if (a2.Str==0) {//positive strand
+    if (a2.Str==0) {
         chimJ2=a2.exons[ex2][EX_G]-1;
     } else {
         chimJ2=a2.exons[ex2][EX_G]+a2.exons[ex2][EX_L];
     };
 }
 
-// chimeric junction is within one of the mates: find the best junction position, shift the
-// junction exons to it and measure the repeats around it. False if no chimera can be called.
 bool ChimericAlign::stitchJunctionWithinMate(char *genSeq, char *readSeq) {
     Transcript &a1=*al1;
     Transcript &a2=*al2;
 
     uint64 roStart0 = a1.Str==0 ? a1.exons[ex1][EX_R] : a1.Lread - a1.exons[ex1][EX_R] - a1.exons[ex1][EX_L];
-    // Legacy bug: used a1.Lread instead of a2.Lread for the a2 negative-strand case.
+    //--legacy reproduces upstream 2.7.11b, which takes a1.Lread here
     uint64 roStart1 = a2.Str==0 ? a2.exons[ex2][EX_R] : (P.pCh.legacyScoring ? a1.Lread : a2.Lread) - a2.exons[ex2][EX_R] - a2.exons[ex2][EX_L];
 
     uint64 jRbest=0;
@@ -122,7 +114,6 @@ bool ChimericAlign::stitchJunctionWithinMate(char *genSeq, char *readSeq) {
     return true;
 }
 
-// scan through the overlap of the junction exons to find a canonical junction, and check for mismatches
 bool ChimericAlign::findBestJunctionPosition(char *genSeq, char *readSeq, uint64 roStart0, uint64 roStart1, uint64 &jRbest) {
     Transcript &a1=*al1;
     Transcript &a2=*al2;
@@ -134,9 +125,9 @@ bool ChimericAlign::findBestJunctionPosition(char *genSeq, char *readSeq, uint64
     if (jRmax == 0) { // no overlap between junction exons — cannot stitch; the shifted a2 exon length would wrap
         return false;
     };
-    for (jR=0; jR<jRmax; jR++) {//scan through the exons to find a canonical junction, and check for mismatches
+    for (jR=0; jR<jRmax; jR++) {
 
-        if (jR==a1.readLength[0]) jR++; //skip the inter-mate base
+        if (jR==a1.readLength[0]) jR++;
 
         char bR=readSeq[roStart0+jR];
 
@@ -155,7 +146,7 @@ bool ChimericAlign::findBestJunctionPosition(char *genSeq, char *readSeq, uint64
             if (b1<4) b1=3-b1;
         };
 
-        if ( ( P.pCh.filter.genomicN && (b0>3 || b1>3) ) || bR>3) {//chimera is not called if there are Ns in the genome or in the read
+        if ( ( P.pCh.filter.genomicN && (b0>3 || b1>3) ) || bR>3) {
             return false;
         };
 
@@ -180,11 +171,11 @@ bool ChimericAlign::findBestJunctionPosition(char *genSeq, char *readSeq, uint64
         };
 
         jMotif=0;
-        if (b01==2 && b02==3 && b11==0 && b12==2) {//GTAG
+        if (b01==2 && b02==3 && b11==0 && b12==2) {
             if (chimStr!=2) {
                 jMotif=1;
             };
-        } else if(b01==1 && b02==3 && b11==0 && b12==1) {//CTAC
+        } else if(b01==1 && b02==3 && b11==0 && b12==1) {
             if (chimStr!=1) {
                 jMotif=2;
             };
@@ -203,11 +194,10 @@ bool ChimericAlign::findBestJunctionPosition(char *genSeq, char *readSeq, uint64
             jRbest=jR;
             jScoreBest=jScoreJ;
         };
-    };//jR cycle
+    };
     return true;
 }
 
-//shift junction in trChim
 void ChimericAlign::shiftJunctionExons(uint64 roStart0, uint64 roStart1, uint64 jRbest) {
     Transcript &a1=*al1;
     Transcript &a2=*al2;
@@ -233,14 +223,13 @@ void ChimericAlign::shiftJunctionExons(uint64 roStart0, uint64 roStart1, uint64 
     };
 }
 
-//find repeats
 void ChimericAlign::findJunctionRepeats(char *genSeq) {
     Transcript &a1=*al1;
     Transcript &a2=*al2;
 
     uint64 jR;
     char b0,b1;
-    for (jR=0;jR<100;jR++) {//forward check
+    for (jR=0;jR<100;jR++) {
         if (a1.Str==0) {
             b0=genSeq[chimJ1+jR];
         } else {
@@ -257,7 +246,7 @@ void ChimericAlign::findJunctionRepeats(char *genSeq) {
         if (b0!=b1) break;
     };
     chimRepeat2=jR;
-    for (jR=0;jR<100;jR++) {//reverse check
+    for (jR=0;jR<100;jR++) {
         if (a1.Str==0) {
             b0=genSeq[chimJ1-1-jR];
         } else {

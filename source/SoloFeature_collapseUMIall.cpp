@@ -7,21 +7,21 @@
 #include "DirectionalUMI.h"
 #include "SoloEM.h"
 using namespace std;
-inline int funCompareSolo1 (const void *a, const void *b);          //defined below
+inline int funCompareSolo1 (const void *a, const void *b);
 inline int funCompare_uint32_1_2_0 (const void *a, const void *b);
 
 void SoloFeature::collapseUMIall() 
 {
-    vector<uint32> umiArray(nReadPerCBmax*umiArrayStride);//temp array for collapsing UMI
-    vector<uint32> gID(min(2*featuresNumber,nReadPerCBmax)+1); //gene IDs, 2* is needed because each gene can have unique and multi-mappers
-    vector<uint32> gReadS(min(2*featuresNumber,nReadPerCBmax)+1); //start of gene reads TODO: allocate this array in the 2nd half of rGU
+    vector<uint32> umiArray(nReadPerCBmax*umiArrayStride);
+    vector<uint32> gID(min(2*featuresNumber,nReadPerCBmax)+1);
+    vector<uint32> gReadS(min(2*featuresNumber,nReadPerCBmax)+1);
 
-    for (uint32 icb=0; icb<nCB; icb++) {//main collapse cycle
+    for (uint32 icb=0; icb<nCB; icb++) {
         
         collapseUMIperCB(icb, umiArray, gID, gReadS);
         
         readFeatSum->stats.V[readFeatSum->stats.yesUMIs] += nUMIperCB[icb];
-        if (nGenePerCB[icb]>0) //nGenePerCB contains only unique
+        if (nGenePerCB[icb]>0)
             ++readFeatSum->stats.V[readFeatSum->stats.yesCellBarcodes];
         
         readFeatSum->stats.V[readFeatSum->stats.yesWLmatch] += nReadPerCBtotal[icb];        
@@ -32,11 +32,11 @@ void SoloFeature::collapseUMIall()
 void SoloFeature::collapseUMIperCB(uint32 iCB, vector<uint32> &umiArray, vector<uint32> &gID,  vector<uint32> &gReadS)
 {
     uint32 *rGU=rCBp[iCB];
-    uint32 rN=nReadPerCB[iCB]; //with multimappers, this is the number of all aligns, not reads
+    uint32 rN=nReadPerCB[iCB];
 
-    qsort(rGU,rN,rguStride*sizeof(uint32),funCompareNumbers<uint32>); //sort by gene index
+    qsort(rGU,rN,rguStride*sizeof(uint32),funCompareNumbers<uint32>);
 
-    uint32 nGenes = 0, nGenesMult = 0; //number of unique and multi genes
+    uint32 nGenes = 0, nGenesMult = 0;
     groupReadsByGene(rGU, rN, gID, gReadS, nGenes, nGenesMult);
 
     //UMI -> gene -> read count. Note: lookups below with [] insert entries; the multigene step checks which UMIs are present.
@@ -46,13 +46,13 @@ void SoloFeature::collapseUMIperCB(uint32 iCB, vector<uint32> &umiArray, vector<
     vector<unordered_map <uintUMI,uintUMI>> umiCorrected(nGenes);
 
     if (countCellGeneUMI.size() < countCellGeneUMIindex[iCB] + (uint64_t)nGenes*countMatStride)
-        countCellGeneUMI.resize((countCellGeneUMI.size() + (uint64_t)nGenes*countMatStride)*2);//allocated vector too small
+        countCellGeneUMI.resize((countCellGeneUMI.size() + (uint64_t)nGenes*countMatStride)*2);
 
     nGenePerCB[iCB]=0;
     nUMIperCB[iCB]=0;
     countCellGeneUMIindex[iCB+1]=countCellGeneUMIindex[iCB];
 
-    for (uint32 iG=0; iG<nGenes; iG++) //collapse UMIs for each gene with unique-gene-mappers
+    for (uint32 iG=0; iG<nGenes; iG++)
         collapseGeneUMIs(iCB, iG, rGU, gID, gReadS, umiArray, umiGeneMapCount, umiGeneMapCount0, umiCorrected[iG]);
 
     if (pSolo.umiFiltering.MultiGeneUMI_CR)
@@ -61,17 +61,17 @@ void SoloFeature::collapseUMIperCB(uint32 iCB, vector<uint32> &umiArray, vector<
     if (pSolo.multiMap.yes.multi)
         countMatMult.i[iCB+1] = countMatMult.i[iCB];
 
-    if (nGenesMult>0) //process multigene reads
+    if (nGenesMult>0)
         collapseMultiGeneReads(iCB, rGU, gReadS, nGenes, nGenesMult, umiGeneMapCount);
 };
 
 void SoloFeature::groupReadsByGene(uint32 *rGU, uint32 rN, vector<uint32> &gID, vector<uint32> &gReadS, uint32 &nGenes, uint32 &nGenesMult)
-{// gene boundaries in the gene-sorted reads: gReadS[i] is the start of gene gID[i]; unique genes come first
-    uint32 gid1 = (uint32) -1;//current gID
+{
+    uint32 gid1 = (uint32) -1;
     nGenes = 0;
     nGenesMult = 0;
     for (uint32 iR=0; iR<rN*rguStride; iR+=rguStride) {
-        if (rGU[iR+rguG]!=gid1) {//record gene boundary
+        if (rGU[iR+rguG]!=gid1) {
             gReadS[nGenes]=iR;
             gid1=rGU[iR+rguG];
             gID[nGenes]=gid1;
@@ -81,30 +81,30 @@ void SoloFeature::groupReadsByGene(uint32 *rGU, uint32 rN, vector<uint32> &gID, 
                 ++nGenesMult;
         };
     };
-    gReadS[nGenes]=rguStride*rN;//so that gReadS[nGenes]-gReadS[nGenes-1] is the number of reads for nGenes
-    nGenes -= nGenesMult;//unique only gene
+    gReadS[nGenes]=rguStride*rN;
+    nGenes -= nGenesMult;
 }
 
 void SoloFeature::filterMultiGeneUMIs(const uint32 *rGU, uint32 uniqueEnd, UmiGeneCounts &umiGeneMapCount)
-{// count reads per UMI and gene; zero the genes that lose a multi-gene UMI
+{
     if (pSolo.umiFiltering.MultiGeneUMI) {
         for (uint32 iR=0; iR<uniqueEnd; iR+=rguStride) {
             umiGeneMapCount[rGU[iR+1]][rGU[iR]]++;
         };
 
-        for (auto &iu : umiGeneMapCount) {//loop over all UMIs
+        for (auto &iu : umiGeneMapCount) {
             if (iu.second.size()==1)
                 continue;
             uint32 maxu=0;
-            for (const auto &ig : iu.second) {//loop over genes for a given UMI
+            for (const auto &ig : iu.second) {
                 if (maxu<ig.second)
-                    maxu=ig.second; //find gene with maximum count
+                    maxu=ig.second;
             };
             if (maxu==1)
-                maxu=2;//to kill UMIs with 1 read to one gene, 1 read to another gene
+                maxu=2;
             for (auto &ig : iu.second) {
                 if (maxu>ig.second)
-                    ig.second=0; //kills Gene with read count *strictly* < maximum count
+                    ig.second=0;
             };
         };
     };
@@ -114,10 +114,10 @@ void SoloFeature::filterMultiGeneUMIs(const uint32 *rGU, uint32 uniqueEnd, UmiGe
             umiGeneMapCount[rGU[iR+1]][rGU[iR]]++;
         };
 
-        for (auto &iu : umiGeneMapCount) {//loop over all UMIs
+        for (auto &iu : umiGeneMapCount) {
             if (iu.second.size()>1) {
                 for (auto &ig : iu.second)
-                    ig.second=0; //kill all genes for this UMI
+                    ig.second=0;
             };
         };
     };
@@ -125,22 +125,21 @@ void SoloFeature::filterMultiGeneUMIs(const uint32 *rGU, uint32 uniqueEnd, UmiGe
 
 void SoloFeature::collapseGeneUMIs(uint32 iCB, uint32 iG, uint32 *rGU, const vector<uint32> &gID, const vector<uint32> &gReadS, vector<uint32> &umiArray,
                                    UmiGeneCounts &umiGeneMapCount, UmiGeneCounts &umiGeneMapCount0, unordered_map<uintUMI,uintUMI> &umiCorrected)
-{// collapse and count the UMIs of one unique gene with every requested deduplication; record per-read CB/UMI
+{
     uint32 *rGU1=rGU+gReadS[iG];
 
-    uint32 nR0 = (gReadS[iG+1]-gReadS[iG])/rguStride; //total number of reads
+    uint32 nR0 = (gReadS[iG+1]-gReadS[iG])/rguStride;
     if (nR0==0)
-        return; //no reads - this should not happen?
+        return;
 
     qsort(rGU1, nR0, rguStride*sizeof(uint32), funCompareTypeShift<uint32,rguU>);
 
-    //exact collapse
-    uint32 iR1=0-umiArrayStride; //number of distinct UMIs for this gene
+    uint32 iR1=0-umiArrayStride;
     uint32 u1=(uint32) -1;
-    for (uint32 iR=rguU; iR<gReadS[iG+1]-gReadS[iG]; iR+=rguStride) {//count and collapse identical UMIs
-        if ((pSolo.umiFiltering.MultiGeneUMI || pSolo.umiFiltering.MultiGeneUMI_All) && umiGeneMapCount[rGU1[iR]][gID[iG]]==0) {//multigene UMI is not recorded
-            if ( pSolo.umiDedup.typeMain != UMIdedup::typeI::NoDedup ) //for NoDedup, the UMI filtering is not done
-                rGU1[iR] = (uintUMI) -1; //mark multigene UMI, so that UB tag will be set to -
+    for (uint32 iR=rguU; iR<gReadS[iG+1]-gReadS[iG]; iR+=rguStride) {
+        if ((pSolo.umiFiltering.MultiGeneUMI || pSolo.umiFiltering.MultiGeneUMI_All) && umiGeneMapCount[rGU1[iR]][gID[iG]]==0) {
+            if ( pSolo.umiDedup.typeMain != UMIdedup::typeI::NoDedup)
+                rGU1[iR] = (uintUMI) -1;
             continue;
         };
 
@@ -153,30 +152,30 @@ void SoloFeature::collapseGeneUMIs(uint32 iCB, uint32 iG, uint32 *rGU, const vec
         umiArray[iR1+1]++;
     };
 
-    uint32 nU0 = (iR1+umiArrayStride)/umiArrayStride;//number of UMIs after simple exact collapse
+    uint32 nU0 = (iR1+umiArrayStride)/umiArrayStride;
 
     if (pSolo.umiFiltering.MultiGeneUMI_CR) {
         if (nU0==0)
-            return; //nothing to count
+            return;
 
         for (uint64 iu=0; iu<nU0*umiArrayStride; iu+=umiArrayStride) {
-            umiGeneMapCount0[umiArray[iu+0]][iG]+=umiArray[iu+1];//this sums read counts over UMIs that were collapsed
+            umiGeneMapCount0[umiArray[iu+0]][iG]+=umiArray[iu+1];
         };
 
         umiArrayCorrect_CR(nU0, umiArray.data(), readInfo.size()>0, false, umiCorrected);
 
-        for (uint64 iu=0; iu<nU0*umiArrayStride; iu+=umiArrayStride) {//just fill the umiGeneMapCount - will calculate UMI counts later
-            umiGeneMapCount[umiArray[iu+2]][iG]+=umiArray[iu+1];//this sums read counts over UMIs that were collapsed
+        for (uint64 iu=0; iu<nU0*umiArrayStride; iu+=umiArrayStride) {
+            umiGeneMapCount[umiArray[iu+2]][iG]+=umiArray[iu+1];
         };
 
-        return; //done with MultiGeneUMI_CR, readInfo will be filled later
+        return;
     };
 
-    const uint64 rec=countCellGeneUMIindex[iCB+1]; //this gene's record
+    const uint64 rec=countCellGeneUMIindex[iCB+1];
     if (pSolo.umiDedup.yes.NoDedup)
         countCellGeneUMI[rec + pSolo.umiDedup.countInd.NoDedup] = nR0;
 
-    if (nU0>0) {//otherwise no need to count
+    if (nU0>0) {
         const bool recordInfo = readInfo.size()>0;
         if (pSolo.umiDedup.yes.Exact)
             countCellGeneUMI[rec + pSolo.umiDedup.countInd.Exact] = nU0;
@@ -199,27 +198,27 @@ void SoloFeature::collapseGeneUMIs(uint32 iCB, uint32 iG, uint32 *rGU, const vec
                 umiArrayCorrect_Graph(nU0, umiArray.data(), recordInfo && pSolo.umiDedup.typeMain==UMIdedup::typeI::All, true, umiCorrected);
     };
 
-    {//check any count>0 and finalize record for this gene
+    {
         uint32 totcount=0;
         for (uint32 ii=countCellGeneUMIindex[iCB+1]+1; ii<countCellGeneUMIindex[iCB+1]+countMatStride; ii++) {
             totcount += countCellGeneUMI[ii];
         };
-        if (totcount>0) {//at least one umiDedup type is non-0
+        if (totcount>0) {
             countCellGeneUMI[countCellGeneUMIindex[iCB+1] + 0] = gID[iG];
             nGenePerCB[iCB]++;
             nUMIperCB[iCB] += countCellGeneUMI[countCellGeneUMIindex[iCB+1] + pSolo.umiDedup.countInd.main];
-            countCellGeneUMIindex[iCB+1] = countCellGeneUMIindex[iCB+1] + countMatStride;//iCB+1 accumulates the index
+            countCellGeneUMIindex[iCB+1] = countCellGeneUMIindex[iCB+1] + countMatStride;
         };
     };
 
-    if (readInfo.size()>0) {//record cb/umi for each read
-        for (uint32 iR=0; iR<gReadS[iG+1]-gReadS[iG]; iR+=rguStride) {//cycle over reads
+    if (readInfo.size()>0) {
+        for (uint32 iR=0; iR<gReadS[iG+1]-gReadS[iG]; iR+=rguStride) {
             uint64 iread1 = rGU1[iR+rguR];
             readInfo[iread1].cb = indCB[iCB] ;
             uint32 umi=rGU1[iR+rguU];
 
             if (umiCorrected.count(umi)>0)
-                umi=umiCorrected[umi]; //correct UMI
+                umi=umiCorrected[umi];
             readInfo[iread1].umi=umi;
         };
     };
@@ -227,14 +226,14 @@ void SoloFeature::collapseGeneUMIs(uint32 iCB, uint32 iG, uint32 *rGU, const vec
 
 void SoloFeature::countMultiGeneUMI_CR(uint32 iCB, uint32 nGenes, uint32 *rGU, const vector<uint32> &gID, const vector<uint32> &gReadS,
                                        UmiGeneCounts &umiGeneMapCount, UmiGeneCounts &umiGeneMapCount0, vector<unordered_map<uintUMI,uintUMI>> &umiCorrected)
-{// CellRanger-like multi-gene UMI filtering: each corrected UMI is counted for its single top gene, if any
+{
     vector<uint32> geneCounts(nGenes,0);
 
     vector<unordered_set<uintUMI>> geneUmiHash;
     if (readInfo.size()>0)
         geneUmiHash.resize(nGenes);
 
-    for (const auto &iu: umiGeneMapCount) {//loop over UMIs for all genes
+    for (const auto &iu: umiGeneMapCount) {
         uint32 maxu=0, maxg=(uint32) -1;
         for (const auto &ig : iu.second) {
             if (ig.second>maxu) {
@@ -246,16 +245,16 @@ void SoloFeature::countMultiGeneUMI_CR(uint32 iCB, uint32 nGenes, uint32 *rGU, c
         };
 
         if ( maxg+1==0 )
-            continue; //this umi is not counted for any gene, because two genes have the same read count for this UMI
+            continue;
 
-        for (const auto &ig : umiGeneMapCount0[iu.first]) {//check that this umi/gene had also top count for uncorrected umis
+        for (const auto &ig : umiGeneMapCount0[iu.first]) {
             if (ig.second>umiGeneMapCount0[iu.first][maxg]) {
                 maxg=(uint32) -1;
                 break;
             };
         };
 
-        if ( maxg+1!=0 ) {//this UMI is counted
+        if ( maxg+1!=0) {
             geneCounts[maxg]++;
             if (readInfo.size()>0)
                 geneUmiHash[maxg].insert(iu.first);
@@ -264,24 +263,24 @@ void SoloFeature::countMultiGeneUMI_CR(uint32 iCB, uint32 nGenes, uint32 *rGU, c
 
     for (uint32 ig=0; ig<nGenes; ig++) {
         if (geneCounts[ig] == 0)
-            continue; //no counts for this gene
+            continue;
         nGenePerCB[iCB]++;
         nUMIperCB[iCB] += geneCounts[ig];
         countCellGeneUMI[countCellGeneUMIindex[iCB+1] + 0] = gID[ig];
         countCellGeneUMI[countCellGeneUMIindex[iCB+1] + pSolo.umiDedup.countInd.CR] = geneCounts[ig];
-        countCellGeneUMIindex[iCB+1] = countCellGeneUMIindex[iCB+1] + countMatStride;//iCB+1 accumulates the index
+        countCellGeneUMIindex[iCB+1] = countCellGeneUMIindex[iCB+1] + countMatStride;
     };
 
-    if (readInfo.size()>0) {//record cb/umi for each read
-        for (uint32 iG=0; iG<nGenes; iG++) {//cycle over genes
+    if (readInfo.size()>0) {
+        for (uint32 iG=0; iG<nGenes; iG++) {
             uint32 *rGU1=rGU+gReadS[iG];
-            for (uint32 iR=0; iR<gReadS[iG+1]-gReadS[iG]; iR+=rguStride) {//cycle over reads
+            for (uint32 iR=0; iR<gReadS[iG+1]-gReadS[iG]; iR+=rguStride) {
                 uint64 iread1 = rGU1[iR+rguR];
                 readInfo[iread1].cb = indCB[iCB];
                 uint32 umi=rGU1[iR+rguU];
 
                 if (umiCorrected[iG].count(umi)>0)
-                    umi=umiCorrected[iG][umi]; //correct UMI
+                    umi=umiCorrected[iG][umi];
 
                 if (geneUmiHash[iG].count(umi)>0) {
                     readInfo[iread1].umi=umi;
@@ -294,26 +293,25 @@ void SoloFeature::countMultiGeneUMI_CR(uint32 iCB, uint32 nGenes, uint32 *rGU, c
 }
 
 vector<vector<uint32>> SoloFeature::multiGeneUMIgenes(uint32 *rGUm, uint32 nRm, const UmiGeneCounts &umiGeneMapCount)
-{// for each UMI of multigene reads (not seen among unique reads): the genes that every read of the UMI maps to
+{
     std::vector<vector<uint32>> umiGenes;
     umiGenes.reserve(256);
 
-    //sort by UMI, then by read, then by gene
-    qsort(rGUm, nRm, rguStride*sizeof(uint32), funCompare_uint32_1_2_0);//there is no need to sort by read or gene actually
+    qsort(rGUm, nRm, rguStride*sizeof(uint32), funCompare_uint32_1_2_0);
 
-    std::unordered_map<uint32, uint32> geneReadCount; //number of reads per gene
+    std::unordered_map<uint32, uint32> geneReadCount;
     uint32 nRumi=0;
     bool skipUMI=false;
     uintUMI umiPrev = (uintUMI)-1;
     uintRead readPrev = (uintRead)-1;
-    for (uint32 iR=0; iR<nRm*rguStride; iR+=rguStride) {//for each umi, find intersection of genes from each read
+    for (uint32 iR=0; iR<nRm*rguStride; iR+=rguStride) {
         uintUMI umi1 = rGUm[iR+1];
-        if (umi1!=umiPrev) {//starting new UMI
+        if (umi1!=umiPrev) {
             umiPrev = umi1;
             if (umiGeneMapCount.count(umi1)>0) {
-                skipUMI = true;//this UMI is skipped because it was among uniquely mapped
+                skipUMI = true;
             } else {
-                skipUMI = false;//new good umi
+                skipUMI = false;
                 geneReadCount.clear();
                 nRumi=0;
                 readPrev = (uintRead)-1;
@@ -321,7 +319,7 @@ vector<vector<uint32>> SoloFeature::multiGeneUMIgenes(uint32 *rGUm, uint32 nRm, 
         };
 
         if (skipUMI)
-            continue; //this UMI is skipped because it was among uniquely mapped
+            continue;
 
         uintRead read1 = rGUm[iR+2];
         if (read1 != readPrev) {
@@ -329,10 +327,10 @@ vector<vector<uint32>> SoloFeature::multiGeneUMIgenes(uint32 *rGUm, uint32 nRm, 
             readPrev = read1;
         };
 
-        uint32 g1 = rGUm[iR+0] ^ geneMultMark; //XOR to unset the geneMultMark bit
+        uint32 g1 = rGUm[iR+0] ^ geneMultMark;
         geneReadCount[g1]++;
 
-        if (iR == nRm*rguStride-rguStride || umi1 != rGUm[iR+1+rguStride]) {//record this umi
+        if (iR == nRm*rguStride-rguStride || umi1 != rGUm[iR+1+rguStride]) {
             uint32 ng=0;
             for (const auto &gg: geneReadCount) {
                 if (gg.second == nRumi)
@@ -351,7 +349,7 @@ vector<vector<uint32>> SoloFeature::multiGeneUMIgenes(uint32 *rGUm, uint32 nRm, 
 }
 
 vector<double> SoloFeature::uniqueGeneCounts(uint32 iCB, const std::map<uint32,uint32> &genesM, uint32 indDedup)
-{// this cell's unique counts (one dedup type) of the multigene genes, indexed as in genesM
+{
     vector<double> gEu(genesM.size(), 0);
     for (uint32 igm=countCellGeneUMIindex[iCB]; igm<countCellGeneUMIindex[iCB+1]; igm+=countMatStride) {
         auto g1 = genesM.find(countCellGeneUMI[igm]);
@@ -362,24 +360,23 @@ vector<double> SoloFeature::uniqueGeneCounts(uint32 iCB, const std::map<uint32,u
 }
 
 void SoloFeature::collapseMultiGeneReads(uint32 iCB, uint32 *rGU, const vector<uint32> &gReadS, uint32 nGenes, uint32 nGenesMult, const UmiGeneCounts &umiGeneMapCount)
-{// distribute UMIs of multigene reads over their genes with the requested methods, record them in countMatMult
+{
     if (readInfo.size()>0) {
-        for (uint32 iR=gReadS[nGenes]; iR<gReadS[nGenes+nGenesMult]; iR+=rguStride) {//cycle over multi-gene reads to record their CB and UMI, no corrections
+        for (uint32 iR=gReadS[nGenes]; iR<gReadS[nGenes+nGenesMult]; iR+=rguStride) {
             uint64 iread1 = rGU[iR+rguR];
             readInfo[iread1].cb = indCB[iCB];
             readInfo[iread1].umi = rGU[iR+rguU];
         };
     };
 
-    //only genes with nReads = nReads-for-this-UMI are kept for each UMI
     std::vector<vector<uint32>> umiGenes = multiGeneUMIgenes(rGU + gReadS[nGenes], ( gReadS[nGenes+nGenesMult] - gReadS[nGenes] ) / rguStride, umiGeneMapCount);
 
-    std::map<uint32,uint32> genesM; //genes to quantify
-    {//collect all genes, replace geneID with index in umiGenes
+    std::map<uint32,uint32> genesM;
+    {
         uint32 ng = 0;
         for (auto &uu: umiGenes) {
             for (auto &gg: uu) {
-                if (genesM.count(gg) == 0) {//new gene
+                if (genesM.count(gg) == 0) {
                     genesM[gg]=ng;
                     ++ng;
                 };
@@ -389,9 +386,9 @@ void SoloFeature::collapseMultiGeneReads(uint32 iCB, uint32 *rGU, const vector<u
     };
 
     vector<double> gEuniform(genesM.size(), 0);
-    for (auto &ug: umiGenes) {//gEuniform=uniformly distribute multigene UMIs
+    for (auto &ug: umiGenes) {
         for (auto &gg: ug) {
-            gEuniform[gg] += 1.0 / double(ug.size()); // 1/n_genes_umi
+            gEuniform[gg] += 1.0 / double(ug.size());
         };
     };
 
@@ -406,8 +403,8 @@ void SoloFeature::collapseMultiGeneReads(uint32 iCB, uint32 *rGU, const vector<u
             gEem[indDedup] = multiGeneEM(umiGenes, gEuniform, uniqueGeneCounts(iCB, genesM, indDedup));
     };
 
-    {//write to countMatMult
-        if (countMatMult.m.size() < countMatMult.i[iCB+1] + genesM.size()*countMatMult.s*nDedup + 100) //+100 just in case
+    {
+        if (countMatMult.m.size() < countMatMult.i[iCB+1] + genesM.size()*countMatMult.s*nDedup + 100)
             countMatMult.m.resize((countMatMult.i[iCB+1] + genesM.size()*countMatMult.s*nDedup + 100)*2);
 
         for (const auto &gm: genesM) {
@@ -435,7 +432,7 @@ void SoloFeature::collapseMultiGeneReads(uint32 iCB, uint32 *rGU, const vector<u
 }
 
 vector<double> SoloFeature::multiGeneRescue(const vector<vector<uint32>> &umiGenes, const vector<double> &gEuniform, const vector<double> &gEu)
-{// distribute each UMI proportionally to uniform + unique counts
+{
     vector<double> gE(gEu.size(), 0);
     for (auto &ug: umiGenes) {
         double norm1 = 0.0;
@@ -454,17 +451,17 @@ vector<double> SoloFeature::multiGeneRescue(const vector<vector<uint32>> &umiGen
 }
 
 vector<double> SoloFeature::multiGenePropUnique(const vector<vector<uint32>> &umiGenes, const vector<double> &gEu)
-{// distribute each UMI proportionally to unique counts, uniformly if its genes have none
+{
     vector<double> gE(gEu.size(), 0);
     for (auto &ug: umiGenes) {
         double norm1 = 0.0;
         for (auto &gg: ug)
             norm1 += gEu[gg];
 
-        if (norm1==0.0) {//this UMI has no genes with unique mappers - distribute it uniformly
+        if (norm1==0.0) {
             for (auto &gg: ug)
                 gE[gg] += 1.0 / double(ug.size());
-        } else {//this UMI has genes with unique mappers - distribute it proportionally to unique mappers
+        } else {
             norm1 = 1.0 / norm1;
             for (auto &gg: ug)
                 gE[gg] += gEu[gg]*norm1;
@@ -474,10 +471,10 @@ vector<double> SoloFeature::multiGenePropUnique(const vector<vector<uint32>> &um
 }
 
 vector<double> SoloFeature::multiGeneEM(const vector<vector<uint32>> &umiGenes, const vector<double> &gEuniform, const vector<double> &gEu)
-{// EM over unique + multigene counts, started from unique + uniform; returns the multigene part only
+{
     vector<double> gEM1 = gEuniform;
     for (uint32 ii=0; ii<gEM1.size(); ii++)
-        gEM1[ii] += gEu[ii]; //start with sum of unique and uniform
+        gEM1[ii] += gEu[ii];
 
     vector<double> gEM2(gEu.size(), 0);
     vector<double> gE;
@@ -490,10 +487,10 @@ vector<double> SoloFeature::multiGeneEM(const vector<vector<uint32>> &umiGenes, 
     while(true) {
         ++iterI;
 
-        auto &gEMold=*gEM1p; //for convenience - to use instead of pointer
+        auto &gEMold=*gEM1p;
         auto &gEMnew=*gEM2p;
 
-        std::copy(gEu.begin(), gEu.end(), gEMnew.begin());//gEMnew is initialized with unique counts
+        std::copy(gEu.begin(), gEu.end(), gEMnew.begin());
 
         for (const auto &ug: umiGenes)
             soloEMDistribute(ug,gEMold,gEMnew);
@@ -505,21 +502,19 @@ vector<double> SoloFeature::multiGeneEM(const vector<vector<uint32>> &umiGenes, 
                 maxAbsChange = change1;
         };
 
-        if (maxAbsChange < 0.01 || iterI>100) {//hardcoded
+        if (maxAbsChange < 0.01 || iterI>100) {
             gE = gEMnew;
             break;
         };
 
-        swap(gEM1p, gEM2p); //swap new and old for the next interation of EM
+        swap(gEM1p, gEM2p);
     };
 
     for (uint32 ii=0; ii<gEM1.size(); ii++)
-        gE[ii] -= gEu[ii]; //only multimapper counts
+        gE[ii] -= gEu[ii];
     return gE;
 }
 
-////////////////////////////////////////////////////////////////////////////////////////////////
-////////////////////////////////////////////////////////////////////////////// sorting functions
 inline int funCompareSolo1 (const void *a, const void *b) {
     uint32 *va= (uint32*) a;
     uint32 *vb= (uint32*) b;
@@ -559,26 +554,25 @@ inline int funCompare_uint32_1_2_0 (const void *a, const void *b) {
 };
 
 
-////////////////////////////////////////////////////////////////////////////////////////////////
 uint32 SoloFeature::umiArrayCorrect_CR(const uint32 nU0, uintUMI *umiArr, const bool readInfoRec, const bool nUMIyes, unordered_map <uintUMI,uintUMI> &umiCorr)
 {
     qsort(umiArr, nU0, umiArrayStride*sizeof(uint32), funCompareSolo1);
     
     for (uint64 iu=0; iu<nU0*umiArrayStride; iu+=umiArrayStride) {
         
-        umiArr[iu+2] = umiArr[iu+0]; //stores corrected UMI for 1MM_CR and 1MM_Directional
+        umiArr[iu+2] = umiArr[iu+0];
         for (uint64 iuu=(nU0-1)*umiArrayStride; iuu>iu; iuu-=umiArrayStride) {
 
             uint32 uuXor = umiArr[iu+0] ^ umiArr[iuu+0];
 
-            if ( (uuXor >> (__builtin_ctz(uuXor)/2)*2) <= 3 ) {//1MM                 
-                umiArr[iu+2]=umiArr[iuu+0];//replace iu with iuu
+            if ( (uuXor >> (__builtin_ctz(uuXor)/2)*2) <= 3) {
+                umiArr[iu+2]=umiArr[iuu+0];
                 break;
             };
         };
     };
     
-    if (readInfoRec) {//record corrections
+    if (readInfoRec) {
         for (uint64 iu=0; iu<nU0*umiArrayStride; iu+=umiArrayStride) {
             if (umiArr[iu+0] != umiArr[iu+2])
                 umiCorr[umiArr[iu+0]]=umiArr[iu+2];
@@ -596,7 +590,6 @@ uint32 SoloFeature::umiArrayCorrect_CR(const uint32 nU0, uintUMI *umiArr, const 
     };
 };
 
-/////////////////////////////////////////////////////////////////////////////////////////////////////////
 uint32 SoloFeature::umiArrayCorrect_Directional(const uint32 nU0, uintUMI *umiArr, const bool readInfoRec, const bool nUMIyes, unordered_map <uintUMI,uintUMI> &umiCorr, const int32 dirCountAdd)
 {
     if (dirCountAdd==-1) {
@@ -605,10 +598,10 @@ uint32 SoloFeature::umiArrayCorrect_Directional(const uint32 nU0, uintUMI *umiAr
             if (umiArr[iu]!=umiArr[iu+2]) umiCorr[umiArr[iu]]=umiArr[iu+2];
         return nUMIyes ? groups:0;
     }
-    qsort(umiArr, nU0, umiArrayStride*sizeof(uint32), funCompareNumbersReverseShift<uint32, 1>);//TODO no need to sort by sequence here, only by count. 
+    qsort(umiArr, nU0, umiArrayStride*sizeof(uint32), funCompareNumbersReverseShift<uint32, 1>);
     
     for (uint64 iu=0; iu<nU0*umiArrayStride; iu+=umiArrayStride)
-        umiArr[iu+2] = umiArr[iu+0]; //initialized - it will store corrected UMI for 1MM_CR and 1MM_Directional
+        umiArr[iu+2] = umiArr[iu+0];
 
     uint32 nU1 = nU0;
     for (uint64 iu=umiArrayStride; iu<nU0*umiArrayStride; iu+=umiArrayStride) {
@@ -617,15 +610,15 @@ uint32 SoloFeature::umiArrayCorrect_Directional(const uint32 nU0, uintUMI *umiAr
 
             uint32 uuXor = umiArr[iu+0] ^ umiArr[iuu+0];
 
-            if ( (uuXor >> (__builtin_ctz(uuXor)/2)*2) <= 3 && umiArr[iuu+1] >= (2*umiArr[iu+1]+dirCountAdd) ) {//1MM && directional condition
-                umiArr[iu+2]=umiArr[iuu+2];//replace iuu with iu-corrected
+            if ( (uuXor >> (__builtin_ctz(uuXor)/2)*2) <= 3 && umiArr[iuu+1] >= (2*umiArr[iu+1]+dirCountAdd) ) {
+                umiArr[iu+2]=umiArr[iuu+2];
                 nU1--;
                 break;
             };
         };
     };
     
-    if (readInfoRec) {//record corrections
+    if (readInfoRec) {
         for (uint64 iu=0; iu<nU0*umiArrayStride; iu+=umiArrayStride) {
             if (umiArr[iu+0] != umiArr[iu+2])
                 umiCorr[umiArr[iu+0]]=umiArr[iu+2];

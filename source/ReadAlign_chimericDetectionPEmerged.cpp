@@ -5,15 +5,13 @@ using namespace std;
 void ReadAlign::chimericDetectionPEmerged(ReadAlign &seRA) {
 
     chimRecord=false;
-    if (P.pCh.segmentMin==0) {//no chimeric detection requested
+    if (P.pCh.segmentMin==0) {
         return;
     };
 
     if (P.pCh.multimapNmax==0) {
 
-        // runs old chimeric detection routines.
-
-        seRA.multMapSelect(); //this needs to be done for ChimericDetectionOld, may not need it for the new algorithm
+        seRA.multMapSelect();
         seRA.mappedFilter();
 
         chimRecord=seRA.chimericDetectionOld();
@@ -24,9 +22,7 @@ void ReadAlign::chimericDetectionPEmerged(ReadAlign &seRA) {
         peOverlapChimericSEtoPE(&seRA.chimOld.tr[0], &seRA.chimOld.tr[1], &chimOld.tr[0], &chimOld.tr[1]);
         chimericDetectionOldOutput();
 
-    } else if (trBest->maxScore <= (int) (readLength[0]+readLength[1]) - (int) P.pCh.nonchimScoreDropMin) {//require big enough drop in the best score
-
-        // new chimeric detection routine
+    } else if (trBest->maxScore <= (int) (readLength[0]+readLength[1]) - (int) P.pCh.nonchimScoreDropMin) {
 
         chimRecord=seRA.chimDet->chimericDetectionMult(seRA.nW, seRA.readLength, seRA.trBest->maxScore, this);
     };

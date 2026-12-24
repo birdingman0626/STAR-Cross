@@ -1,18 +1,17 @@
 #include "OutSJ.h"
 #include "ErrorWarning.h"
 using namespace std;
-OutSJ::OutSJ (uint64 nSJmax, Parameters &Pin, Genome &genomeIn) : oneSJ(genomeIn), P(Pin)  {//do I need P?
+OutSJ::OutSJ (uint64 nSJmax, Parameters &Pin, Genome &genomeIn) : oneSJ(genomeIn), P(Pin)  {
 
-    //data = new char [oneSJ.dataSize*nSJmax]; //allocate big array of SJ loci and properties
     Nstore = nSJmax;
     dataVec.resize(oneSJ.dataSize*Nstore);
     data = dataVec.data();
     memset(data,0,oneSJ.dataSize*Nstore);
-    N=0;//initialize the counter
+    N=0;
 };
 
 
-int compareSJ(const void* i1, const void* i2) {//compare SJs from the data structure
+int compareSJ(const void* i1, const void* i2) {
     uint64 s1=loadUnaligned<uint64>(i1);
     uint64 s2=loadUnaligned<uint64>(i2);
 
@@ -33,21 +32,16 @@ int compareSJ(const void* i1, const void* i2) {//compare SJs from the data struc
     };
 };
 
-void OutSJ::collapseSJ() {//collapse junctions. Simple version now: re-sort everything
-                                //TODO: sort only unsorted portion, and merge two sorted lists
-                                //TODO: if there are many collapsed junctions, add the new junction to them w/o sorting
-                                //TODO: stranded version
-    //sort by start and gap
+void OutSJ::collapseSJ() {
     if (N==0) return;
     qsort((void*) data, N, oneSJ.dataSize, compareSJ);
-    //collapse
-    uint64 isj1=0; //last collapsed junction
+    uint64 isj1=0;
     char* isj1P=data;
-    for (uint64 isj=1;isj<N;isj++) {//cycle through all non-collapsed junctions
+    for (uint64 isj=1;isj<N;isj++) {
         char* isjP=data+isj*oneSJ.dataSize;
         if ( compareSJ( (void*) isjP, (void*) isj1P ) == 0 ) {
             oneSJ.collapseOneSJ(isj1P, isjP, P);
-        } else {//originate new junction: copy from isj to isj1+1
+        } else {
             isj1++;
             isj1P=data+isj1*oneSJ.dataSize;
             if (isj!=isj1)
@@ -68,8 +62,7 @@ void OutSJ::dataSizeIncrease() {
 Junction::Junction(Genome &genOut) : genOut(genOut) {
 };
 
-//////////////////////////////////////////////////// oneJunctionWrite
-void Junction::junctionPointer(char* sjPoint, uint64 isj) {//
+void Junction::junctionPointer(char* sjPoint, uint64 isj) {
     char* d1=sjPoint+isj*dataSize;
     start=(uint64*) (d1+startP);
     gap=(uint32*) (d1+gapP);
@@ -89,7 +82,7 @@ void Junction::outputStream(ostream &outStream) {
             <<"\t"<< *overhangLeft << endl;
 };
 
-void Junction::collapseOneSJ(char* isj1P, char* isjP, Parameters& P) {//collapse isj junction into isj1: increase counts in isj1. choose max overhangs, motif, annot
+void Junction::collapseOneSJ(char* isj1P, char* isjP, Parameters& P) {
     storeUnaligned(isj1P+countUniqueP, loadUnaligned<uint32>(isj1P+countUniqueP)+loadUnaligned<uint32>(isjP+countUniqueP));
     storeUnaligned(isj1P+countMultipleP, loadUnaligned<uint32>(isj1P+countMultipleP)+loadUnaligned<uint32>(isjP+countMultipleP));
 
@@ -112,12 +105,8 @@ void Junction::collapseOneSJ(char* isj1P, char* isjP, Parameters& P) {//collapse
 
     };
     if (*(isj1P+annotP) < *(isjP+annotP) ) {
-            // The same junction can legitimately be detected both de-novo (annot=0)
-            // and via the annotation database (annot=1), e.g. when an annotated
-            // junction is also found independently by a read before annotation
-            // matching. Reconcile to the annotated status ("annot wins") rather
-            // than aborting with a fatal BUG (upstream issue #2695); this matches
-            // this function's documented intent to "choose max ... annot".
+            // The same junction can be found both de novo (annot=0) and through the annotation
+            // (annot=1): the annotated status wins.
             *(isj1P+annotP) = *(isjP+annotP);
     };
 };

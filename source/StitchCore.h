@@ -20,16 +20,16 @@
 namespace stitchcore {
 using u64=unsigned long long;
 using i64=long long;
-constexpr unsigned maxExons=20;      // MAX_N_EXONS (short reads)
-constexpr unsigned exSize=5;         // EX_SIZE
-constexpr unsigned waSize=7;         // WA_SIZE
+constexpr unsigned maxExons=20;
+constexpr unsigned exSize=5;
+constexpr unsigned waSize=7;
 enum {eR=0,eG=1,eL=2,eFrag=3,eSjA=4};
 enum {wLen=0,wR=1,wG=2,wNrep=3,wAnchor=4,wFrag=5,wSjA=6};
 constexpr int matchScore=1;
-constexpr u64 maxSjRepeatSearch=255;  // MAX_SJ_REPEAT_SEARCH
-constexpr u64 readSeqLengthMax=650;   // DEF_readSeqLengthMax (short reads)
-constexpr char fragSpacerBase=11;     // MARK_FRAG_SPACER_BASE
-constexpr unsigned maxMates=3;        // MAX_N_MATES
+constexpr u64 maxSjRepeatSearch=255;
+constexpr u64 readSeqLengthMax=650;
+constexpr char fragSpacerBase=11;
+constexpr unsigned maxMates=3;
 
 struct Params {
     double mismatchOverLengthMax=0, splicedMateMapLminOverLmate=0, genomicLengthLog2scale=0;
@@ -41,7 +41,7 @@ struct Params {
     int scoreDelBase=0, scoreDelOpen=0, scoreInsBase=0, scoreInsOpen=0;
     int sjStitchMismatchNmax[4]={0,0,0,0};
     unsigned strandFieldType=0;
-    int intronMotifs=0;               // 0 None, 1 RemoveNoncanonical, 2 RemoveNoncanonicalUnannotated
+    int intronMotifs=0;
     bool extEnds[2][2]={{false,false},{false,false}};
     bool softClipAtReferenceEnds=true, removeInconsistentStrands=false, flushRight=false;
 };
@@ -102,13 +102,11 @@ STAR_HD inline void copyTr(Tr& d,const Tr& s) {
     d.nGap=s.nGap; d.lGap=s.lGap; d.nDel=s.nDel; d.nIns=s.nIns; d.lDel=s.lDel; d.lIns=s.lIns;
     d.nUnique=s.nUnique; d.nAnchor=s.nAnchor;
 }
-// Packed transfer form: Tr is sized for maxExons rows, but most transcripts
-// have one to three, so device results move as a header plus live rows.
 struct TrRow {
     u64 exon[exSize]; u64 shiftSJ[2]; int canonSJ; unsigned char sjAnnot, sjStr;
 };
 struct TrHead {
-    u64 row;  // first row in the row array
+    u64 row;
     u64 intronMotifs[3];
     u64 nExons, rStart, roStart, rLength, gStart, gLength, Chr, Str, roStr;
     u64 nMatch, nMM, mappedLength, extendL;
@@ -480,13 +478,11 @@ STAR_HD inline int stitchAlignToTranscript(u64 rAend,u64 gAend,u64 rBstart,u64 g
     return Score;
 }
 
-// Window recording state, equivalent to the CPU pointer array wTr[0..Nmax]:
-// slot[k] holds the transcript that wTr[k] points to.
 struct WindowOut {
-    Tr** slot;      // cap distinct transcript pointers (CPU: Nmax+1)
-    u64 n;          // *nWinTr
-    u64 cap;        // usable slot pointers
-    bool overflow;  // a recording needed slot[cap]; the result is not usable
+    Tr** slot;
+    u64 n;
+    u64 cap;
+    bool overflow;
 };
 // Score adjustment for genomic length. Host and device log2 must agree; the
 // caller re-checks the recorded transcripts on the host (see GpuStitch).
@@ -498,7 +494,6 @@ STAR_HD inline int genomicLengthScore(int Score,const Params& P,const Tr& trA) {
     // and flip the ceil below. Powers of two are the only spans whose score
     // lands exactly on a rounding boundary, so take their exponent directly.
     const double lg = (span!=0 && (span&(span-1))==0) ? double(63-__clzll((long long)span)) : ::log2(x);
-    // Explicit rounding steps: no fused multiply-add, matching the host expression.
     Score += int(::ceil(__dsub_rn(__dmul_rn(lg,P.genomicLengthLog2scale),0.5)));
 #else
     Score += int(std::ceil( std::log2(x) * P.genomicLengthLog2scale - 0.5));
@@ -506,7 +501,6 @@ STAR_HD inline int genomicLengthScore(int Score,const Params& P,const Tr& trA) {
     return maxOf(0,Score);
 }
 
-// Finalization branch (iA>=nA). trA is the frame's private copy.
 STAR_HD inline void finalizeTr(int Score,u64 tR2,u64 tG2,Tr& trA,const Params& P,const ReadView& rv,const GenomeView& gv,
         WindowOut& w,int* maxScoreMate) {
     const u64 Lread=rv.Lread;
@@ -623,7 +617,6 @@ STAR_HD inline void finalizeTr(int Score,u64 tR2,u64 tG2,Tr& trA,const Params& P
     } else {
         trA.iFrag=-1;
     }
-    // variationAdjust() is 0 without a variation database.
     trA.maxScore=Score;
     Tr** wTr=w.slot;
     if ( Score+P.multimapScoreRange >= wTr[0]->maxScore
@@ -725,7 +718,7 @@ STAR_HD inline bool stitchWindow(const u64* WA,u64 nA,const Tr& trInit,const Par
         if (!popFrame && F.state==1) {
             const u64* A=WA+F.iA*waSize;
             if (A[wAnchor]!=2 || F.tr.nAnchor>0) {
-                F.iA++; F.state=0;   // exclude branch: tail call reusing this frame
+                F.iA++; F.state=0;
                 continue;
             }
             popFrame=true;
@@ -736,5 +729,5 @@ STAR_HD inline bool stitchWindow(const u64* WA,u64 nA,const Tr& trInit,const Par
         }
     }
 }
-} // namespace stitchcore
+}
 #endif

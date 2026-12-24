@@ -9,19 +9,13 @@
 #include "streamFuns.h"
 #include SAMTOOLS_BGZF_H
 
-//for mkdir
 #include <sys/stat.h>
 #include <cerrno>
 using namespace std;
-// Compute runtime variables, create temp directory, open output BAM/SAM files,
-// and dispatch early-exit run modes (inputAlignmentsFromBAM).
 void Parameters::inputParameters_runtimeSetup() {
 
-    ///////////////////////////////////////// Old variables
-    //splitting
     maxNsplit=10;
 
-////////////////////////////////////////////////////// Calculate and check parameters
     iReadAll=0;
 
     pGe.initialize(this);
@@ -29,13 +23,12 @@ void Parameters::inputParameters_runtimeSetup() {
     setupTempDirectory();
 
     initWigAndDuplicates();
-    runBAMinputMode(); // exits for --runMode inputAlignmentsFromBAM
+    runBAMinputMode();
     openAlignmentOutput();
 }
 
 void Parameters::setupTempDirectory()
-{//directory permissions and the run temporary directory
-    //directory permissions TODO: this needs to be done before outPrefixFileName is created
+{
     if (runDirPermIn=="User_RWX") {
         runDirPerm=S_IRWXU;
     } else if (runDirPermIn=="All_RWX") {
@@ -77,8 +70,7 @@ void Parameters::setupTempDirectory()
 };
 
 void Parameters::initWigAndDuplicates()
-{//signal (wiggle/bedGraph) output and duplicate-removal options
-    //wigOut parameters
+{
     if (outWigType.at(0)=="None") {
         outWigFlags.yes=false;
     } else if (outWigType.at(0)=="bedGraph") {
@@ -104,7 +96,7 @@ void Parameters::initWigAndDuplicates()
         exitWithError(errOut.str(),std::cerr, inOut->logMain, EXIT_CODE_PARAMETER, *this);
     };
 
-    if (outWigType.size()==1) {//simple bedGraph
+    if (outWigType.size()==1) {
         outWigFlags.type=0;
     } else {
         if (outWigType.at(1)=="read1_5p") {
@@ -119,7 +111,6 @@ void Parameters::initWigAndDuplicates()
         };
     };
 
-    //wigOut norm parameters
     if (outWigNorm.at(0)=="None") {
         outWigFlags.norm=0;
     } else if (outWigNorm.at(0)=="RPM") {
@@ -132,7 +123,6 @@ void Parameters::initWigAndDuplicates()
     };
 
 
-    //remove duplicates parameters
     if (removeDuplicates.mode=="UniqueIdentical")
     {
         removeDuplicates.yes=true;
@@ -151,12 +141,11 @@ void Parameters::initWigAndDuplicates()
 };
 
 void Parameters::runBAMinputMode()
-{//--runMode inputAlignmentsFromBAM runs here and exits; alignReads opens Log.progress.out
+{
     runMode=runModeIn[0];
     if (runMode=="alignReads") {
         ofstrOpenText(inOut->logProgress, outFileNamePrefix + "Log.progress.out", ERROR_OUT, *this);
     } else if (runMode=="inputAlignmentsFromBAM") {
-        //at the moment, only wiggle output is implemented
         if (outWigFlags.yes) {
             *inOut->logStdOut << timeMonthDayTime() << " ..... reading from BAM, output wiggle\n" <<flush;
             inOut->logMain << timeMonthDayTime()    << " ..... reading from BAM, output wiggle\n" <<flush;
@@ -181,12 +170,12 @@ void Parameters::runBAMinputMode()
 };
 
 void Parameters::openAlignmentOutput()
-{//SAM/BAM/CRAM output type flags and output streams
+{
     outSAMbool=false;
     outBAMunsorted=false;
     outBAMcoord=false;
     outCRAMbool=false;
-    if (runMode=="alignReads" && outSAMmode != "None") {//open SAM file and write header
+    if (runMode=="alignReads" && outSAMmode != "None") {
         if (outSAMtype.at(0)=="BAM" || outSAMtype.at(0)=="CRAM") {
             openBAMoutput();
         } else if (outSAMtype.at(0)=="SAM") {
@@ -205,7 +194,6 @@ void Parameters::openAlignmentOutput()
                 inOut->outSAM = & inOut->outSAMfile;
             };
         } else if (outSAMtype.at(0)=="None") {
-            //nothing to do, all flags are already false
         } else {
             ostringstream errOut;
             errOut <<"EXITING because of fatal input ERROR: unknown value for the first word of outSAMtype: "<< outSAMtype.at(0) <<"\n";
@@ -223,9 +211,7 @@ void Parameters::openAlignmentOutput()
 };
 
 void Parameters::openBAMoutput()
-{//--outSAMtype BAM|CRAM Unsorted|SortedByCoordinate
-    //CRAM reuses the proven BAM output path and is transcoded to referenceless
-    //CRAM at finalization (see bamToCramReferenceless / STAR.cpp)
+{
     outCRAMbool = (outSAMtype.at(0)=="CRAM");
     if (outCRAMbool && outStd!="Log") {
         ostringstream errOut;
@@ -251,7 +237,6 @@ void Parameters::openBAMoutput()
             exitWithError(errOut.str(), std::cerr, inOut->logMain, EXIT_CODE_PARAMETER, *this);
         };
     };
-    //TODO check for conflicts
     if (outBAMunsorted) {
         if (outStd=="BAM_Unsorted") {
             outBAMfileUnsortedName="-";

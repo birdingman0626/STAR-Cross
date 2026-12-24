@@ -11,7 +11,6 @@
 // share one set, as the pass copies share the stage-1 result.
 class NovelJunctionFilter {
 public:
-    // starts and ends of the junctions (first and last intron base), sorted by start
     void assign(std::vector<uint64> starts, std::vector<uint64> ends) {
         data=std::make_shared<const Junctions>(Junctions{std::move(starts),std::move(ends)});
     }
@@ -20,9 +19,8 @@ public:
         if (!data) return false;
         return binarySearch2(start,end,data->start.data(),data->end.data(),(int) data->start.size()) >= 0;
     }
-    // Junction iex (between exons iex and iex+1) of a transcript.
     template<class Tr> bool allows(const Tr& t, uint64 iex) const {
-        if (t.canonSJ[iex]<0 || t.sjAnnot[iex]!=0) return true; // only canonical novel junctions are filtered
+        if (t.canonSJ[iex]<0 || t.sjAnnot[iex]!=0) return true;
         return contains(t.exons[iex][EX_G]+t.exons[iex][EX_L], t.exons[iex+1][EX_G]-1);
     }
     template<class Tr> bool allowsAll(const Tr& t) const {

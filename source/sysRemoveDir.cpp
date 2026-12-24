@@ -5,7 +5,6 @@
 #include "wincompat.h"
 #include <stdio.h>
 using namespace std;
-// Windows: recursive directory removal using FindFirstFile/FindNextFile
 static void sysRemoveDirRecursive(const std::string &dirPath) {
     std::string searchPath = dirPath + "\\*";
     WIN32_FIND_DATAA findData;
@@ -35,29 +34,28 @@ void sysRemoveDir(std::string dirName) {
 
 #else
 
-//#define _XOPEN_SOURCE 500
 #include <ftw.h>
 #include <unistd.h>
 
 int removeFileOrDir(const char *fpath,const struct stat *sb, int typeflag, struct FTW *ftwbuf) {
 
-    {//to avoid unused variable warning
+    {
         (void) sb;
         (void) ftwbuf;
     };
 
-    if (typeflag==FTW_F) {//file
+    if (typeflag==FTW_F) {
         remove(fpath);
-    } else if (typeflag==FTW_DP) {//dir
+    } else if (typeflag==FTW_DP) {
         rmdir(fpath);
-    } else {//something went wrong, stop the removal
+    } else {
         return -1;
     };
     return 0;
 };
 
 
-void sysRemoveDir(std::string dirName) {//remove directory and all its contents
+void sysRemoveDir(std::string dirName) {
     int nftwFlag=FTW_DEPTH;
     nftw(dirName.c_str(), removeFileOrDir, 100, nftwFlag);
 };

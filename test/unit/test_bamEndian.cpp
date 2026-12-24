@@ -10,9 +10,9 @@ static std::vector<char> nativeRecord() {
                             (99u<<16)|2u, 3, 0, 0x20304, 301};
     std::memcpy(bytes.data(), core, sizeof(core));
     std::memcpy(bytes.data()+36, "r1", 3);
-    storeUnaligned<uint32_t>(bytes.data()+39, 2u<<4); // 2M
-    storeUnaligned<uint32_t>(bytes.data()+43, (1u<<4)|4u); // 1S
-    bytes[47]=0x12; bytes[48]=0x40; // ACG
+    storeUnaligned<uint32_t>(bytes.data()+39, 2u<<4);
+    storeUnaligned<uint32_t>(bytes.data()+43, (1u<<4)|4u);
+    bytes[47]=0x12; bytes[48]=0x40;
     bytes[49]=30; bytes[50]=31; bytes[51]=32;
     std::memcpy(bytes.data()+52, "NMi\x04\x03\x02\x01", 7);
     return bytes;
@@ -48,7 +48,7 @@ TEST_CASE("BAM native output reads through HTSlib on either host byte order") {
     BGZF* out=bgzf_open(path.c_str(), "w");
     REQUIRE(out!=nullptr);
     REQUIRE(bgzf_write(out, "BAM\1", 4)==4);
-    REQUIRE(bamWriteInt32LE(out, 0)==4); // no header text
+    REQUIRE(bamWriteInt32LE(out, 0)==4);
     REQUIRE(bamWriteInt32LE(out, 1)==4);
     REQUIRE(bamWriteInt32LE(out, 5)==4);
     REQUIRE(bgzf_write(out, "chr1", 5)==5);

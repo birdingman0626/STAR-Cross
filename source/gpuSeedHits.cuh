@@ -41,8 +41,6 @@ struct WindowFilter {
 };
 constexpr unsigned filterKeyCapacity=4096;
 constexpr unsigned filterThreads=256;
-// Bins examined by stitchPieces for one hit: 1 genomic bin, 2 for a junction-
-// crossing sjdb hit (donor and acceptor), 0 when the CPU skips it, -1 unknown.
 __device__ int hitBins(const WindowFilter& f,U genome,U length,U* bins) {
     if(genome>=f.sjGstart) {
         if(!f.sjdbLength) return -1;
@@ -65,7 +63,6 @@ __device__ bool nearAnchor(const U* keys,unsigned n,U strand,U bin,U reach) {
     while(a<b) {const unsigned m=(a+b)/2; if(keys[m]<low) a=m+1; else b=m;}
     return a<n && keys[a]<=high;
 }
-// One block per read. Flags each hit and counts kept hits per task (piece).
 __global__ void filterSeedHits(WindowFilter f,const SeedNode* nodes,const HitTask* tasks,
         const unsigned* readTasks,unsigned readCount,const SeedProjectedHit* hits,
         unsigned char* flags,unsigned* taskKept) {

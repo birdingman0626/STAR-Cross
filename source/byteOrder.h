@@ -43,7 +43,6 @@ inline void storeUintLE_bytewise(char *p, uint64 v) {
         p[ib] = (char)((v >> (8*ib)) & 0xffLLU);
 }
 
-// Load sizeof(uint64) (==8) bytes as a little-endian unsigned integer.
 inline uint64 loadUintLE(const char *p) {
 #if STAR_BIG_ENDIAN
     return loadUintLE_bytewise(p);
@@ -56,7 +55,6 @@ inline uint64 loadUintLE(const char *p) {
 #endif
 }
 
-// Store an unsigned integer as sizeof(uint64) (==8) little-endian bytes.
 inline void storeUintLE(char *p, uint64 v) {
 #if STAR_BIG_ENDIAN
     storeUintLE_bytewise(p, v);

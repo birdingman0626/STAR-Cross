@@ -4,27 +4,25 @@
 using namespace std;
 int alignToTranscript(Transcript &aG, uint64 trS1, uint8 trStr1, uint32 *exSE1, uint32 *exLenCum1, uint16 exN1, Transcript &aT) {
 
-    //find exon that overlaps beginning of the read
-    uint32 g1=aG.exons[0][EX_G]-trS1;//start of the align
+    uint32 g1=aG.exons[0][EX_G]-trS1;
     uint32 ex1=binarySearch1<uint32>(g1, exSE1, 2*exN1);
-    //this sholud not be possible - we check before we call this function
-    if (ex1>=2*exN1) return 0; //align start is to the right of all exons
+    if (ex1>=2*exN1) return 0;
 
-    if (ex1%2==1) {//beginning of the read >=end of an exon
-        if (exSE1[ex1]==g1) {//first base of the read is exactly the last base of the exon
+    if (ex1%2==1) {
+        if (exSE1[ex1]==g1) {
             --ex1;
         } else {
-            return 0;//beginning of the read is past the end of an exon, align does not belong to this transcript
+            return 0;
         };
     };
-    ex1=ex1/2; //this is the first exon of the alignment
+    ex1=ex1/2;
 
     aT.nExons=0;
     aT.primaryFlag=false;
 
-    aG.canonSJ[aG.nExons-1]=-999; //marks the last exons
-    for (uint32 iab=0; iab<aG.nExons; iab++) {//scan through all blocks of the align
-        if (aG.exons[iab][EX_G]+aG.exons[iab][EX_L]>exSE1[2*ex1+1]+trS1+1) {//block extends past exon end
+    aG.canonSJ[aG.nExons-1]=-999;
+    for (uint32 iab=0; iab<aG.nExons; iab++) {
+        if (aG.exons[iab][EX_G]+aG.exons[iab][EX_L]>exSE1[2*ex1+1]+trS1+1) {
             return 0;
         };
         if (iab==0 || aG.canonSJ[iab-1]<0) {
@@ -38,9 +36,9 @@ int alignToTranscript(Transcript &aG, uint64 trS1, uint8 trStr1, uint32 *exSE1, 
             aT.exons[aT.nExons-1][EX_L]+=aG.exons[iab][EX_L];
         };
         switch (aG.canonSJ[iab]) {
-            case -999: //last exon
-                if (trStr1==2) {//convert align coordinates if on the -strand
-                    uint32 trlength=exLenCum1[exN1-1]+exSE1[2*exN1-1]-exSE1[2*exN1-2]+1; //transcript length
+            case -999:
+                if (trStr1==2) {
+                    uint32 trlength=exLenCum1[exN1-1]+exSE1[2*exN1-1]-exSE1[2*exN1-2]+1;
                     for (uint32 iex=0; iex<aT.nExons; iex++) {
                         aT.exons[iex][EX_R]=aG.Lread-(aT.exons[iex][EX_R]+aT.exons[iex][EX_L]);
                         aT.exons[iex][EX_G]=trlength-(aT.exons[iex][EX_G]+aT.exons[iex][EX_L]);
@@ -55,56 +53,54 @@ int alignToTranscript(Transcript &aG, uint64 trS1, uint8 trStr1, uint32 *exSE1, 
                         swap(aT.canonSJ[iex],aT.canonSJ[aT.nExons-2-iex]);
                     };
                 };
-                for (uint32 iex=0; iex<aT.nExons; iex++) {//no junctions in the transcritomic coordinates
+                for (uint32 iex=0; iex<aT.nExons; iex++) {
                     aT.sjAnnot[iex]=0;
                     aT.shiftSJ[iex][0]=0;
                     aT.shiftSJ[iex][1]=0;
                     aT.sjStr[iex]=0;
                 };
 
-                return 1; //reached the end of blocks, align is consistent with this transcript
+                return 1;
                 break;
-            case -3: //mate connection
+            case -3:
                 ex1=binarySearch1<uint32>(aG.exons[iab+1][EX_G]-trS1, exSE1, 2*exN1);
-                if (ex1%2==1) {//beginning of the mext mate in the middle of the exon?
-                    return 0; //align does not belong to this transcript
+                if (ex1%2==1) {
+                    return 0;
                 } else {
-                    ex1=ex1/2; //this is the first exon of the second mate
+                    ex1=ex1/2;
                 };
                 break;
-            case -2: //insertion
+            case -2:
                 break;
-            case -1: //deletion
+            case -1:
                 break;
-            default://junctions
+            default:
                 if ( aG.exons[iab][EX_G]+aG.exons[iab][EX_L]==exSE1[2*ex1+1]+trS1+1 && aG.exons[iab+1][EX_G]==exSE1[2*(ex1+1)]+trS1 ) {
-                    //junction matches transcript junction
                     ++ex1;
                 } else {
                     return 0;
                 };
         };
     };
-    return 0; //this should not happen
+    return 0;
 };
 
 uint32 Transcriptome::quantAlign (Transcript &aG, Transcript *aTall) {
-    uint32 nAtr=0; //number of alignments to the transcriptome
+    uint32 nAtr=0;
 
-    //binary search through transcript starts
-    uint32 tr1=binarySearch1a<uint64>(aG.exons[0][EX_G], trS, nTr);//tr1 has the maximum transcript start such that it is still <= align start
-    if (tr1==(uint32) -1) return 0; //alignment outside of range of all transcripts
+    uint32 tr1=binarySearch1a<uint64>(aG.exons[0][EX_G], trS, nTr);
+    if (tr1==(uint32) -1) return 0;
 
     uint64 aGend=aG.exons[aG.nExons-1][EX_G];
 
     ++tr1;
-    do {//cycle back through all the transcripts
+    do {
         --tr1;
-        if (aGend<=trE[tr1]) {//this transcript contains the read
+        if (aGend<=trE[tr1]) {
                 int aStatus=alignToTranscript(aG, trS[tr1], trStr[tr1], exSE+2*trExI[tr1], exLenCum+trExI[tr1], trExN[tr1], aTall[nAtr]);
-                if (aStatus==1) {//align conforms with the transcript
+                if (aStatus==1) {
                     aTall[nAtr].Chr = tr1;
-                    aTall[nAtr].Str = trStr[tr1]==1 ? aG.Str : 1-aG.Str; //TODO strandedness
+                    aTall[nAtr].Str = trStr[tr1]==1 ? aG.Str : 1-aG.Str;
                     ++nAtr;
                 };
         };

@@ -39,27 +39,27 @@ public:
 
     const int32 featureType;   
 
-    uint64 nReadsMapped, nReadsInput; //total number of mapped reads
+    uint64 nReadsMapped, nReadsInput;
     uint32 nCB;
-    uint32 featuresNumber; //number of features (i.e. genes, SJs, etc)
+    uint32 featuresNumber;
 
-    uint32 *rGeneUMI=nullptr;//mapped reads sorted by CB; temporary borrow
-    uint32 *rCBn=nullptr;//number of reads for detected CBs in the whitelist
-    uint32 **rCBp=nullptr;//array of pointers to each CB sub-array; temporary borrow
+    uint32 *rGeneUMI=nullptr;
+    uint32 *rCBn=nullptr;
+    uint32 **rCBp=nullptr;
 
-    std::vector<uint32> indCB;//index of detected CBs in the whitelist
-    std::vector<uint32> indCBwl; //reverse of indCB: index of WL CBs in detected CB list
-    std::vector<uint32> nUMIperCB, nUMIperCBsorted;//number of UMIs per CB, and the same sorted (descendant)
-    std::vector<uint32> nGenePerCB, nGenePerCBmulti;//number of genes (with >0 UMIs) per CB
-    std::vector<uint32> nReadPerCB;//number of reads per CB. With multimappers: all aligns per CB
-    std::vector<uint32> nReadPerCBunique, nReadPerCBtotal; //number of unique and multiple reads per CB
+    std::vector<uint32> indCB;
+    std::vector<uint32> indCBwl;
+    std::vector<uint32> nUMIperCB, nUMIperCBsorted;
+    std::vector<uint32> nGenePerCB, nGenePerCBmulti;
+    std::vector<uint32> nReadPerCB;
+    std::vector<uint32> nReadPerCBunique, nReadPerCBtotal;
     uint32 nReadPerCBmax;
 
     std::vector<double> nUMIperCBmulti;
 
-    std::vector<uint32> countCellGeneUMI;//sparsified matrix for the counts, each entry is: geneID count1 count2 ... countNcounts
-    std::vector<uint32> countCellGeneUMIindex;//index of CBs in the count matrix
-    uint32 countMatStride; //number of counts per entry in the count matrix
+    std::vector<uint32> countCellGeneUMI;
+    std::vector<uint32> countCellGeneUMIindex;
+    uint32 countMatStride;
     
     struct {
         std::vector<double> m;
@@ -67,7 +67,7 @@ public:
         uint32 s;
     } countMatMult;
     
-    std::vector<std::unordered_map<uint32, std::unordered_set<uint64>>> cbFeatureUMImap; //for SmartSeq counting
+    std::vector<std::unordered_map<uint32, std::unordered_set<uint64>>> cbFeatureUMImap;
        
     std::string outputPrefix, outputPrefixFiltered;
     
@@ -75,18 +75,18 @@ public:
     
     std::array<std::vector<uint64>,2> sjAll;
     
-    std::vector<readInfoStruct> readInfo; //corrected CB/UMI information for each read
+    std::vector<readInfoStruct> readInfo;
     SoloReadFlagClass readFlagCounts;
 
     
-    std::vector<uint32> redistrFilesCBindex, redistrFilesCBfirst; //redistr file for each CB, CB boundaries in redistributed files
-    std::vector<uint64> redistrFilesNreads; //number of reads in each file
+    std::vector<uint32> redistrFilesCBindex, redistrFilesCBfirst;
+    std::vector<uint64> redistrFilesNreads;
     std::vector <std::fstream*> redistrFilesStreams;
 
     SoloFeature(Parameters &Pin, ReadAlignChunk **RAchunk, Transcriptome &inTrans, int32 feTy, SoloReadBarcode *readBarSumIn, SoloFeature **soloFeatAll);
     SoloFeature(const SoloFeature&) = delete;
     SoloFeature& operator=(const SoloFeature&) = delete;
-    void clearLarge(); //clear large vectors
+    void clearLarge();
     void processRecords();
     void sumThreads();
     void countSmartSeq();
@@ -99,8 +99,7 @@ public:
     void collapseUMI_CR(uint32 iCB, uint32 *umiArray);
     void collapseUMIall();
     void collapseUMIperCB(uint32 iCB, std::vector<uint32> &umiArray, std::vector<uint32> &gID,  std::vector<uint32> &gReadS);
-    //collapseUMIperCB steps (SoloFeature_collapseUMIall.cpp)
-    using UmiGeneCounts = std::unordered_map<uintUMI, std::unordered_map<uint32,uint32>>; //UMI -> gene -> read count
+    using UmiGeneCounts = std::unordered_map<uintUMI, std::unordered_map<uint32,uint32>>;
     void groupReadsByGene(uint32 *rGU, uint32 rN, std::vector<uint32> &gID, std::vector<uint32> &gReadS, uint32 &nGenes, uint32 &nGenesMult);
     void filterMultiGeneUMIs(const uint32 *rGU, uint32 uniqueEnd, UmiGeneCounts &umiGeneMapCount);
     void collapseGeneUMIs(uint32 iCB, uint32 iG, uint32 *rGU, const std::vector<uint32> &gID, const std::vector<uint32> &gReadS, std::vector<uint32> &umiArray,
@@ -119,7 +118,6 @@ public:
     uint32 umiArrayCorrect_Graph      (const uint32 nU0, uintUMI *umiArr, const bool readInfoRec, const bool nUMIyes, std::unordered_map <uintUMI,uintUMI> &umiCorr);
 
     void outputResults(bool cellFilterYes, std::string outputPrefixMat);
-    //outputResults steps (SoloFeature_outputResults.cpp)
     void outputFeatures(const std::string &outputPrefixMat);
     uint64 outputBarcodes(bool cellFilterYes, const std::string &outputPrefixMat);
     void outputCountMatrices(bool cellFilterYes, const std::string &outputPrefixMat, uint64 nCellGeneEntries);

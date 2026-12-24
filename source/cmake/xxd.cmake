@@ -7,17 +7,13 @@ if(NOT DEFINED INPUT_FILE OR NOT DEFINED OUTPUT_FILE)
     message(FATAL_ERROR "INPUT_FILE and OUTPUT_FILE must be defined")
 endif()
 
-# Read the file as hex
 file(READ "${INPUT_FILE}" FILE_CONTENTS HEX)
 
-# Get the variable name from the file name (basename without extension)
 get_filename_component(VAR_NAME "${INPUT_FILE}" NAME)
 string(REGEX REPLACE "[^a-zA-Z0-9_]" "_" VAR_NAME "${VAR_NAME}")
 
-# Get file size
 file(SIZE "${INPUT_FILE}" FILE_SIZE)
 
-# Convert hex string to comma-separated 0xNN values
 string(LENGTH "${FILE_CONTENTS}" HEX_LENGTH)
 set(OUTPUT_ARRAY "")
 set(LINE_COUNTER 0)
@@ -43,7 +39,6 @@ foreach(IDX RANGE 0 ${LAST_INDEX} 2)
     endif()
 endforeach()
 
-# Write the output file
 file(WRITE "${OUTPUT_FILE}"
     "unsigned char ${VAR_NAME}[] = {\n${OUTPUT_ARRAY}\n};\nunsigned int ${VAR_NAME}_len = ${FILE_SIZE};\n"
 )

@@ -16,7 +16,6 @@ std::ofstream ofstrOpenOwned (std::string fileName, std::string errorID, Paramet
 // cannot be created is fatal here, before any mapping work.
 std::ofstream ofstrOpenOwnedText (std::string fileName, std::string errorID, Parameters &P);
 void ofstrOpenText (std::ofstream &S, std::string fileName, std::string errorID, Parameters &P);
-// Streams are returned by value; callers own them like any local.
 std::fstream  fstrOpenOwned  (std::string fileName, std::string errorID, Parameters &P, bool flagDelete);
 std::ifstream ifstrOpenOwned (std::string fileName, std::string errorID, std::string solutionString, Parameters &P);
 void createDirectory(const std::string dirPathIn, const mode_t dirPerm, const std::string dirParameter, Parameters &P);

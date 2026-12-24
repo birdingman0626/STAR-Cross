@@ -2,7 +2,7 @@
 #include "streamFuns.h"
 using namespace std;
 void SuperTranscriptome::sjCollapse()
-{//sort junctions by superTranscript, and then by the end coordinate, and then by the start coordinate
+{
     sort(sj.begin(), sj.end(),
      [](const sjInfo &sj1, const sjInfo &sj2) {
          return ( sj1.super  < sj2.super) || 
@@ -10,11 +10,10 @@ void SuperTranscriptome::sjCollapse()
                 ( sj1.super == sj2.super && sj1.start == sj2.start && sj1.end < sj2.end ) ;
      });
 
-    //collapse junctions in each superTr, those junctions that belong to different transcript - remove the transcript info
     vector<vector<array<uint32,2>>> sjCollapsed;
     sjCollapsed.resize(seq.size());
     for(uint32 i = 0; i < sj.size(); i++) {
-        if (i==0 || sj[i].start!=sj[i-1].start || sj[i].end!=sj[i-1].end || sj[i].super!=sj[i-1].super) //new junction
+        if (i==0 || sj[i].start!=sj[i-1].start || sj[i].end!=sj[i-1].end || sj[i].super!=sj[i-1].super)
             sjCollapsed[ sj[i].super ].push_back({sj[i].start, sj[i].end});
     };
     
@@ -30,7 +29,7 @@ void SuperTranscriptome::sjCollapse()
 };
 
 void SuperTranscriptome::load(char *G, vector<uint64> &chrStart, vector<uint64> &chrLength)
-{//load superTranscript seqs and
+{
     N=chrLength.size();
     superTrs.resize(N);
     for (uint32 ii=0; ii<N; ii++) {
@@ -46,13 +45,12 @@ void SuperTranscriptome::load(char *G, vector<uint64> &chrStart, vector<uint64> 
     sjDonorNmax=0;
     vector<uint32> sjDonor1;
     
-    while(true) {//load junctions, assume they are sorted by donor coordinate
+    while(true) {
         
         superTrSJstream >> sutr;
         bool inGood = superTrSJstream.good();
         
-        if (sutr!=sutr1 || !inGood) {//new suTr
-            //sort sj1 by acceptor position
+        if (sutr!=sutr1 || !inGood) {
             sort(sjC1.begin(), sjC1.end(),
                 [](const array<uint32,3> &sj1, const array<uint32,3> &sj2) {
                  return ( sj1[1] < sj2[1] ) ||
@@ -73,7 +71,7 @@ void SuperTranscriptome::load(char *G, vector<uint64> &chrStart, vector<uint64> 
             sutr1=sutr;
             
             if (!inGood) {
-                break; //end of file
+                break;
             };
         };
         
@@ -83,7 +81,7 @@ void SuperTranscriptome::load(char *G, vector<uint64> &chrStart, vector<uint64> 
         if (sjDonor1.empty() || sjDonor1.back() < sjd) 
             sjDonor1.push_back(sjd);
         
-        sjC1.push_back({sjd,sja,(uint32)sjDonor1.size()-1});//record donor, acceptor, and position of the donor in sjDonor
+        sjC1.push_back({sjd,sja,(uint32)sjDonor1.size()-1});
     };
     superTrSJstream.close();
     

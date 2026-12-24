@@ -24,13 +24,11 @@ void mapThreadsSpawn (Parameters &P, ReadAlignChunk** RAchunk) {
             exitWithError("chunk pipeline with random multimapper ordering requires one logical worker to preserve RNG assignment",std::cerr,P.inOut->logMain,EXIT_CODE_PARAMETER,P);
         P.inOut->chunkInputDispatcher.reset(new ChunkInputDispatcher(P.runThreadN));
     }
-    g_threadChunks.takeMappingFailure(); // discard a previous pass's state
-    // Ordered SAM chunks are numbered per mapping pass. Without this reset the
-    // two-pass main pass named its chunks after the first pass's count, the
-    // concatenator waited for chunk 0, and Aligned.out.sam lost every record.
+    g_threadChunks.takeMappingFailure();
+    // Ordered SAM chunks are numbered per mapping pass: without this reset the concatenator
+    // waits for a chunk 0 that never comes and the records are lost.
     g_threadChunks.chunkInN=0;
     g_threadChunks.chunkOutN=0;
-    // STAR_INPUT_PREFETCH=<depth>: a producer thread reads up to depth chunks ahead of the workers.
     if (const char* prefetch=std::getenv("STAR_INPUT_PREFETCH"); prefetch && std::string(prefetch)!="0"
         && P.runThreadN>1 && P.outFilterBySJoutStage<2 && !P.inOut->chunkInputDispatcher) {
         const int depth=std::atoi(prefetch);
@@ -41,7 +39,7 @@ void mapThreadsSpawn (Parameters &P, ReadAlignChunk** RAchunk) {
             [&P,headerExtra,newFile](ChunkInputPrefetcher::Chunk& c) {
                 char* in[MAX_N_MATES];
                 for (uint64 i=0;i<P.readNends;++i) in[i]=c.storage[i].get();
-                FatalErrorScope fatalErrors(FatalErrorAction::throwError); //the prefetcher hands the error to a worker
+                FatalErrorScope fatalErrors(FatalErrorAction::throwError);
                 std::lock_guard<std::mutex> lock(g_threadChunks.mutexInRead);
                 fillInputChunk(P,in,c.sizes,*headerExtra,*newFile,-1,c.noReadsLeft,c.iChunkIn);
             },
@@ -80,9 +78,9 @@ void mapThreadsSpawn (Parameters &P, ReadAlignChunk** RAchunk) {
     // From the first spawn to the last join, a fatal error on this thread ends
     // the process at once: exit() would run destructors under live workers.
     FatalErrorScope fatalErrorsExit(FatalErrorAction::quickExit);
-    for (int ithread=1;ithread<P.runThreadN;ithread++) {//spawn threads
+    for (int ithread=1;ithread<P.runThreadN;ithread++) {
         int threadStatus=pthread_create(&g_threadChunks.threadArray[ithread], NULL, &g_threadChunks.threadRAprocessChunks, (void *) RAchunk[ithread]);
-        if (threadStatus>0) {//something went wrong with one of threads
+        if (threadStatus>0) {
                 ostringstream errOut;
                 errOut << "EXITING because of FATAL ERROR: phtread error while creating thread # " << ithread <<", error code: "<<threadStatus ;
                 exitWithError(errOut.str(),std::cerr, P.inOut->logMain, 1, P);
@@ -92,15 +90,15 @@ void mapThreadsSpawn (Parameters &P, ReadAlignChunk** RAchunk) {
     };
 
     try {
-        FatalErrorScope fatalErrors(FatalErrorAction::throwError); // caught here like any worker failure
+        FatalErrorScope fatalErrors(FatalErrorAction::throwError);
         RAchunk[0]->processChunks();
     } catch (...) {
         g_threadChunks.recordMappingFailure(std::current_exception());
     }
 
-    for (int ithread=1;ithread<P.runThreadN;ithread++) {//wait for all threads to complete
+    for (int ithread=1;ithread<P.runThreadN;ithread++) {
         int threadStatus = pthread_join(g_threadChunks.threadArray[ithread], NULL);
-        if (threadStatus>0) {//something went wrong with one of threads
+        if (threadStatus>0) {
                 ostringstream errOut;
                 errOut << "EXITING because of FATAL ERROR: phtread error while joining thread # " << ithread <<", error code: "<<threadStatus ;
                 exitWithError(errOut.str(),std::cerr, P.inOut->logMain, 1, P);
@@ -120,7 +118,7 @@ void mapThreadsSpawn (Parameters &P, ReadAlignChunk** RAchunk) {
     for(int i=0;i<P.runThreadN;++i) RAchunk[i]->seedBatch=nullptr;
     if (auto failure=g_threadChunks.takeMappingFailure()) {
         try {std::rethrow_exception(failure);}
-        catch (const StarFatalError& error) {exitAfterFatalError(error.exitCode);} // reported; every worker has stopped
+        catch (const StarFatalError& error) {exitAfterFatalError(error.exitCode);}
     }
     P.inOut->logMain<<"TIMING threads_joined t="<<std::fixed<<std::setprecision(3)<<std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count()<<std::defaultfloat<<"\n";
     if(seeds) seeds->report();

@@ -49,11 +49,6 @@ if (nuu+num>0) {
 
 END {
 
-    #for (cb in matUMI)
-    #    print cb,matUMI[cb],matGenes[cb];
-
-    #exit;
-
     print length(nGenes), length(matGenes);
 
     for (cb in matGenes) {

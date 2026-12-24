@@ -10,7 +10,7 @@
 #include <vector>
 
 struct GpuStitchGenome {
-    const void* deviceGenome=nullptr;      // genome bytes already resident on the device
+    const void* deviceGenome=nullptr;
     uint64_t nGenome=0;
     std::vector<uint64_t> chrStart, chrLength;
     uint64_t sjdbN=0;
@@ -19,7 +19,7 @@ struct GpuStitchGenome {
 };
 struct GpuStitchStats {
     uint64_t batches=0, reads=0, windows=0, transcripts=0, rows=0, fallbacks=0, uploadBytes=0, downloadBytes=0;
-    uint64_t stackOverflow=0, slotOverflow=0, outputOverflow=0;  // fallback reasons (a read may have several)
+    uint64_t stackOverflow=0, slotOverflow=0, outputOverflow=0;
     double seconds=0, kernelSeconds=0;
 };
 class GpuStitcher {
@@ -29,7 +29,6 @@ public:
     ~GpuStitcher();
     GpuStitcher(const GpuStitcher&)=delete;
     GpuStitcher& operator=(const GpuStitcher&)=delete;
-    // Fills results.reads/windows/transcripts for every read of the batch.
     void run(const StitchBatch& batch, StitchResults& results, size_t slot);
     std::vector<GpuStitchStats> stats;
     uint64_t deviceBytes=0;

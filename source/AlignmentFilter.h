@@ -6,7 +6,6 @@ struct AlignmentFilterInput {
     uint64 windows, matches, mismatches, readLength, alignedLength, alignments, mismatchLimit;
     intScore score;
 };
-// Preserve STAR's ordered classification and inclusive threshold semantics.
 inline int classifyAlignment(const AlignFilterConfig& config, AlignmentFilterInput read) {
     if (!read.windows) return 0;
     if (read.score<config.scoreMin || read.score<(intScore)(config.scoreOverReadLengthMin*(read.readLength-1))

@@ -1,4 +1,3 @@
-// Tiny IPC-only fixture: no genome allocation, no global IPC cleanup.
 #include "SharedMemory.h"
 #include <sys/shm.h>
 #include <sys/sem.h>
@@ -69,9 +68,8 @@ static int waitExit(pid_t child) {
     return WIFEXITED(status) ? WEXITSTATUS(status) : 128 + (WIFSIGNALED(status) ? WTERMSIG(status) : 0);
 }
 
-// Child modes for the concurrency checks. Each returns the process exit code.
 static int raceChild(key_t key, int startFd, int resultFd, int releaseFd) {
-    waitByte(startFd); // start together
+    waitByte(startFd);
     char role;
     {
         SharedMemory shm(key, true);
@@ -80,7 +78,7 @@ static int raceChild(key_t key, int startFd, int resultFd, int releaseFd) {
         require(shm.GetMapped() != nullptr, "race child mapped");
         role = shm.IsAllocator() ? 'A' : 'B';
         require(write(resultFd, &role, 1) == 1, "race role");
-        waitByte(releaseFd); // release together: concurrent last-detach
+        waitByte(releaseFd);
     }
     return 0;
 }
@@ -103,9 +101,9 @@ static int loaderCrashChild(key_t key, int readyFd, int doneFd) {
     require(shm.IsAllocator(), "loader child is allocator");
     signalByte(readyFd);
     waitByte(doneFd);
-    _exit(0); // dies without publishing: no destructor, SEM_UNDO drops "alive"
+    _exit(0);
 }
-static int lockHolderChild(key_t key, int readyFd, int /*unused*/) {
+static int lockHolderChild(key_t key, int readyFd, int) {
     // Take the admission lock exactly as SharedMemory does, then wait to be killed.
     const int id = semget(key, 3, IPC_CREAT | 0666);
     require(id >= 0, "holder semget");
@@ -151,7 +149,7 @@ int main(int argc, char** argv) {
         struct KeyFile {
             const char* path;
             ~KeyFile() { unlink(path); }
-        } keyFile{path}; // Keep inode reserved while parallel backends execute.
+        } keyFile{path};
         key_t key = -1;
         for (int attempt = 0; attempt < 255; ++attempt) {
             const int project = (getpid() + attempt) % 255 + 1;
@@ -168,7 +166,7 @@ int main(int argc, char** argv) {
         require(allAbsent(key), "unused keys");
         alarm(60); // a lost wakeup must fail the test, not hang it
         for (bool unloadLast : {false, true}) {
-            SharedMemory probe(key, unloadLast); // e.g. Remove of an unloaded genome
+            SharedMemory probe(key, unloadLast);
             require(probe.NeedsAllocation(), "nothing to attach");
         }
         require(allAbsent(key), "a job that never allocated leaves no IPC objects");
@@ -248,7 +246,7 @@ int main(int argc, char** argv) {
             struct rlimit original;
             require(getrlimit(RLIMIT_AS, &original) == 0, "read address-space limit");
             struct rlimit limited = original;
-            limited.rlim_cur = 0; // deny mapping, without allocating real RAM
+            limited.rlim_cur = 0;
             require(setrlimit(RLIMIT_AS, &limited) == 0, "inject mapping failure");
             // QEMU user-mode emulation accepts but does not enforce RLIMIT_AS for the
             // guest, so the failure cannot be injected there. Probe before trusting it.
@@ -297,8 +295,6 @@ int main(int argc, char** argv) {
 #endif
         require(allAbsent(key), "explicit clean removes every IPC object");
 
-        // Concurrent admission and concurrent last detach: exactly one
-        // allocator, every job attached, and the last one out removes all.
         constexpr int kRacers = 8;
         for (int round = 0; round < 10; ++round) {
             int start[2], result[2], release[2];
@@ -323,7 +319,6 @@ int main(int argc, char** argv) {
             require(allAbsent(key), "concurrent last detach removes every IPC object once");
         }
 
-        // Arrivals racing departures (LoadAndRemove churn) leave nothing behind.
         {
             pid_t churners[kRacers];
             for (auto& churner : churners)
@@ -333,7 +328,6 @@ int main(int argc, char** argv) {
             require(allAbsent(key), "churn leaves no segment, counter or semaphore");
         }
 
-        // A job killed while holding the admission lock does not block others.
         {
             int ready[2];
             require(pipe(ready) == 0, "holder pipe");
@@ -344,13 +338,12 @@ int main(int argc, char** argv) {
             require(semValue(key, 0) == 1, "lock held by child");
             kill(holder, SIGKILL);
             require(waitExit(holder) == 128 + SIGKILL, "holder killed");
-            SharedMemory after(key, false); // would block forever without SEM_UNDO
+            SharedMemory after(key, false);
             require(after.NeedsAllocation(), "no segment after killed holder");
             after.Clean();
         }
         require(allAbsent(key), "killed-holder fixture cleaned");
 
-        // A loader that dies before publishing is reported as exited.
         {
             int ready[2], done[2];
             require(pipe(ready) == 0 && pipe(done) == 0, "loader pipes");
@@ -370,13 +363,12 @@ int main(int argc, char** argv) {
         }
         require(allAbsent(key), "dead-loader fixture cleaned");
 
-        // A loader that publishes and calls LoaderFinished is no longer loading.
         {
             SharedMemory loader(key, false);
             loader.Allocate(128);
             require(loader.GetLoaderState() == SharedMemory::LoaderState::Loading, "own load in progress");
             loader.LoaderFinished();
-            loader.LoaderFinished(); // idempotent
+            loader.LoaderFinished();
             require(loader.GetLoaderState() == SharedMemory::LoaderState::Exited, "finished loader");
             loader.Clean();
         }
@@ -403,7 +395,7 @@ int main(int argc, char** argv) {
         // other genome's segment must be reported, never used or removed.
         auto removeSem = [&] { const int id = semget(key, 0, 0); if (id >= 0) semctl(id, 0, IPC_RMID); };
         {
-            const int foreignData = shmget(key + 1, 256, IPC_CREAT | IPC_EXCL | 0666); // genome "key+1" data
+            const int foreignData = shmget(key + 1, 256, IPC_CREAT | IPC_EXCL | 0666);
             require(foreignData >= 0, "foreign data segment");
             bool collided = false;
             try { SharedMemory shm(key, true); }
@@ -416,7 +408,7 @@ int main(int argc, char** argv) {
         }
 #ifndef POSIX_SHARED_MEM
         {
-            const int foreignCounter = shmget(key, 1, IPC_CREAT | IPC_EXCL | 0666); // genome "key-1" counter
+            const int foreignCounter = shmget(key, 1, IPC_CREAT | IPC_EXCL | 0666);
             require(foreignCounter >= 0, "foreign counter segment");
             bool collided = false;
             try { SharedMemory shm(key, true); }

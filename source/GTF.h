@@ -20,15 +20,15 @@ private:
 public:
     bool gtfYes; 
 
-    enum {exT,exS,exE,exG,exL}; //indexes in the exonLoci array
+    enum {exT,exS,exE,exG,exL};
     uint64 exonN;
     std::vector<std::array<uint64,exL>> exonLoci;
     std::vector<uint32> transcriptStrand;
     std::vector <std::string> transcriptID, geneID;    
     std::vector<std::array<std::string,2>> geneAttr;
 
-    std::vector<std::vector<uint8>> transcriptSeq;//sequences of normal transcripts
-    std::vector<std::array<uint64,2>> transcriptStartEnd;//normal transcripts start/end in the normal genome
+    std::vector<std::vector<uint8>> transcriptSeq;
+    std::vector<std::array<uint64,2>> transcriptStartEnd;
 
     SuperTranscriptome superTrome;
     
@@ -37,11 +37,11 @@ public:
     void superTranscript();
 
 private:
-    struct SuperTranscriptLayout {//intermediate results of superTranscript()
-        uint64 nMinusStrandOffset=0;//(-)strand exons are converted with this genome length
-        std::vector<std::array<uint64,2>> mergedIntervals;//union of all exons, full genome coordinates
-        std::vector<std::array<uint64,2>> superTrStartEnd;//superTranscripts, condensed genome coordinates
-        std::vector<uint64> mergedIntervalsSuperTrIndex;//superTranscript of each merged interval
+    struct SuperTranscriptLayout {
+        uint64 nMinusStrandOffset=0;
+        std::vector<std::array<uint64,2>> mergedIntervals;
+        std::vector<std::array<uint64,2>> superTrStartEnd;
+        std::vector<uint64> mergedIntervalsSuperTrIndex;
     };
     void superTranscriptWriteFullGenome();
     void superTranscriptFillMinusStrand();
@@ -53,12 +53,10 @@ private:
     void superTranscriptJunctions(const SuperTranscriptLayout &layout);
     void superTranscriptReplaceGenome(const SuperTranscriptLayout &layout);
     void superTranscriptWriteConversion(const SuperTranscriptLayout &layout);
-    //constructor steps (GTF.cpp)
     void gtfCountExons(std::ifstream &sjdbStreamIn);
     void gtfLoadExons(std::ifstream &sjdbStreamIn);
     void gtfAddExon(const std::string &oneLine, std::istringstream &oneLineStream, std::string chr1,
                     std::map <std::string,uint64> &transcriptIDnumber, std::map <std::string,uint64> &geneIDnumber);
-    //transcriptGeneSJ steps (GTF_transcriptGeneSJ.cpp)
     void transcriptGeneSJwriteExonGeneInfo(const std::string &dirOutArg);
     void transcriptGeneSJwriteTranscriptInfo(const std::string &dirOutArg);
     uint64 transcriptGeneSJjunctions(uint64 *sjLoci);

@@ -11,7 +11,7 @@ public:
     vector<uint32> geneMult;
     vector<array<uint64,2>> sj;
     bool sjAnnot;
-    uint32 indAnnotTr; //index of the annotated transcript
+    uint32 indAnnotTr;
     Transcript **alignOut;
 };
 
@@ -33,8 +33,8 @@ void SoloReadFeature::record(SoloReadBarcode &soloBar, uint64 nTr, Transcript **
     reFe.alignOut=alignOut;
     reFe.indAnnotTr = 0;    
 
-    uint32 nFeat=0; //number of features in this read (could be >1 for SJs)
-    if (nTr==0) {//unmapped
+    uint32 nFeat=0;
+    if (nTr==0) {
         stats.V[stats.noUnmapped]++;
         
     } else {
@@ -56,24 +56,23 @@ void SoloReadFeature::record(SoloReadBarcode &soloBar, uint64 nTr, Transcript **
 
             case SoloFeatureTypes::Velocyto :
                 nFeat = recordVelocyto(iRead, readAnnot);
-                break; //no need to go with downstream processing                
+                break;
                 
-        };//switch (featureType)
-    };//if (nTr==0)
+        };
+    };
     
-    if ( nFeat==0 && (readInfoYes | pSolo.readStatsYes[featureType]) ) {//no feature, but readInfo requested
+    if ( nFeat==0 && (readInfoYes | pSolo.readStatsYes[featureType]) ) {
         outputReadCB(streamReads, iRead, (uint32)-1, soloBar, reFe, readAnnot, readFlag);
     };
     
     if (nFeat==0)
-        return; //no need to record the number of reads per CB
+        return;
     
     addCBreadCount(soloBar, nFeat);
 
     return;
 };
 
-//readFlag bits for read statistics; also counts reads without a CB whitelist match
 void SoloReadFeature::recordReadFlags(SoloReadBarcode &soloBar, uint64 nTr, Transcript **alignOut, ReadAnnotations &readAnnot)
 {
     if (!pSolo.readStatsYes[featureType])
@@ -107,18 +106,17 @@ void SoloReadFeature::recordReadFlags(SoloReadBarcode &soloBar, uint64 nTr, Tran
             readFlag.setBit(readFlag.intronicAS);            
     };
 
-    if (soloBar.cbMatch<0 && pSolo.cbWLyes) {//no CB match in the WL
+    if (soloBar.cbMatch<0 && pSolo.cbWLyes) {
         if (readAnnot.annotFeatures[featureType].fSet.size()==1) {
             readFlag.setBit(readFlag.featureU);
         } else if (readAnnot.annotFeatures[featureType].fSet.size()>1){
             readFlag.setBit(readFlag.featureM);
         };
-        readFlag.setBit(readFlag.cbMatch);//this will counts reads with no CB match
+        readFlag.setBit(readFlag.cbMatch);
         readFlag.countsAddNoCB();
     };
 };
 
-//Gene/GeneFull*: returns the number of recorded features
 uint32 SoloReadFeature::recordGene(SoloReadBarcode &soloBar, uint64 nTr, uint64 iRead, ReadAnnotations &readAnnot, ReadSoloFeatures &reFe)
 {
     uint32 nFeat=0;
@@ -128,31 +126,31 @@ uint32 SoloReadFeature::recordGene(SoloReadBarcode &soloBar, uint64 nTr, uint64 
         for (int32 itr=nTr-1; itr>=0; itr--) {
             if (readAnnot.annotFeatures[featureType].fAlign[itr].size() > 0) {
                 reFe.indAnnotTr = itr;
-                break;//indAnnotTr is the first genic align, and is used for Smart-seq deduplication, below in outputReadCB()
-                      //TODO this is ambiguous for reads that map to the same gene multiple times. *Last* align is chosen to match the previous version.
+                break;
+                      //ambiguous for reads that map to the same gene multiple times: the *last* align is used, as in earlier versions
             };
         };
     };
         
-    if (readGe->size()==0) {//check genes
-        stats.V[stats.noNoFeature]++;//no gene
+    if (readGe->size()==0) {
+        stats.V[stats.noNoFeature]++;
     } else if (readGe->size()>1) {
-        stats.V[stats.MultiFeature]++;//multi-gene reads
+        stats.V[stats.MultiFeature]++;
         readFlag.setBit(readFlag.featureM);
         if (nTr>1)
-            stats.V[stats.subMultiFeatureMultiGenomic]++;//multigene caused by multimapper
+            stats.V[stats.subMultiFeatureMultiGenomic]++;
             
-        if (pSolo.multiMap.yes.multi) {//output multimappers
+        if (pSolo.multiMap.yes.multi) {
             reFe.geneMult.resize(readGe->size());
             uint32 ii=0;
-            for (auto &g: *readGe) {//set high bit to mark multimappers
+            for (auto &g: *readGe) {
                 reFe.geneMult[ii] = g | geneMultMark;
                 ++ii;
             };
                 
             nFeat = outputReadCB(streamReads, iRead, featureType, soloBar, reFe, readAnnot, readFlag);
         };
-    } else {//unique-gene reads
+    } else {
         reFe.gene = *readGe->begin();
         readFlag.setBit(readFlag.featureU);
         nFeat = outputReadCB(streamReads, (readIndexYes ? iRead : (uint64)-1), featureType, soloBar, reFe, readAnnot, readFlag);
@@ -163,15 +161,14 @@ uint32 SoloReadFeature::recordGene(SoloReadBarcode &soloBar, uint64 nTr, uint64 
 uint32 SoloReadFeature::recordSJ(SoloReadBarcode &soloBar, uint64 nTr, Transcript **alignOut, uint64 iRead, ReadAnnotations &readAnnot, ReadSoloFeatures &reFe)
 {
     uint32 nFeat=0;
-    if (nTr>1) {//reject all multimapping reads
+    if (nTr>1) {
         stats.V[stats.subMultiFeatureMultiGenomic]++;
         stats.V[stats.MultiFeature]++;
-    } else {//one gene or no gene
+    } else {
         alignOut[0]->extractSpliceJunctions(reFe.sj, reFe.sjAnnot);
-        //if ( reFe.sj.empty() || (reFe.sjAnnot && readAnnot.geneConcordant.size()==0) ) {//no junctions, or annotated junction but no gene (i.e. read does not fully match transcript)
         if ( reFe.sj.empty() ) {
             stats.V[stats.noNoFeature]++;
-        } else {//good junction
+        } else {
             readFlag.setBit(readFlag.featureU);
             nFeat = outputReadCB(streamReads, (readIndexYes ? iRead : (uint64)-1), featureType, soloBar, reFe, readAnnot, readFlag);
         };
@@ -182,13 +179,12 @@ uint32 SoloReadFeature::recordSJ(SoloReadBarcode &soloBar, uint64 nTr, Transcrip
 uint32 SoloReadFeature::recordTranscript3p(SoloReadBarcode &soloBar, uint64 iRead, ReadAnnotations &readAnnot, ReadSoloFeatures &reFe)
 {
     uint32 nFeat=0;
-    if (readAnnot.transcriptConcordant.size()==0 || soloBar.cbMatch>1) {//do not record ambiguous CB  
+    if (readAnnot.transcriptConcordant.size()==0 || soloBar.cbMatch>1) {
         stats.V[stats.noNoFeature]++;
     } else {
         nFeat = outputReadCB(streamReads, iRead, featureType, soloBar, reFe, readAnnot, readFlag);
     };                
     if (readAnnot.transcriptConcordant.size()==1 && readAnnot.transcriptConcordant[0][1] < transcriptDistCount.size()) {
-        //read maps to one transcript - use for distTTS distribution function
         transcriptDistCount[readAnnot.transcriptConcordant[0][1]]++;
     };
     return nFeat;
@@ -197,8 +193,7 @@ uint32 SoloReadFeature::recordTranscript3p(SoloReadBarcode &soloBar, uint64 iRea
 uint32 SoloReadFeature::recordVelocyto(uint64 iRead, ReadAnnotations &readAnnot)
 {
     uint32 nFeat=0;
-    //different record: iRead, nTr, tr1, type1, tr2, type2 ...
-    if (readAnnot.trVelocytoType.size()>0) {//otherwise, no gene
+    if (readAnnot.trVelocytoType.size()>0) {
         
         sort(readAnnot.trVelocytoType.begin(), readAnnot.trVelocytoType.end(),
              [](const trTypeStruct &t1, const trTypeStruct &t2) {return t1.tr < t2.tr;});
@@ -219,59 +214,42 @@ uint32 SoloReadFeature::recordVelocyto(uint64 iRead, ReadAnnotations &readAnnot)
     return nFeat;
 };
 
-//number of reads per CB
 void SoloReadFeature::addCBreadCount(SoloReadBarcode &soloBar, uint32 nFeat)
 {
-    if (pSolo.cbWLyes) {//WL
+    if (pSolo.cbWLyes) {
         for (auto &cbi : soloBar.cbMatchInd)
             cbReadCount[cbi] += nFeat;
-    } else {//no WL
+    } else {
         cbReadCountMap[soloBar.cbMatchInd[0]] += nFeat;
     };
     
-    /*//if we wanted to record all barcodes, even those without features
-        if (!pSolo.cbWLyes) {//no WL
-        cbReadCountMap[soloBar.cbMatchInd[0]] += nFeat;
-    } else if (nFeat>0){//WL && nFeat>0
-        for (auto &cbi : soloBar.cbMatchInd)
-            cbReadCount[cbi] += nFeat;
-    };
-    */
 };
 
 uint32 outputReadCB(fstream *streamOut, const uint64 iRead, const int32 featureType, SoloReadBarcode &soloBar, 
                     const ReadSoloFeatures &reFe, const ReadAnnotations &readAnnot, const SoloReadFlagClass &readFlag)
 {   
-    /*format of the temp output file
-     * UMI [iRead] type feature* cbMatchString
-     *             0=exact match, 1=one non-exact match, 2=multipe non-exact matches
-     *                   gene or sj[0] sj[1]
-     *                         CB or nCB {CB Qual, ...}
-     */
     
-    if (soloBar.pSolo.type==soloBar.pSolo.SoloTypes::SmartSeq && featureType!=-1) {//need to calculate "UMI" from align start/end
+    if (soloBar.pSolo.type==soloBar.pSolo.SoloTypes::SmartSeq && featureType!=-1) {
         soloBar.umiB=reFe.alignOut[reFe.indAnnotTr]->chrStartLengthExtended();
     };
     
     uint64 nout=1;
 
-    // One write per line: formatted << per field is slow (see SoloTextIO.h).
     thread_local std::string line;
-    auto readPrefix = [&](uint64 iReadOut, bool alwaysIRead) {//UMI [iRead flag]
+    auto readPrefix = [&](uint64 iReadOut, bool alwaysIRead) {
         line.clear();
         appendNumber(line, soloBar.umiB); line+=' ';
         if ( alwaysIRead || iReadOut != (uint64)-1 ) {
             appendNumber(line, iReadOut); line+=' '; appendNumber(line, readFlag.flag); line+=' ';
         };
     };
-    auto cbSuffix = [&]() {//cbMatch cbMatchString
+    auto cbSuffix = [&]() {
         appendNumber(line, soloBar.cbMatch); line+=' '; line+=soloBar.cbMatchString; line+='\n';
         streamOut->write(line.data(), (std::streamsize) line.size());
     };
 
     switch (featureType) {
         case -1 :
-            //no feature, output for readInfo
             readPrefix(iRead, true);
             line+="-1 ";
             cbSuffix();
@@ -282,13 +260,12 @@ uint32 outputReadCB(fstream *streamOut, const uint64 iRead, const int32 featureT
         case SoloFeatureTypes::GeneFull_Ex50pAS :
         case SoloFeatureTypes::GeneFull_ExonOverIntron :
             if (reFe.geneMult.size()==0) {
-                //just gene id
                 readPrefix(iRead, false);
                 appendNumber(line, reFe.gene); line+=' ';
                 cbSuffix();
             } else {
                 for (auto &g : reFe.geneMult) {
-                    readPrefix(iRead, true);//iRead is always output for multiGene
+                    readPrefix(iRead, true);
                     appendNumber(line, g); line+=' ';
                     cbSuffix();
                 };
@@ -297,7 +274,6 @@ uint32 outputReadCB(fstream *streamOut, const uint64 iRead, const int32 featureT
             break;
 
         case SoloFeatureTypes::SJ :
-            //sj - two numbers, multiple sjs per read
             for (auto &sj : reFe.sj) {
                 readPrefix(iRead, false);
                 appendNumber(line, sj[0]); line+=' '; appendNumber(line, sj[1]); line+=' ';
@@ -308,7 +284,6 @@ uint32 outputReadCB(fstream *streamOut, const uint64 iRead, const int32 featureT
             break;
 
         case SoloFeatureTypes::Transcript3p :
-            //transcript,distToTTS structure
             line.clear();
             line+=soloBar.cbMatchString; line+=' ';
             appendNumber(line, soloBar.umiB); line+=' ';
@@ -317,14 +292,14 @@ uint32 outputReadCB(fstream *streamOut, const uint64 iRead, const int32 featureT
                 line+=' '; appendNumber(line, tt[0]); line+=' '; appendNumber(line, tt[1]);
             };
             if ( iRead != (uint64)-1 ) {
-                line+=' '; appendNumber(line, iRead);//iRead
+                line+=' '; appendNumber(line, iRead);
             };
             line+='\n';
             streamOut->write(line.data(), (std::streamsize) line.size());
             nout=1;
 
             break;
-    }; //switch (featureType)
+    };
 
     return nout;
 };

@@ -12,7 +12,7 @@ TEST_CASE("SAM auxiliary parser preserves all B subtypes and numeric boundaries"
         REQUIRE(bytes.size() >= 10);
         CHECK(bytes[2] == 'B');
         CHECK(bytes[3] == tag[5]);
-        CHECK(bytes[4] == 2); // two elements, little-endian count
+        CHECK(bytes[4] == 2);
         CHECK(bytes[5] == 0);
         CHECK(bytes[6] == 0);
         CHECK(bytes[7] == 0);

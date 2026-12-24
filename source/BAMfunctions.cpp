@@ -6,7 +6,7 @@
 #include "ErrorWarning.h"
 using namespace std;
 
-string bam_cigarString (bam1_t *b) {//output CIGAR string
+string bam_cigarString (bam1_t *b) {
     const bam1_core_t *c = &b->core;
 
     string cigarString("");
@@ -21,10 +21,10 @@ string bam_cigarString (bam1_t *b) {//output CIGAR string
     return cigarString;
 };
 
-int bam_read1_fromArray(char *bamChar, bam1_t *b) //modified from samtools bam_read1 to assign BAM record in mmemry to bam structure
+int bam_read1_fromArray(char *bamChar, bam1_t *b)
 {
 	bam1_core_t *c = &b->core;
-	int32_t block_len; //, ret, i;
+	int32_t block_len;
  	uint32_t *x;
 
     uint32_t *bamU32=(uint32_t*) bamChar;
@@ -41,17 +41,16 @@ int bam_read1_fromArray(char *bamChar, bam1_t *b) //modified from samtools bam_r
 	if (b->l_data < 0 || c->l_qseq < 0) return -4;
 	if ((char *)bam_get_aux(b) - (char *)b->data > b->l_data)
 		return -4;
-	if (b->m_data < (uint32_t) b->l_data) {//l_data>=0 checked above
+	if (b->m_data < (uint32_t) b->l_data) {
 		b->m_data = b->l_data;
 #ifdef _MSC_VER
 #pragma warning(push)
-#pragma warning(disable: 4146) // htslib kroundup32 negates an unsigned on purpose
+#pragma warning(disable: 4146)
 #endif
 		kroundup32(b->m_data);
 #ifdef _MSC_VER
 #pragma warning(pop)
 #endif
-// no need to realloc b->data, because it is overwritten later with bamChar
 	}
     b->data=(uint8_t*) bamChar+4*9;
 
@@ -64,13 +63,13 @@ bool outBAMwriteHeader (BGZF* fp, const string &samh, const vector <string> &chr
     int32 hlen=samh.size();
     ok = ok && bamWriteInt32LE(fp,hlen)==4;
     ok = ok && bgzf_write(fp,samh.c_str(),hlen)==hlen;
-    int32 nchr=static_cast<int32>(chrn.size()); //reference count and lengths were checked by requireBAMreferenceLengths
+    int32 nchr=static_cast<int32>(chrn.size());
     ok = ok && bamWriteInt32LE(fp,nchr)==4;
     for (int32 ii=0; ok && ii<nchr; ii++) {
-        int32 rlen = static_cast<int32>(chrn.at(ii).size()+1); //names are short header strings
+        int32 rlen = static_cast<int32>(chrn.at(ii).size()+1);
         int32 slen = static_cast<int32>(chrl[ii]);
         ok = ok && bamWriteInt32LE(fp,rlen)==4;
-        ok = ok && bgzf_write(fp,chrn.at(ii).data(),rlen)==rlen; //this includes \0 at the end of the string
+        ok = ok && bgzf_write(fp,chrn.at(ii).data(),rlen)==rlen;
         ok = ok && bamWriteInt32LE(fp,slen)==4;
     };
     return ok && bgzf_flush(fp)==0;
@@ -114,7 +113,7 @@ int bamAttrArrayWrite(char attr, const char* tagName, char* attrArray ) {
 int bamAttrArrayWrite(const string &attr, const char* tagName, char* attrArray ) {
     attrArray[0]=tagName[0];attrArray[1]=tagName[1];
     attrArray[2]='Z';
-    memcpy(attrArray+3,attr.c_str(),attr.size()+1);//copy string data including \0
+    memcpy(attrArray+3,attr.c_str(),attr.size()+1);
     return 3+attr.size()+1;
 };
 int bamAttrArrayWrite(const vector<char> &attr, const char* tagName, char* attrArray ) {
@@ -123,7 +122,7 @@ int bamAttrArrayWrite(const vector<char> &attr, const char* tagName, char* attrA
     attrArray[3]='c';
     const int32 size = static_cast<int32>(attr.size());
     i32_to_le(size, reinterpret_cast<uint8_t*>(attrArray+4));
-    memcpy(attrArray+4+sizeof(int32),attr.data(),attr.size());//copy array data
+    memcpy(attrArray+4+sizeof(int32),attr.data(),attr.size());
     return 4+sizeof(int32)+attr.size();
 };
 int bamAttrArrayWrite(const vector<int32> &attr, const char* tagName, char* attrArray ) {
@@ -140,20 +139,20 @@ int bamAttrArrayWrite(const vector<int32> &attr, const char* tagName, char* attr
 int bamAttrArrayWriteSAMtags(string &attrStr, char *attrArray, size_t capacity, Parameters &P) {
     size_t pos1=0, pos2=0;
     string selected;
-    do {//cycle over multiple tags separated by tab
+    do {
         pos2 = attrStr.find('\t',pos1);
-        string attr1 = attrStr.substr(pos1, pos2-pos1); //substring containing one tag
-        pos1=pos2+1; //for the next search
+        string attr1 = attrStr.substr(pos1, pos2-pos1);
+        pos1=pos2+1;
 
         if (attr1.empty())
-            continue; //extra tab at the beginning, or consecutive tabs
+            continue;
             
         if (attr1.size()<5 || attr1[2]!=':' || attr1[4]!=':')
             exitWithError("EXITING: malformed SAM auxiliary field\n", std::cerr, P.inOut->logMain, EXIT_CODE_INPUT_FILES, P);
         uint16_t tagn;
         memcpy(&tagn, attr1.data(), sizeof(tagn));
         if ( !P.readFiles.samAttrKeepAll && P.readFiles.samAttrKeep.count(tagn)==0 )
-            continue; //skip tags not contained the list            
+            continue;
 
         if (!selected.empty()) selected += '\t';
         selected += attr1;

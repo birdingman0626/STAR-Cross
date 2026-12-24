@@ -5,33 +5,30 @@
 #include <cstddef>
 #include <vector>
 
-// Alignment result for one database sequence (score + end position)
 struct ClipAlignResult
 {
     int score;
-    int endLocationTarget; // 0-indexed position in target where alignment ends
+    int endLocationTarget;
 };
 
-// A whole chunk of CR4 clipping alignments handed to a batch aligner (the device).
 struct ClipBatch {
-    const uint8 *codes;  // n*targetLen base codes, read-major
+    const uint8 *codes;
     size_t n;
     uint32 targetLen;
     int match, mismatch, gapOpen, gapExt;
     const uint8 *query;
     uint32 queryLen;
-    int *out;            // 2*n: score, endLocationTarget
+    int *out;
 };
 
 class ClipCR4
 {
 public:
-    static constexpr int kLanes = 64; // sequences aligned together
-    int dbN; // number of sequences in the alignment "database" (kLanes)
+    static constexpr int kLanes = 64;
+    int dbN;
 
     std::vector<uint8*> storeClip;
 
-    // Results for each sequence in database
     std::vector<ClipAlignResult> alignRes;
 
     ClipCR4();
@@ -42,14 +39,13 @@ public:
 
     void fillOneSeq(uint32 idb, char *seq, uint32 seqL);
     void align(uint8 *query, uint32 queryLen, int dbN1);
-    static uint32 polyTail3p(char *seq, uint32 seqLen); // stateless: the 3' mate has no ClipCR4 instance
-    // Batch interface: the codes fillOneSeq stores for one sequence, and the scoring.
+    static uint32 polyTail3p(char *seq, uint32 seqLen);
     uint32 targetLength() const {return readLen;}
     void fillCodes(const char *seq, uint32 seqL, uint8 *out) const;
     void describe(ClipBatch &batch) const;
 
 private:
-    uint32 readLen; // sequence length to align against
+    uint32 readLen;
 
     // Scoring: match 1, mismatch -2, N-vs-N 0; a gap of length k costs
     // gapOpen + (k-1)*gapExt.
@@ -63,7 +59,6 @@ private:
     // of every sequence is contiguous.
     std::vector<int16_t> dbCode;
 
-    // Per-row DP state, row-major [row*dbN + sequence]; reused across calls.
     std::vector<int16_t> rowH16, rowE16;
     std::vector<int32_t> rowH32, rowE32;
 };

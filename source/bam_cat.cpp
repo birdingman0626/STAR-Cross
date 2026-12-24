@@ -81,7 +81,7 @@ int bam_cat(int nfn, char * const *fn, const bam_hdr_t *h, const char* outbam)
         fprintf(stderr, "[%s] ERROR: fail to open output file '%s'.\n", __func__, outbam);
         return 1;
     }
-    bool writeFailed = false; // any failed read, write or close leaves the merged BAM unusable
+    bool writeFailed = false;
     if (h && bam_hdr_write(fp, h) < 0) writeFailed = true;
 
     buf = (uint8_t*) malloc(BUF_SIZE);
@@ -130,12 +130,11 @@ int bam_cat(int nfn, char * const *fn, const bam_hdr_t *h, const char* outbam)
             }
             j=1;
         }
-        if (len < 0) {// read error: the rest of this input would be silently missing from the output
+        if (len < 0) {
             fprintf(stderr, "[%s] ERROR: could not read '%s'.\n", __func__, fn[i]);
             writeFailed = true;
         }
 
-        /* check final gzip block */
         {
             const uint8_t gzip1=ebuf[0];
             const uint8_t gzip2=ebuf[1];

@@ -30,14 +30,14 @@ void BAMoutput::finalize() {
     }
 }
 
-BAMoutput::BAMoutput (int iChunk, string tmpDir, Parameters &Pin) : P(Pin){//allocate bam array
+BAMoutput::BAMoutput (int iChunk, string tmpDir, Parameters &Pin) : P(Pin){
 
     nBins=P.outBAMcoordNbins;
     binSize=P.chunkOutBAMsizeBytes/nBins;
     bamArraySize=binSize*nBins;
     bamArray=makeUninitArray<char>(bamArraySize);
 
-    bamDir=tmpDir+to_string((uint64) iChunk);//local directory for this thread (iChunk)
+    bamDir=tmpDir+to_string((uint64) iChunk);
 
     mkdir(bamDir.c_str(),P.runDirPerm);
     binStart=makeUninitArray<char*>(nBins);
@@ -54,29 +54,28 @@ BAMoutput::BAMoutput (int iChunk, string tmpDir, Parameters &Pin) : P(Pin){//all
     };
 
     binSize1=binStart[nBins-1]-binStart[0];
-    nBins=1;//start with one bin to estimate genomic bin sizes
+    nBins=1;
 };
 
-BAMoutput::BAMoutput (BGZF *bgzfBAMin, Parameters &Pin) : P(Pin){//allocate BAM array with one bin, streamed directly into bgzf file
+BAMoutput::BAMoutput (BGZF *bgzfBAMin, Parameters &Pin) : P(Pin){
 
     bamArraySize=P.chunkOutBAMsizeBytes;
     bamArray=makeUninitArray<char>(bamArraySize);
     binBytes1=0;
     bgzfBAM=bgzfBAMin;
-    //not used
     binSize=0;
     nBins=0;
 };
 
-void BAMoutput::unsortedOneAlign (char *bamIn, uint64 bamSize, uint64 bamSize2) {//record one alignment to the buffer, write buffer if needed
+void BAMoutput::unsortedOneAlign (char *bamIn, uint64 bamSize, uint64 bamSize2) {
 
-    if (bamSize==0) return; //no output, could happen if one of the mates is not mapped
+    if (bamSize==0) return;
 
-    if (binBytes1+bamSize2 > bamArraySize) {//write out this buffer
+    if (binBytes1+bamSize2 > bamArraySize) {
 
         writeUnsortedBatch();
 
-        binBytes1=0;//rewind the buffer
+        binBytes1=0;
     };
 
     memcpy(bamArray.get()+binBytes1, bamIn, bamSize);
@@ -84,7 +83,7 @@ void BAMoutput::unsortedOneAlign (char *bamIn, uint64 bamSize, uint64 bamSize2) 
 
 };
 
-void BAMoutput::unsortedFlush () {//flush all alignments
+void BAMoutput::unsortedFlush () {
     writeUnsortedBatch();
     binBytes1=0;
 };
@@ -112,32 +111,29 @@ void BAMoutput::coordOneAlign (char *bamIn, uint64 bamSize, uint64 iRead) {
     uint32 iBin=0;
 
     if (bamSize==0) {
-        return; //no output, could happen if one of the mates is not mapped
+        return;
     } else {
-        //determine which bin this alignment belongs to
         std::memcpy(bamIn32, bamIn, sizeof(bamIn32));
         alignG=( ((uint64) bamIn32[1]) << 32 ) | ( (uint64)bamIn32[2] );
-        if (bamIn32[1] == ((uint32) -1) ) {//unmapped
+        if (bamIn32[1] == ((uint32) -1) ) {
             iBin=P.outBAMcoordNbins-1;
-        } else if (nBins>1) {//bin starts have already been determined
+        } else if (nBins>1) {
             iBin=binarySearch1a <uint64> (alignG, P.outBAMsortingBins.data(), (int32) (nBins-1));
         };
     };
 
-    //write buffer is filled
-    if (binBytes[iBin]+bamSize+sizeof(uint64) > ( (iBin>0 || nBins>1) ? binSize : binSize1) ) {//write out this buffer
-        if ( nBins>1 || iBin==(P.outBAMcoordNbins-1) ) {//normal writing, bins have already been determined
+    if (binBytes[iBin]+bamSize+sizeof(uint64) > ( (iBin>0 || nBins>1) ? binSize : binSize1) ) {
+        if ( nBins>1 || iBin==(P.outBAMcoordNbins-1) ) {
             binStream[iBin]->write(binStart[iBin],binBytes[iBin]);
             checkStream(iBin);
-            binBytes[iBin]=0;//rewind the buffer
-        } else {//the first chunk of reads was written in one bin, need to determine bin sizes, and re-distribute reads into bins
+            binBytes[iBin]=0;
+        } else {
             coordBins();
-            coordOneAlign (bamIn, bamSize, iRead);//record the current align into the new bins
+            coordOneAlign (bamIn, bamSize, iRead);
             return;
         };
     };
 
-    //record this alignment in its bin
     memcpy(binStart[iBin]+binBytes[iBin], bamIn, bamSize);
     binBytes[iBin] += bamSize;
     memcpy(binStart[iBin]+binBytes[iBin], &iRead, sizeof(uint64));
@@ -147,8 +143,8 @@ void BAMoutput::coordOneAlign (char *bamIn, uint64 bamSize, uint64 iRead) {
     return;
 };
 
-void BAMoutput::coordBins() {//define genomic starts for bins
-    nBins=P.outBAMcoordNbins;//this is the true number of bins
+void BAMoutput::coordBins() {
+    nBins=P.outBAMcoordNbins;
 
     {
     // A worker with no mapped reads has nothing to sample and leaves the choice
@@ -157,19 +153,18 @@ void BAMoutput::coordBins() {//define genomic starts for bins
     // the full bin count.
     auto binsLock=P.outBAMsortingBins.lock();
     if (!P.outBAMsortingBins.determined() && binTotalN[0]>0) {
-        //extract coordinates and sort
-        auto startPosStorage=makeUninitArray<uint64>(binTotalN[0]);//array of aligns start positions
+        auto startPosStorage=makeUninitArray<uint64>(binTotalN[0]);
         uint64 *startPos=startPosStorage.get();
         for (uint64 ib=0,ia=0;ia<binTotalN[0];ia++) {
             uint32 bamIn32[3];
             std::memcpy(bamIn32, binStart[0]+ib, sizeof(bamIn32));
             startPos[ia]  =( ((uint64) bamIn32[1]) << 32) | ( (uint64)bamIn32[2] );
-            ib+=bamIn32[0]+sizeof(uint32)+sizeof(uint64);//note that size of the BAM record does not include the size record itself
+            ib+=bamIn32[0]+sizeof(uint32)+sizeof(uint64);
         };
         qsort((void*) startPos, binTotalN[0], sizeof(uint64), funCompareUint1);
         P.outBAMsortingBins.choose(startPos, binTotalN[0]);
 
-        std::lock_guard<std::recursive_mutex> logLock(g_threadChunks.mutexLogMain);//Log.out is shared with other workers
+        std::lock_guard<std::recursive_mutex> logLock(g_threadChunks.mutexLogMain);
         P.inOut->logMain << "BAM sorting: "<<binTotalN[0]<< " mapped reads\n";
         P.inOut->logMain << "BAM sorting bins genomic start loci:\n";
         const uint64 *binStarts=P.outBAMsortingBins.data();
@@ -178,7 +173,6 @@ void BAMoutput::coordBins() {//define genomic starts for bins
     };
     }
 
-    //re-allocate binStart
     uint64 binTotalNold=binTotalN[0];
     auto binStartOldStorage=makeUninitArray<char>(binSize1);
     char *binStartOld=binStartOldStorage.get();
@@ -188,17 +182,16 @@ void BAMoutput::coordBins() {//define genomic starts for bins
     binTotalN[0]=0;
     binTotalBytes[0]=0;
 
-    //re-bin all aligns
     for (uint64 ib=0,ia=0;ia<binTotalNold;ia++) {
         const uint32 recordSize=loadUnaligned<uint32>(binStartOld+ib);
-        uint64 ib1=ib+recordSize+sizeof(uint32);//note that size of the BAM record does not include the size record itself
+        uint64 ib1=ib+recordSize+sizeof(uint32);
         coordOneAlign (binStartOld+ib, (uint64) (recordSize+sizeof(uint32)), loadUnaligned<uint64>(binStartOld+ib1) );
-        ib=ib1+sizeof(uint64);//iRead at the end of the BAM record
+        ib=ib1+sizeof(uint64);
     };
     return;
 };
 
-void BAMoutput::coordFlush () {//flush all alignments
+void BAMoutput::coordFlush () {
     if (nBins==1) {
         coordBins();
     };
@@ -206,16 +199,16 @@ void BAMoutput::coordFlush () {//flush all alignments
         binStream[iBin]->write(binStart[iBin],binBytes[iBin]);
         binStream[iBin]->flush();
         checkStream(iBin);
-        binBytes[iBin]=0;//rewind the buffer
+        binBytes[iBin]=0;
     };
 };
 
-void BAMoutput::coordUnmappedPrepareBySJout () {//flush all alignments
+void BAMoutput::coordUnmappedPrepareBySJout () {
     uint64 iBin=P.outBAMcoordNbins-1;
     binStream[iBin]->write(binStart[iBin],binBytes[iBin]);
     binStream[iBin]->flush();
     checkStream(iBin);
-    binBytes[iBin]=0;//rewind the buffer
+    binBytes[iBin]=0;
     binStream[iBin]->close();
     checkStream(iBin);
     binStream[iBin]->open((bamDir +"/"+to_string(iBin)+".BySJout").c_str());

@@ -36,7 +36,6 @@ TEST_CASE("CUDA packed SA remap matches sequential PackedArray on permutations a
             else position=end+(random()%4)*sjLength+random()%sjLength;
             uint64_t value=reverse ? (genome-position)|strand : position;
             input.writePacked(i,value);
-            // Independent sequential transformation from the original insertion loop.
             uint64_t transformed=value;
             if(reverse && position>=end) {
                 uint64_t j=(position-end)/sjLength;
@@ -49,7 +48,7 @@ TEST_CASE("CUDA packed SA remap matches sequential PackedArray on permutations a
             expected.writePacked(i,transformed);
         }
         auto result=gpuSjdbRemap({input.charArray,actual.data(),count,input.lengthByte,
-            genome,end,sjLength,order,4,bits,24}); // deliberately tiny chunks
+            genome,end,sjLength,order,4,bits,24});
         REQUIRE(result.status==GpuSjdbRemapResult::Complete);
         CHECK(result.chunks==(input.lengthByte+23)/24);
         CHECK(std::equal(actual.begin(),actual.end(),expected.charArray));

@@ -61,7 +61,7 @@ def mutate(rng, s, rate=0.01):
 def simulate(root, rng, pairs, solo_reads):
     chroms = {"chr1": 600_000, "chr2": 400_000, "chr3": 300_000}
     seq = {c: "".join(rng.choices("ACGT", k=n)) for c, n in chroms.items()}
-    repeat = "".join(rng.choices("ACGT", k=400))  # multimapper source, 3 copies
+    repeat = "".join(rng.choices("ACGT", k=400))
     for c, pos in (("chr1", 550_000), ("chr2", 350_000), ("chr3", 250_000)):
         seq[c] = seq[c][:pos] + repeat + seq[c][pos + len(repeat):]
     (root / "ref.fa").write_text("".join(f">{c}\n{s}\n" for c, s in seq.items()))
@@ -95,19 +95,19 @@ def simulate(root, rng, pairs, solo_reads):
     r1, r2 = [], []
     for i in range(pairs):
         kind = rng.random()
-        if kind < 0.60:   # spliced transcript fragment
+        if kind < 0.60:
             t = rng.choice(transcripts)
             flen = min(len(t), rng.randint(200, 400))
             p = rng.randrange(0, len(t) - flen + 1)
             frag = t[p:p + flen]
-        elif kind < 0.85:  # intronic / intergenic
+        elif kind < 0.85:
             frag = genomic(rng.randint(200, 400))
-        elif kind < 0.90:  # inter-chromosomal chimera
+        elif kind < 0.90:
             frag = genomic(rng.randint(100, 200)) + revcomp(genomic(rng.randint(100, 200)))
-        elif kind < 0.95:  # repeat multimapper
+        elif kind < 0.95:
             p = rng.randrange(0, len(repeat) - 220)
             frag = repeat[p:p + rng.randint(200, 220)]
-        else:              # unmappable
+        else:
             frag = "".join(rng.choices("ACGT", k=300))
         if rng.random() < 0.5:
             frag = revcomp(frag)
@@ -124,7 +124,7 @@ def simulate(root, rng, pairs, solo_reads):
     s1, s2 = [], []
     for i in range(solo_reads):
         cb = rng.choice(cells) if rng.random() < 0.9 else rng.choice(barcodes)
-        if rng.random() < 0.02:  # one-mismatch barcode
+        if rng.random() < 0.02:
             j = rng.randrange(16)
             cb = cb[:j] + rng.choice("ACGT".replace(cb[j], "")) + cb[j + 1:]
         umi = "".join(rng.choices("ACGT", k=12))
@@ -200,7 +200,7 @@ def compare(kind, a, b):
         unflag = lambda r: r[:15] + bytes([r[15] & 0xFE]) + r[16:]
         (ha, ra), (hb, rb) = bam_records(a), bam_records(b)
         same = ha == hb and sorted(map(unflag, ra)) == sorted(map(unflag, rb))
-    elif kind == "final":  # Log.final.out without timing lines
+    elif kind == "final":
         keep = lambda p: [l for l in p.read_text().splitlines()
                           if not any(w in l for w in ("Started", "Finished", "speed"))]
         same = keep(a) == keep(b)

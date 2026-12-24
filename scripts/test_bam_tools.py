@@ -77,7 +77,7 @@ def main():
         for _ in range(6):  # identical duplicates of one fragment per chromosome and strand
             pair(chrom, 1000, 250, False)
             pair(chrom, 2000, 220, True)
-    for _ in range(8):  # multimappers inside the shared repeat
+    for _ in range(8):
         pair(chr1, 9000 + rng.randrange(0, 40), 230, rng.random() < 0.5)
     (root / "R1.fq").write_text("".join(mate1))
     (root / "R2.fq").write_text("".join(mate2))
@@ -165,7 +165,6 @@ def main():
     assert dedup_raw != gzip.decompress(bam.read_bytes()), "duplicate marking changed nothing"
     checks.append("duplicate marking changes FLAGs relative to the input")
 
-    # Failure gates: a missing input must fail cleanly, not crash.
     for label, options in (("missing-signal", ["--outWigType", "bedGraph"]),
                            ("missing-dedup", ["--bamRemoveDuplicatesType", "UniqueIdentical"])):
         out, proc = run(f"fail/{label}", star, ["--runMode", "inputAlignmentsFromBAM",

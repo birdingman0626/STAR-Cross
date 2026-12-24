@@ -9,16 +9,15 @@
 #include <chrono>
 using namespace std;
 void bamSortByCoordinate (Parameters &P, ReadAlignChunk **RAchunk, Genome &genome, Solo &solo) {
-    if (P.outBAMcoord) {//sort BAM if needed
+    if (P.outBAMcoord) {
         *P.inOut->logStdOut << timeMonthDayTime() << " ..... started sorting BAM\n" <<flush;
         P.inOut->logMain << timeMonthDayTime() << " ..... started sorting BAM\n" <<flush;
         uint32 nBins=P.outBAMcoordNbins;
 
-        //check max size needed for sorting
         uint64 maxMem=0;
-        for (uint32 ibin=0; ibin<nBins-1; ibin++) {//check all bins
+        for (uint32 ibin=0; ibin<nBins-1; ibin++) {
             uint64 binS=0;
-            for (int it=0; it<P.runThreadN; it++) {//collect sizes from threads
+            for (int it=0; it<P.runThreadN; it++) {
                 binS += RAchunk[it]->chunkOutBAMcoord->binTotalBytes[ibin]+24*RAchunk[it]->chunkOutBAMcoord->binTotalN[ibin];
             };
             if (binS>maxMem) maxMem=binS;
@@ -39,7 +38,7 @@ void bamSortByCoordinate (Parameters &P, ReadAlignChunk **RAchunk, Genome &genom
             errOut <<"EXITING because of fatal ERROR: not enough memory for BAM sorting: \n";
             errOut <<"SOLUTION: re-run STAR with at least --limitBAMsortRAM " <<maxMem+1000000000;
             exitWithError(errOut.str(), std::cerr, P.inOut->logMain, EXIT_CODE_PARAMETER, P);
-        } else if(maxMem==0 && unmappedReadsN==0) {//both mapped and unmapped reads are absent
+        } else if(maxMem==0 && unmappedReadsN==0) {
             P.inOut->logMain << "WARNING: nothing to sort - no output alignments" <<endl;
             BGZF *bgzfOut;
             bgzfOut=bgzf_open(P.outBAMfileCoordName.c_str(),("w"+to_string((long long) P.output.bamCompression)).c_str());
@@ -53,24 +52,24 @@ void bamSortByCoordinate (Parameters &P, ReadAlignChunk **RAchunk, Genome &genom
             const int closeStatus=bgzf_close(bgzfOut);
             if (!headerOk || closeStatus!=0)
                 exitBAMwriteError("the sorted BAM file " + P.outBAMfileCoordName, P);
-        } else {//sort
+        } else {
             uint64 totalMem=0;
-            std::vector<double> binSeconds(nBins, 0.0); //sort+compress time of each bin, for Log.out
+            std::vector<double> binSeconds(nBins, 0.0);
             #pragma omp parallel num_threads(P.outBAMsortingThreadNactual)
             #pragma omp for schedule (dynamic,1)
             for (int ibin1=0; ibin1<(int)nBins; ibin1++) {
-                uint32 ibin=nBins-1-ibin1;//reverse order to start with the last bin - unmapped reads
+                uint32 ibin=nBins-1-ibin1;
 
                 uint64 binN=0, binS=0;
-                for (int it=0; it<P.runThreadN; it++) {//collect sizes from threads
+                for (int it=0; it<P.runThreadN; it++) {
                     binN += RAchunk[it]->chunkOutBAMcoord->binTotalN[ibin];
                     binS += RAchunk[it]->chunkOutBAMcoord->binTotalBytes[ibin];
                 };
 
-                if (binS==0) continue; //empty bin
+                if (binS==0) continue;
 
                 const auto binStart=std::chrono::steady_clock::now();
-                if (ibin == nBins-1) {//last bin for unmapped reads
+                if (ibin == nBins-1) {
                     BAMbinSortUnmapped(ibin,P.runThreadN,P.outBAMsortTmpDir, P, genome, solo);
                 } else if (P.outBAMsortExternal) {
                     if (binS+binN*24 <= externalShare)
@@ -87,11 +86,11 @@ void bamSortByCoordinate (Parameters &P, ReadAlignChunk **RAchunk, Genome &genom
                             boolWait=false;
                             totalMem+=newMem;
                         };
-                        if (boolWait) sleep(1); // wait only when admission failed
+                        if (boolWait) sleep(1);
                     };
                     BAMbinSortByCoordinate(ibin,binN,binS,P.runThreadN,P.outBAMsortTmpDir, P, genome, solo);
                     #pragma omp critical
-                    totalMem-=newMem;//"release" RAM
+                    totalMem-=newMem;
                 };
                 binSeconds[ibin]=std::chrono::duration<double>(std::chrono::steady_clock::now()-binStart).count();
             };
@@ -106,14 +105,13 @@ void bamSortByCoordinate (Parameters &P, ReadAlignChunk **RAchunk, Genome &genom
                                  << " threads: sum of bin times " << binSum << " s, slowest bin " << slowest << " " << binSeconds[slowest] << " s" << endl;
             };
 
-            //concatenate all BAM files, using bam_cat
             auto bamBinNames=makeUninitArray<char*>(nBins);
             vector <string> bamBinNamesV;
             for (uint32 ibin=0; ibin<nBins; ibin++) {
 
                 bamBinNamesV.push_back(P.outBAMsortTmpDir+"/b"+std::to_string((uint64) ibin));
                 struct stat buffer;
-                if (stat (bamBinNamesV.back().c_str(), &buffer) != 0) {//check if file exists
+                if (stat (bamBinNamesV.back().c_str(), &buffer) != 0) {
                     bamBinNamesV.pop_back();
                 };
             };

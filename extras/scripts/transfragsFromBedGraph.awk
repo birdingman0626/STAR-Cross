@@ -17,7 +17,6 @@ BEGIN {
     } else {
         s+=$4;
         end1=$3; 
-        #print end1,start1,$2
     };
 }
 

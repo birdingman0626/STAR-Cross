@@ -83,8 +83,7 @@ def main():
             scores = graph_scores(candidate)
             for read in ("@short0", "@short1", "@short2"):
                 assert max(int(row[7]) for row in scores if row[0] == read) == 100
-            # Seeds are --genomeSAindexNbases (4) bases long and must fit in the read; seeds read past
-            # its end came from stale buffer bytes and made the coverage diagnostics vary run to run.
+            # Seeds are --genomeSAindexNbases (4) bases long and must fit in the read: past its end lies stale buffer.
             for row in scores:
                 assert float(row[5]) <= (int(row[4]) - 4 + 1) / int(row[4]) + 1e-6, row
             assert graph_scores(run(args.star_exe, kind + "-map-repeat", mapping)) == scores
@@ -108,8 +107,7 @@ def main():
                 assert graph_scores(candidate) == graph_scores(reference)
                 checks.append("SuperTranscriptome index and graph diagnostic scores equal to reference; alignment output NOT qualified")
 
-    # (-)strand transcripts are read from the reverse-complement genome strand. Upstream read it
-    # before it was filled: the sequences were spacer bytes, printed through an out-of-range lookup.
+    # (-)strand transcripts are read from the reverse-complement genome strand, which must be filled by then.
     def read_fasta(path):
         records, name = {}, None
         for line in path.read_text().splitlines():
@@ -140,9 +138,8 @@ def main():
             assert bytes(code[b] for b in seq) in genome_bytes, (kind, name)
         checks.append(kind + " generation includes (-)strand transcript sequences in FASTA and genome")
 
-    # GX/GN without Solo annotate genes with --soloStrand (it was left uninitialized, so genes
-    # flipped run to run), and Aligned.toTranscriptome.out.bam rB blocks are in transcript
-    # coordinates like POS (they were offset by genome chromosome starts indexed by transcript).
+    # GX/GN without Solo annotate genes with --soloStrand; Aligned.toTranscriptome.out.bam rB blocks
+    # are in transcript coordinates like POS.
     def aux_tags(record):
         name_len, n_cigar, seq_len = record[8], struct.unpack("<H", record[12:14])[0], struct.unpack("<i", record[16:20])[0]
         name = record[32:32 + name_len - 1].decode()
@@ -186,7 +183,7 @@ def main():
         transcriptomic = {n: (pos, t["rB"]) for n, pos, t in
                           (aux_tags(r) for r in bam_records(out / "Aligned.toTranscriptome.out.bam"))}
         assert transcriptomic == {"sense": (50, [1, 100, 51, 150]), "antisense": (200, [1, 100, 201, 300]),
-                                  "spliced": (750, [1, 100, 751, 850])}, (strand, transcriptomic)  # junction is contiguous in t1
+                                  "spliced": (750, [1, 100, 751, 850])}, (strand, transcriptomic)
     checks.append("GX/GN without Solo follow --soloStrand; toTranscriptome rB in transcript coordinates")
 
     if args.long_exe:

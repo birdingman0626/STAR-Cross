@@ -2,7 +2,6 @@
 #define STAR_ADAPTIVE_SEED_TYPES_H
 #include "SeedSearchTypes.h"
 
-// Plain host/device interchange types; no coroutine, STL container or owner.
 struct SeedEmission {
     unsigned long long direction, start, fragment;
     SeedMatch match;

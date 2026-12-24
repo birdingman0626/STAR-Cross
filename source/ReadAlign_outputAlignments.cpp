@@ -11,16 +11,15 @@ void ReadAlign::outputAlignments() {
     auto oTick=std::chrono::steady_clock::now();
     auto oLap=[&](AlignPhase k){auto n=std::chrono::steady_clock::now(); alignPhaseSeconds[k]+=std::chrono::duration<double>(n-oTick).count(); oTick=n;};
     
-    if (mapGen.pGe.gType==101) {//temporary
+    if (mapGen.pGe.gType==101) {
         ReadAlign::spliceGraphWriteSAM();
         return;
     };    
 
-    ReadAlign::outFilterBySJout();//sets outFilterBySJoutPass=false if read is held for the 2nd stage of outFilterBySJout
+    ReadAlign::outFilterBySJout();
     
-    if (outFilterBySJoutPass) {//otherwise align is held for the 2nd stage of outFilterBySJout
-        ////////////////////////////////////
-        if (unmapType<0) {//passed mappedFilter. Unmapped reads can have nTr>0
+    if (outFilterBySJoutPass) {
+        if (unmapType<0) {
 
             auto nTr1 = nTr;
             auto trOut1 = trMult[0];
@@ -30,18 +29,18 @@ void ReadAlign::outputAlignments() {
                 trOut1 = alignsGenOut.alMult[0];
             };
 
-            if (nTr1>1) {//multimappers
+            if (nTr1>1) {
                 statsRA.mappedReadsM++;
-                unmapType = -2; //not sure if this used
-            } else if (nTr1==1) {//unique mappers
+                unmapType = -2;
+            } else if (nTr1==1) {
                 statsRA.mappedReadsU++;
                 statsRA.transcriptStats(*trOut1, Lread);
             };
 
-            if (P.pGe.transform.outSAM && (!P.twoPass.yes || P.twoPass.pass2) ) {//transform genome only on 2nd pass
+            if (P.pGe.transform.outSAM && (!P.twoPass.yes || P.twoPass.pass2) ) {
                 ReadAlign::recordSJ(alignsGenOut.alN, alignsGenOut.alMult, chunkOutSJ);
             } else {
-                ReadAlign::recordSJ(nTr, trMult, chunkOutSJ); //this will set mateMapped
+                ReadAlign::recordSJ(nTr, trMult, chunkOutSJ);
             };            
             
             oLap(AlignPhase::otherOutput);
@@ -49,13 +48,12 @@ void ReadAlign::outputAlignments() {
             oLap(AlignPhase::annot);
         };
 
-        //the operations below are both for mapped and unmapped reads
         oLap(AlignPhase::otherOutput);
         soloRead->readBar->getCBandUMI(Read0, Qual0, readLengthOriginal, readNameExtra[0], readFilesIndex, readName);
         oLap(AlignPhase::cbumi);
 
         //transcripts: need to be run after CB/UMI are obtained to output CR/UR tags
-        if ( P.quant.trSAM.yes && unmapType<0) {//Aligned.toTranscriptome output, only for mapped
+        if ( P.quant.trSAM.yes && unmapType<0) {
             if (P.pGe.transform.outQuant) {
                 quantTranscriptome(chunkTr, alignsGenOut.alN,  alignsGenOut.alMult,  alignTrAll);
             } else {
@@ -64,47 +62,45 @@ void ReadAlign::outputAlignments() {
         };        
         
         oLap(AlignPhase::otherOutput);
-        soloRead->record((unmapType<0 ? nTr : 0), trMult, iReadAll, readAnnot); //need to supply nTr=0 for unmapped reads
+        soloRead->record((unmapType<0 ? nTr : 0), trMult, iReadAll, readAnnot);
         oLap(AlignPhase::soloRecord);
 
         if (P.pGe.transform.outSAM) {
             serializeAlignments({alignsGenOut.alN, alignsGenOut.alMult, alignsGenOut.alBest});
         } else {
-            serializeAlignments({nTr, trMult, trBest}); //sets mateMapped before unmapped output
+            serializeAlignments({nTr, trMult, trBest});
         };
     };    
 
-    if (unmapType>=0) {//unmapped reads
-        statsRA.unmappedAll++; //include unmapType==4, i.e. one-mate alignments of PE reads - possibly set during serialization
-        ReadAlign::outReadsUnmapped(); //uses mateMapped set during serialization
+    if (unmapType>=0) {
+        statsRA.unmappedAll++;
+        ReadAlign::outReadsUnmapped();
     };    
 };
 
 
-///////////////////////////////////////////////////////////////////////////////////////////////////
 void ReadAlign::recordSJ(uint64 nTrO, Transcript **trO, OutSJ *cSJ)
-{//junction output for mapped reads (i.e. passed BySJout filtering)
+{
     if (!P.outSJ.yes)
-        return; //no SJ output
+        return;
     
     if ( P.outSJfilter.reads=="All" || nTrO==1 ) {
         uint64 sjReadStartN=cSJ->N;
-        for (uint64 iTr=0; iTr<nTrO; iTr++) {//write all transcripts junctions
+        for (uint64 iTr=0; iTr<nTrO; iTr++) {
             outputTranscriptSJ (*(trO[iTr]), nTrO, cSJ, sjReadStartN);
         };
     };
 };
 
-//////////////////////////////////////////////////////////////////////////////////////////////////////////////
 void ReadAlign::outFilterBySJout()
-{//filtering by SJout
-    outFilterBySJoutPass=true;//only false if the alignment is held for outFilterBySJoutStage. True even if unmapped
+{
+    outFilterBySJoutPass=true;
     
     if (unmapType>0 || P.outFilterBySJoutStage!=1)
-        return; //unmapped, or 2nd stage
+        return;
    
-    for (uint64 iTr=0;iTr<nTr;iTr++) {//check transcript for unannotated junctions
-        for (uint64 iex=0;iex<trMult[iTr]->nExons-1;iex++) {//check all junctions
+    for (uint64 iTr=0;iTr<nTr;iTr++) {
+        for (uint64 iex=0;iex<trMult[iTr]->nExons-1;iex++) {
             if (trMult[iTr]->canonSJ[iex]>=0 && trMult[iTr]->sjAnnot[iex]==0) {
                 outFilterBySJoutPass=false;
                 break;
@@ -114,8 +110,8 @@ void ReadAlign::outFilterBySJout()
             break;
     };
     
-    if (!outFilterBySJoutPass) {//this read is held for further filtering BySJout, record fastq
-        unmapType=-3; //the read is not conisdered mapped
+    if (!outFilterBySJoutPass) {
+        unmapType=-3;
         statsRA.readN--;
         statsRA.readBases -= readLength[0]+readLength[1];
 
@@ -125,7 +121,7 @@ void ReadAlign::outFilterBySJout()
                 chunkOutFilterBySJoutFiles[im]<<" "<< readNameExtra[im];
             chunkOutFilterBySJoutFiles[im] <<"\n";
             chunkOutFilterBySJoutFiles[im] << Read0[im] <<"\n";
-            if (readFileType==2) {//fastq
+            if (readFileType==2) {
                 chunkOutFilterBySJoutFiles[im] << "+\n";
                 chunkOutFilterBySJoutFiles[im] << Qual0[im] <<"\n";
             };
@@ -133,22 +129,20 @@ void ReadAlign::outFilterBySJout()
     };
     
     //SJ output for all reads, including those not passed bySJout filtering. This only needs to be at the 1st stage of BySJout filtering
-    ReadAlign::recordSJ(nTr, trMult, chunkOutSJ1); //this will set mateMapped
+    ReadAlign::recordSJ(nTr, trMult, chunkOutSJ1);
          
 };
 
-////////////////////////////////////////////////////////////////////////////////////////////////
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 void ReadAlign::outReadsUnmapped()
 {
-    if (P.outReadsUnmapped=="Fastx" ) {//output to fasta/q files. Include unmapType==4, i.e. one-mate alignments of PE reads
+    if (P.outReadsUnmapped=="Fastx" ) {
        for (uint64 im=0;im<P.readNends;im++) {
            chunkOutUnmappedReadsStream[im] << readNameMates[im]  <<" "<<im<<":"<< readFilter <<": "<< readNameExtra[im];
-           if (P.readNmates>1) //not readNends: this is alignment
+           if (P.readNmates>1)
                chunkOutUnmappedReadsStream[im] <<" "<< int(mateMapped[0]) <<  int(mateMapped[1]);
            chunkOutUnmappedReadsStream[im] <<"\n";
            chunkOutUnmappedReadsStream[im] << Read0[im] <<"\n";
-            if (readFileType==2) {//fastq
+            if (readFileType==2) {
                 chunkOutUnmappedReadsStream[im] << "+\n";
                 chunkOutUnmappedReadsStream[im] << Qual0[im] <<"\n";
             };
@@ -156,31 +150,28 @@ void ReadAlign::outReadsUnmapped()
     };
 };
 
-//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 void ReadAlign::spliceGraphWriteSAM()
-{//temporary: SAM output for SpliceGraph
+{
     outBAMbytes=0;
     uint64 nTrOutSAM = nTr;
-    if (mapGen.genomeOut.convYes) {//convert to new genome
+    if (mapGen.genomeOut.convYes) {
         nTrOutSAM=0;
-        for (uint32 iTr=0; iTr<nTrOutSAM; iTr++) {//convert output transcripts into new genome
-            *alignsGenOut.alMult[nTrOutSAM] = *trMult[iTr];//copy information before conversion
+        for (uint32 iTr=0; iTr<nTrOutSAM; iTr++) {
+            *alignsGenOut.alMult[nTrOutSAM] = *trMult[iTr];
             if (trMult[iTr]->convertGenomeCigar(*mapGen.genomeOut.g, *alignsGenOut.alMult[nTrOutSAM])) {
                 ++nTrOutSAM;
-                trMult[nTrOutSAM-1] = alignsGenOut.alMult[nTrOutSAM-1]; //point to new transcsript
+                trMult[nTrOutSAM-1] = alignsGenOut.alMult[nTrOutSAM-1];
             };
         };
     };
 
-    for (uint64 iTr=0; iTr<nTrOutSAM; iTr++) {//write all transcripts            
+    for (uint64 iTr=0; iTr<nTrOutSAM; iTr++) {
         outBAMbytes += outputSpliceGraphSAM(*(trMult[iTr]), nTrOutSAM, iTr, outSAMstream);
     };
 };
 
 void ReadAlign::alignedAnnotation()
 {
-    //TODO maybe initialize readAnnot to all empty?
-    //genes
     if ( P.quant.geCount.yes ) {
         if (P.pGe.transform.outQuant) {
             chunkTr->geneCountsAddAlign(alignsGenOut.alN, alignsGenOut.alMult, readAnnot.geneExonOverlap);
@@ -188,19 +179,15 @@ void ReadAlign::alignedAnnotation()
             chunkTr->geneCountsAddAlign(nTr, trMult, readAnnot.geneExonOverlap);
         };        
     };
-    //solo-GeneFull
     if ( P.quant.geneFull.yes ) {
         chunkTr->geneFullAlignOverlap(nTr, trMult, P.pSolo.strand, readAnnot.annotFeatures[SoloFeatureTypes::GeneFull]);
     };   
-    //solo-Gene
     if ( P.quant.gene.yes ) {
         chunkTr->classifyAlign(trMult, nTr, readAnnot);
     };
-    //solo-GeneFull_ExonOverIntron
     if ( P.quant.geneFull_ExonOverIntron.yes ) {
         chunkTr->geneFullAlignOverlap_ExonOverIntron(nTr, trMult, P.pSolo.strand, readAnnot.annotFeatures[SoloFeatureTypes::GeneFull_ExonOverIntron], readAnnot.annotFeatures[SoloFeatureTypes::Gene]);
     };
-    //solo-GeneFull_Ex50pAS
     if ( P.quant.geneFull_Ex50pAS.yes ) {
         chunkTr->alignExonOverlap(nTr, trMult, P.pSolo.strand, readAnnot.annotFeatures[SoloFeatureTypes::GeneFull_Ex50pAS]);
     };    

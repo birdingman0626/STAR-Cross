@@ -182,7 +182,7 @@ def main():
         work.rename(dest)
         if run["exit"] == 0:
             run["signature"] = signature(dest)
-        for path in dest.iterdir():  # keep receipts only
+        for path in dest.iterdir():
             if path.name not in ("Log.out", "Log.final.out", "Log.progress.out"):
                 shutil.rmtree(path) if path.is_dir() else path.unlink()
         result["runs"][label] = run

@@ -5,8 +5,6 @@
 #include "uninitArray.h"
 #include "streamFuns.h"
 using namespace std;
-// Allocation bases are distinct from the mutable views used by the mapper.
-// Large arenas remain uninitialized and retain their existing capacities/layout.
 struct ReadAlign::Storage {
     std::unique_ptr<uint64*[]> splitR;
     std::array<std::unique_ptr<uint64[]>,3> split;
@@ -46,30 +44,26 @@ void ReadAlign::borrowChimericJunctionStream(fstream* stream) {
 ReadAlign::ReadAlign (Parameters& Pin, Genome &genomeIn, Transcriptome *TrIn, int iChunk)
                     : mapGen(genomeIn), genOut(*genomeIn.genomeOut.g), storage(new Storage), P(Pin), chunkTr(TrIn)
 {
-    readNmates=P.readNmates; //not readNends
-    //RNGs
+    readNmates=P.readNmates;
     rngMultOrder.seed((uint64_t)P.runRNGseed*(iChunk+1));
     rngUniformReal0to1=std::uniform_real_distribution<double> (0.0, 1.0);
-    //transcriptome
     if ( P.quant.trSAM.yes ) {
         storage->alignTrAll=makeUninitArray<Transcript>(P.align.transcriptsPerReadNmax);
         alignTrAll=storage->alignTrAll.get();
     };
 
-    if (P.pGe.gType==101) {//SuperTranscriptome
+    if (P.pGe.gType==101) {
         storage->splGraph.reset(new SpliceGraph(*mapGen.superTr, P, this));
         splGraph=storage->splGraph.get();
-    } else {//standard map algorithm:
+    } else {
         winBin[0].resize(P.win.binN, uintWinBinMax);
         winBin[1].resize(P.win.binN, uintWinBinMax);
-        //split
         storage->splitR=makeUninitArray<uint64*>(3);
         splitR=storage->splitR.get();
         for (size_t i=0; i<3; ++i) {
             storage->split[i]=makeUninitArray<uint64>(P.maxNsplit);
             splitR[i]=storage->split[i].get();
         }
-        //alignments
         storage->PC=makeUninitArray<uiPC>(P.seed.perReadNmax); PC=storage->PC.get();
         storage->WC=makeUninitArray<uiWC>(P.align.windowsPerReadNmax); WC=storage->WC.get();
         storage->nWA=makeUninitArray<uint64>(P.align.windowsPerReadNmax); nWA=storage->nWA.get();
@@ -95,7 +89,6 @@ ReadAlign::ReadAlign (Parameters& Pin, Genome &genomeIn, Transcriptome *TrIn, in
         #endif
     };
 
-    //aligns a.k.a. transcripts
     storage->trAll=makeUninitArray<Transcript**>(P.align.windowsPerReadNmax+1); trAll=storage->trAll.get();
     storage->nWinTr=makeUninitArray<uint64>(P.align.windowsPerReadNmax); nWinTr=storage->nWinTr.get();
     storage->trArray=makeUninitArray<Transcript>(P.align.transcriptsPerReadNmax); trArray=storage->trArray.get();
@@ -104,7 +97,7 @@ ReadAlign::ReadAlign (Parameters& Pin, Genome &genomeIn, Transcriptome *TrIn, in
         trArrayPointer[ii]= &(trArray[ii]);
     storage->trInit.reset(new Transcript); trInit=storage->trInit.get();
     
-    if (mapGen.genomeOut.convYes) {//allocate output transcripts
+    if (mapGen.genomeOut.convYes) {
         storage->outputTranscripts=makeUninitArray<Transcript*>(P.alignFilter.multimapMax);
         alignsGenOut.alMult=storage->outputTranscripts.get();
         storage->transformed.resize(P.alignFilter.multimapMax);
@@ -114,7 +107,6 @@ ReadAlign::ReadAlign (Parameters& Pin, Genome &genomeIn, Transcriptome *TrIn, in
         }
     };
     
-    //read
     storage->Read0=makeUninitArray<char*>(P.readNends); Read0=storage->Read0.get();
     storage->Qual0=makeUninitArray<char*>(P.readNends); Qual0=storage->Qual0.get();
     storage->readNameMates=makeUninitArray<char*>(P.readNends); readNameMates=storage->readNameMates.get();
@@ -136,27 +128,22 @@ ReadAlign::ReadAlign (Parameters& Pin, Genome &genomeIn, Transcriptome *TrIn, in
     for (auto &q: qualHist)
         q.fill(0);
     
-    //outBAM
     storage->outBAMoneAlignNbytes=makeUninitArray<uint64>(P.readNmates+2); outBAMoneAlignNbytes=storage->outBAMoneAlignNbytes.get();
     storage->outBAMoneAlign=makeUninitArray<char*>(P.readNmates+2); outBAMoneAlign=storage->outBAMoneAlign.get();
     storage->bam.resize(P.readNmates+2);
-    for (uint64 ii=0; ii<P.readNmates+2; ii++) {//not readNends: this is alignment
+    for (uint64 ii=0; ii<P.readNmates+2; ii++) {
         storage->bam[ii]=makeUninitArray<char>(BAMoutput_oneAlignMaxBytes); outBAMoneAlign[ii]=storage->bam[ii].get();
     };
     resetN();
     
-    //chim
     storage->junction.reset(new fstream); chunkOutChimJunction=storage->junction.get();
     storage->chimDet.reset(new ChimericDetection(P, trAll, nWinTr, Read1, mapGen, chunkOutChimJunction, this));
     chimDet=storage->chimDet.get();
     
-    //solo
     storage->soloRead.reset(new SoloRead (P, iChunk)); soloRead=storage->soloRead.get();
     
-    //clipping
     P.pClip.initializeClipMates(clipMates);
 
-    //debug
     {
     #ifdef DEBUG_OutputLastRead
         ofstrOpenText(lastReadStream, P.outFileTmp+"/lastRead_"+to_string(iChunk), ERROR_OUT, P);
@@ -164,7 +151,7 @@ ReadAlign::ReadAlign (Parameters& Pin, Genome &genomeIn, Transcriptome *TrIn, in
     };
 };
 
-void ReadAlign::resetN () {//reset resets the counters to 0 for a new read
+void ReadAlign::resetN () {
     mapMarker=0;
     nA=0; nP=0; nW=0;
     nTr=0;
@@ -172,7 +159,7 @@ void ReadAlign::resetN () {//reset resets the counters to 0 for a new read
     seedStats={};
     chimOld.N=0;
 
-    for (uint64 ii=0; ii<P.readNmates; ii++) {//not readNends: this is alignment
+    for (uint64 ii=0; ii<P.readNmates; ii++) {
         maxScoreMate[ii]=0;
     };
 };

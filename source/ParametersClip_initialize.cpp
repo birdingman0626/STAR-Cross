@@ -25,12 +25,12 @@ void ParametersClip::initialize(Parameters *pPin)
                           "\nSOLUTION: Use only one sequence in --clip5pAdapterSeq (or '-' instead of 2nd sequence).\n", std::cerr, pPin->inOut->logMain, EXIT_CODE_PARAMETER, *pPin);
         };
 
-        if (in[0].adSeq[0]=="-") {//standard 10X TSO
+        if (in[0].adSeq[0]=="-") {
             in[0].adSeq[0] = "AAGCAGTGGTATCAACGCAGAGTACATGGG";
         };
 
     } else {
-        for (uint32 im=0; im<in[0].adSeq.size(); im++) {//TODO implement standard 5p clipping
+        for (uint32 im=0; im<in[0].adSeq.size(); im++) {
             if (in[0].adSeq[im]!="-") {
                 exitWithError("EXITING because of fatal PARAMETER error: --clip5pAdapterSeq is not supported yet, except for --clipAdapterType CellRanger4.\
                             \nSOLUTION: Do not use --clip5pAdapter* options without --clipAdapterType CellRanger4.\n", std::cerr, pPin->inOut->logMain, EXIT_CODE_PARAMETER, *pPin);
@@ -38,7 +38,7 @@ void ParametersClip::initialize(Parameters *pPin)
         };
     };
    
-    for (int ip=0; ip<2; ip++) {//if no clipping, repeat for all mates
+    for (int ip=0; ip<2; ip++) {
         if (in[ip].adSeq[0]=="-") {
             in[ip].adSeq.resize(pP->readNmates, "-");
             in[ip].adMMp.resize(pP->readNmates, 0);
@@ -53,7 +53,7 @@ void ParametersClip::initialize(Parameters *pPin)
     
     array<string,2> p53={"5","3"};
 
-    for (int ip=0; ip<2; ip++) {//check that readNmates values are provided
+    for (int ip=0; ip<2; ip++) {
         if (in[ip].adSeq.size() != pP->readNmates) {
             exitWithError("EXITING because of fatal PARAMETER error: --clip" +p53[ip]+ "pAdapterSeq has to contain " +to_string(pP->readNmates)+ " values to match the number of mates."
                             "\nSOLUTION: specify " +to_string(pP->readNmates)+ "values in --clip" +p53[ip]+ "pAdapterSeq , for no clipping use -"
@@ -88,17 +88,16 @@ void ParametersClip::initializeClipMates(vector<vector<ClipMate>> &clipMates)
         
         clipMates[im].resize(2);
         
-        for (int ip=0; ip<2; ip++) {//fill in the ip
+        for (int ip=0; ip<2; ip++) {
             clipMates[im][ip].type=ip;
             
             if (adapterType[0]=="CellRanger4") {
                 clipMates[im][ip].type += 10;
             };            
             
-            if (im<pP->readNmates) {//true mates
+            if (im<pP->readNmates) {
                 clipMates[im][ip].initialize(in[ip].N[im], in[ip].adSeq[im], in[ip].NafterAd[im], in[ip].adMMp[im]);
-            } else {//barcode read, no clipping
-                //back() effectively duplicates the values for 2nd mate - if only one value was given in paramerter input
+            } else {
                 clipMates[im][ip].initialize(0, "-", 0, 0); 
             };
         };

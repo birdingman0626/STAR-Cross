@@ -371,7 +371,6 @@ def main():
     for artifact in ("Aligned.sortedByCoord.out.bam", "Aligned.toTranscriptome.out.bam"):
         assert bam_records(sorted_output / artifact)
         if args.ref_exe:
-            # One reference run serves both coordinate and transcriptome writers.
             if artifact == "Aligned.sortedByCoord.out.bam":
                 sorted_before = run("sorted-before", sorted_options, args.ref_exe)
             assert bam_records(sorted_output / artifact) == bam_records(sorted_before / artifact)
@@ -413,8 +412,7 @@ def main():
         assert "ALL DONE!" not in (failed/"Log.out").read_text()
         checks.append("deferred BAM disk-full error blocks scientific completion")
 
-        # Text outputs are buffered streams: the failure surfaces only when they
-        # are flushed or closed, which used to be unchecked.
+        # Text outputs are buffered streams: a failure surfaces only on flush or close.
         text_cases = {
             "SJ.out.tab": ["--outSAMtype", "None"],
             "Aligned.out.sam": ["--outSAMtype", "SAM"],
@@ -468,7 +466,6 @@ def main():
             assert not (failed/"Log.final.out").exists(), label
     checks.append("unopenable output prefix, SAM, unmapped-read, progress and chimeric outputs fail before mapping")
 
-    # FASTA uses a distinct input branch; C++20 removed unsafe char* extraction.
     fasta_reads = root / "reads.fasta"
     fasta_reads.write_text("".join(f">r{i} comment\n{s[:50]}\n{s[50:]}\n"
                                  for i, s in enumerate(fragments)))

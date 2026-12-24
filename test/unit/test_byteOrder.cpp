@@ -44,11 +44,10 @@ TEST_CASE("byteOrder - store/load round-trip (both paths)") {
     const uint64 vals[] = {0ULL, 42ULL, 0x7FFFFFFFFFFFFFFFULL, ~0ULL, 0xA5A5A5A5A5A5A5A5ULL};
     for (uint64 v : vals) {
         char nbuf[8], bbuf[8];
-        storeUintLE(nbuf, v);            // native (LE) or portable (BE), per build
-        storeUintLE_bytewise(bbuf, v);   // always portable
+        storeUintLE(nbuf, v);
+        storeUintLE_bytewise(bbuf, v);
         CHECK(loadUintLE((const char*)nbuf) == v);
         CHECK(loadUintLE_bytewise((const char*)bbuf) == v);
-        // Both encoders must yield identical on-disk bytes (format stability).
         CHECK(std::memcmp(nbuf, bbuf, 8) == 0);
     }
 }

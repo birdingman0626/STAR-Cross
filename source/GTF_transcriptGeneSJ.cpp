@@ -2,7 +2,6 @@
 #include "serviceFuns.cpp"
 #include "streamFuns.h"
 
-//#include <ctime>
 #include <map>
 #include <memory>
 #include "uninitArray.h"
@@ -23,8 +22,7 @@ using namespace std;
 #define GTF_exgeTrID(ii) ((ii)*GTF_exgeLoci_size+4)
 
 uint64 GTF::transcriptGeneSJ(const string &dirOutArg) 
-{//sort exonLoci by transcript ID and exon coordinates
- //fills sjdbLoci from GTF junctions
+{
     
     if (!gtfYes)
         return 0;
@@ -35,7 +33,6 @@ uint64 GTF::transcriptGeneSJ(const string &dirOutArg)
     transcriptGeneSJwriteExonGeneInfo(dirOutArg);
     transcriptGeneSJwriteTranscriptInfo(dirOutArg);
 
-    //make junctions
     const uint64 sjStride=4;
     auto sjStorage=makeUninitArray<uint64>(exonN*sjStride);
     uint64* sjLoci=sjStorage.get();
@@ -59,12 +56,10 @@ uint64 GTF::transcriptGeneSJ(const string &dirOutArg)
     return sjdbLoci.chr.size()-sjdbN1;
 };
 
-//exon-gene data structures: exon start/end/strand/gene/transcript
 void GTF::transcriptGeneSJwriteExonGeneInfo(const string &dirOutArg)
 {
-    //re-sort exons by exons loci
     auto exgeStorage=makeUninitArray<uint64>(exonN*GTF_exgeLoci_size);
-    uint64* exgeLoci=exgeStorage.get(); //this also contains transcripts start and end
+    uint64* exgeLoci=exgeStorage.get();
 
     for (uint64 iex=0; iex<exonN; iex++) {
         exgeLoci[GTF_exgeExStart(iex)]=exonLoci[iex][exS];
@@ -80,30 +75,28 @@ void GTF::transcriptGeneSJwriteExonGeneInfo(const string &dirOutArg)
     exgeOut<<exonN<<"\n";
     for (uint64 iex=0; iex<exonN; iex++) {
          exgeOut<<exgeLoci[GTF_exgeExStart(iex)] <<"\t"<<  exgeLoci[GTF_exgeExEnd(iex)] <<"\t"<< exgeLoci[GTF_exgeExStrand(iex)] \
-          <<"\t"<< exgeLoci[GTF_exgeGeID(iex)] <<"\t"<< exgeLoci[GTF_exgeTrID(iex)] <<"\n"; //the last value, transript-number, is worng here since tranascripts are re-sorted later
+          <<"\t"<< exgeLoci[GTF_exgeGeID(iex)] <<"\t"<< exgeLoci[GTF_exgeTrID(iex)] <<"\n";
     };
     ofstrClose(exgeOut, dirOutArg+"/exonGeTrInfo.tab", ERROR_OUT, P);
 
     ofstream geOut = ofstrOpenOwned(dirOutArg+"/geneInfo.tab",ERROR_OUT,P);
     geOut << geneID.size() << "\n";
-    for (uint64 ig=0; ig<geneID.size(); ig++) {//just geneID for now
+    for (uint64 ig=0; ig<geneID.size(); ig++) {
         geOut << geneID[ig] <<"\t"<< geneAttr[ig][0] <<"\t"<< geneAttr[ig][1] <<"\n";
     };
     ofstrClose(geOut, dirOutArg+"/geneInfo.tab", ERROR_OUT, P);
 
 };
 
-//exon-transcript data structures
 void GTF::transcriptGeneSJwriteTranscriptInfo(const string &dirOutArg)
 {
-    //re-sort transcripts by transcript start/end
     auto extrStorage=makeUninitArray<uint64>(exonN*GTF_extrLoci_size);
-    uint64* extrLoci=extrStorage.get(); //this also contains transcripts start and end
+    uint64* extrLoci=extrStorage.get();
 
     uint64 trex1=0;
     for (uint64 iex=0; iex<=exonN; iex++) {
         if (iex==exonN || exonLoci[iex][exT] != exonLoci[trex1][exT]) {
-            for (uint64 iex1=trex1; iex1<iex; iex1++) {//go back and fill the trend
+            for (uint64 iex1=trex1; iex1<iex; iex1++) {
                 extrLoci[GTF_extrTrEnd(iex1)]=exonLoci[iex-1][exE];
             };
             if (iex==exonN) break;
@@ -129,8 +122,7 @@ void GTF::transcriptGeneSJwriteTranscriptInfo(const string &dirOutArg)
     uint64 trend=extrLoci[GTF_extrTrEnd(0)];
     uint64 exlen=0;
     for (uint64 iex=0;iex<=exonN; iex++) {
-        if (iex==exonN || extrLoci[GTF_extrTrID(iex)] != trid) {//start of the new transcript
-            //write out previous transcript
+        if (iex==exonN || extrLoci[GTF_extrTrID(iex)] != trid) {
             trOut << transcriptID.at(trid) <<"\t"<< extrLoci[GTF_extrTrStart(iex-1)]<<"\t"<< extrLoci[GTF_extrTrEnd(iex-1)] \
                    <<"\t"<< trend << "\t"<< (uint64) transcriptStrand[trid]  <<"\t"<< iex-trex <<"\t"<<trex<<"\t"<<extrLoci[GTF_extrGeID(iex-1)]<<"\n";
             if (iex==exonN) break;
@@ -147,7 +139,6 @@ void GTF::transcriptGeneSJwriteTranscriptInfo(const string &dirOutArg)
     ofstrClose(exOut, dirOutArg+"/exonInfo.tab", ERROR_OUT, P);
 };
 
-//junctions between consecutive exons of each transcript (exonLoci sorted by transcript); returns their number
 uint64 GTF::transcriptGeneSJjunctions(uint64 *sjLoci)
 {
     const uint64 sjStride=4;
@@ -156,8 +147,8 @@ uint64 GTF::transcriptGeneSJjunctions(uint64 *sjLoci)
     for (uint64 iex=1; iex<exonN; iex++) {
         if (trIDn==exonLoci[iex][exT]) {
                 uint64 chr1=genome.chrBin[exonLoci[iex][exS] >> genome.pGe.gChrBinNbits];
-            if ( exonLoci[iex][exS]<=exonLoci[iex-1][exE]+1 ) {//touching - nothing to do
-            } else if ( exonLoci[iex][exS]<=exonLoci[iex-1][exE] ) {//overlapping
+            if ( exonLoci[iex][exS]<=exonLoci[iex-1][exE]+1) {
+            } else if ( exonLoci[iex][exS]<=exonLoci[iex-1][exE] ) {
                 P.inOut->logMain << "WARNING: while processing pGe.sjdbGTFfile=" << genome.pGe.sjdbGTFfile <<": overlapping exons:\n";
                 P.inOut->logMain << genome.chrName[chr1] <<"\t"<< exonLoci[iex-1][exS]+1-genome.chrStart[chr1] << "\t"<< exonLoci[iex-1][exE]+1-genome.chrStart[chr1]  <<"\n";
                 P.inOut->logMain << genome.chrName[chr1] <<"\t"<< exonLoci[iex][exS]  +1-genome.chrStart[chr1] << "\t"<< exonLoci[iex][exE]  +1-genome.chrStart[chr1]  <<"\n";
@@ -165,7 +156,7 @@ uint64 GTF::transcriptGeneSJjunctions(uint64 *sjLoci)
                 sjLoci[sjN*sjStride]=exonLoci[iex-1][exE]+1;
                 sjLoci[sjN*sjStride+1]=exonLoci[iex][exS]-1;
                 sjLoci[sjN*sjStride+2]=(uint64) transcriptStrand[trIDn];
-                sjLoci[sjN*sjStride+3]=exonLoci[iex][exG]+1;//genes are numbered from 1
+                sjLoci[sjN*sjStride+3]=exonLoci[iex][exG]+1;
                 sjN++;
             };
         } else {
@@ -175,13 +166,12 @@ uint64 GTF::transcriptGeneSJjunctions(uint64 *sjLoci)
     return sjN;
 };
 
-//collapse junctions with the same start/end/strand into sjdbLoci, collecting their genes
 void GTF::transcriptGeneSJcollapse(const uint64 *sjLoci, uint64 sjN)
 {
     const uint64 sjStride=4;
     char strandChar[3]={'.','+','-'};
     uint64 sjdbN1=sjdbLoci.chr.size();
-    sjdbLoci.gene.resize(sjdbN1); //need to resize in case sjdbLoci was loaded from files without gene attribute. TODO make sure gene is always present
+    sjdbLoci.gene.resize(sjdbN1);
     for (uint64 ii=0;ii<sjN;ii++) {
         if ( ii==0 || (sjLoci[ii*sjStride]!=sjLoci[(ii-1)*sjStride])
                    || (sjLoci[ii*sjStride+1]!=sjLoci[(ii-1)*sjStride+1])
@@ -204,7 +194,7 @@ void GTF::transcriptGeneSJwriteList(const string &dirOutArg, uint64 sjdbN1)
     for (uint64 ii=sjdbN1;ii<sjdbLoci.chr.size(); ii++) {
         sjdbList << sjdbLoci.chr.at(ii)<<"\t"<< sjdbLoci.start.at(ii) << "\t"<< sjdbLoci.end.at(ii)  <<"\t"<< sjdbLoci.str.at(ii);
 
-        auto gg=sjdbLoci.gene[ii].cbegin();//iterator for genes
+        auto gg=sjdbLoci.gene[ii].cbegin();
         sjdbList <<"\t"<< *gg;
         ++gg;
         for (; gg!=sjdbLoci.gene[ii].cend(); gg++)

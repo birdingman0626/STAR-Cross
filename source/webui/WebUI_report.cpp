@@ -1,6 +1,6 @@
 #include "WebUI.h"
 #include "WebUI_internal.h"
-#include "../IncludeDefine.h" // EXIT_CODE_*
+#include "../IncludeDefine.h"
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
@@ -16,8 +16,6 @@
 #  include <sys/stat.h>
 #endif
 using namespace std;
-// Recursively list files under dir with matching extensions (relative paths from dir),
-// up to maxEntries. Used for Solo.out artifact discovery.
 void listDirRecursive(const std::string& base, const std::string& rel,
                       const std::vector<std::string>& exts,
                       std::vector<std::string>& out, int& count, int maxEntries) {
@@ -66,7 +64,6 @@ void listDirRecursive(const std::string& base, const std::string& rel,
 #endif
 }
 
-// Get file size in bytes, or -1 if not found.
 int64_t fileSize(const std::string& p) {
 #ifdef _WIN32
     WIN32_FIND_DATAA fd;
@@ -83,7 +80,6 @@ int64_t fileSize(const std::string& p) {
 #endif
 }
 
-// Infer artifact type from filename.
 std::string artifactType(const std::string& name) {
     auto ends = [&](const char* suf) {
         size_t sl = strlen(suf);
@@ -101,7 +97,6 @@ std::string artifactType(const std::string& name) {
     return "other";
 }
 
-// Returns files in dir whose names end with any of the given extensions.
 std::vector<std::string> listByExt(const std::string& dir,
                                    const std::vector<std::string>& exts) {
     std::vector<std::string> out;
@@ -158,12 +153,9 @@ std::string fatalMessage(const std::string& outputPrefix, const char* consoleLog
     const char* files[] = {"Log.out", consoleLog};
     for (const char* file : files) {
         std::string text = readFileTail(outputPrefix + file, 65536);
-        text.erase(std::remove(text.begin(), text.end(), '\r'), text.end()); // Windows logs use CRLF
+        text.erase(std::remove(text.begin(), text.end(), '\r'), text.end());
         const size_t end = text.rfind(marker);
         if (end == std::string::npos) continue;
-        // exitWithError writes "\n<message>\n<time> ...... FATAL ERROR, exiting", and messages
-        // usually end in '\n' themselves: drop the timestamp line and the line breaks above
-        // it, then take the message block back to the blank line that precedes it.
         size_t stop = text.rfind('\n', end);
         if (stop == std::string::npos) continue;
         while (stop > 0 && (text[stop-1] == '\n' || text[stop-1] == '\r')) --stop;
@@ -179,7 +171,6 @@ std::string fatalMessage(const std::string& outputPrefix, const char* consoleLog
     return "";
 }
 
-// Generate an HTML report for a finished job (succeeded or failed) and set job.reportPath.
 void writeReport(Job& job) {
     std::string logFinal = readFileTail(job.outputPrefix + "Log.final.out");
     std::string logOut   = readFileTail(job.outputPrefix + "Log.out", 4096);
@@ -208,7 +199,7 @@ void writeReport(Job& job) {
         s.erase(e == std::string::npos ? 0 : e + 1);
         return s;
     };
-    auto when = [&](std::string s) { // ISO 8601 "2026-11-05T14:02:58" -> "2026-11-05 14:02:58"
+    auto when = [&](std::string s) {
         if (s.size() > 10 && s[10] == 'T') s[10] = ' ';
         return esc(s);
     };
@@ -279,7 +270,6 @@ void writeReport(Job& job) {
          "</dl></div></section>"
          "<section class='card'><h2>Command</h2><div class='body'><pre class='code'>" << esc(job.cmdLine) << "</pre></div></section>";
 
-    // STARsolo summary table: parse Solo.out/Gene/Summary.csv if present
     std::string summaryPath = job.outputPrefix + "Solo.out/Gene/Summary.csv";
     std::ifstream sumF(summaryPath);
     if (sumF) {
@@ -296,7 +286,6 @@ void writeReport(Job& job) {
         f << "</tbody></table></section>";
     }
 
-    // Log.final.out: "key |\tvalue" lines, with "SECTION:" lines as group headers
     if (!logFinal.empty()) {
         f << "<section class='card'><h2>Mapping statistics</h2><table><tbody>";
         std::istringstream in(logFinal);

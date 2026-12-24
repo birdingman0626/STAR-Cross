@@ -54,11 +54,11 @@ void usage(int usageType)
     cout << "<https://github.com/alexdobin/STAR/blob/master/doc/STARmanual.pdf>\n";
 
     if (usageType == 0)
-    { // brief
+    {
         cout << "\nTo list all parameters, run STAR --help\n";
     }
     else if (usageType == 1)
-    { // full
+    {
         cout.write(reinterpret_cast<char *>(parametersDefault),
                    parametersDefault_len);
     };
@@ -68,25 +68,24 @@ void usage(int usageType)
 namespace {
 
 void logTiming(Parameters &P, const char *label)
-{//wall-clock checkpoint in Log.out
+{
     P.inOut->logMain<<"TIMING "<<label<<" t="<<std::fixed<<std::setprecision(3)<<std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count()<<std::defaultfloat<<"\n";
 };
 
 void runNonMappingModes(Parameters &P)
-{//genomeGenerate, liftOver and webui run here and exit; alignReads and soloCellFiltering return
+{
     if (P.runMode == "alignReads" || P.runMode == "soloCellFiltering")
     {
-        // continue
     }
     else if (P.runMode == "genomeGenerate")
     {
-        { // normal genome generation
+        {
             Genome genomeMain(P, P.pGe);
             genomeMain.genomeGenerate();
         };
 
         if (P.pGe.transform.type > 0)
-        { // generate original genome, in addition to the transfomed generated above
+        {
             P.pGe.transform.type = 0;
             P.pGe.transform.typeString = "None";
             P.pGe.transform.vcfFile = "-";
@@ -135,17 +134,17 @@ void allocateThreadArray(Parameters &P)
 };
 
 void mapFilterBySJoutStage2(Parameters &P, vector<ReadAlignChunk*> &RAchunk)
-{//--outFilterType BySJout: collapse stage-1 junctions, then re-map against them
+{
     P.inOut->logMain << "Completed stage 1 mapping of outFilterBySJout mapping\n"
                      << flush;
-    outputSJ(RAchunk.data(), P); // collapse novel junctions
+    outputSJ(RAchunk.data(), P);
     P.readFilesIndex = -1;
 
     P.outFilterBySJoutStage = 2;
     if (P.outBAMcoord)
     {
         for (int it = 0; it < P.runThreadN; it++)
-        { // prepare the unmapped bin
+        {
             RAchunk[it]->chunkOutBAMcoord->coordUnmappedPrepareBySJout();
         };
     };
@@ -155,7 +154,7 @@ void mapFilterBySJoutStage2(Parameters &P, vector<ReadAlignChunk*> &RAchunk)
 
 template <class Writer>
 void closeBgzfOutput(Parameters &P, BGZF *&file, Writer &writer, const char *error)
-{//drain the async writer, flush and close; failure is fatal
+{
     if (file == NULL)
         return;
     if (writer) writer->finish();
@@ -167,7 +166,7 @@ void closeBgzfOutput(Parameters &P, BGZF *&file, Writer &writer, const char *err
 };
 
 void writeSignalAndCram(Parameters &P)
-{//wiggle from the sorted BAM, then CRAM transcoding
+{
     if (P.outWigFlags.yes)
     {
         *(P.inOut->logStdOut) << timeMonthDayTime() << " ..... started wiggle output\n"
@@ -197,7 +196,7 @@ void writeSignalAndCram(Parameters &P)
 };
 
 void closeMappingOutputs(Parameters &P)
-{//close the run's mapping outputs and Log.progress.out; a failed write is fatal.
+{
  //Streams that were never opened are skipped; ~InOutStreams closes what is left on error paths.
     InOutStreams &io=*P.inOut;
     const string &prefix=P.outFileNamePrefix;
@@ -213,13 +212,13 @@ void closeMappingOutputs(Parameters &P)
 };
 
 void reportFinalStats(Parameters &P)
-{//chimeric junction footer, Log.progress.out, Log.final.out
+{
     g_statsAll.writeLines(P.inOut->outChimJunction, P.pCh.outJunctionFormat, "#", STAR_VERSION + string("   ") + P.commandLine);
 
     g_statsAll.progressReport(P.inOut->logProgress);
     P.inOut->logProgress << "ALL DONE!\n"
                          << flush;
-    closeMappingOutputs(P); //a failed output write stops here, before Log.final.out exists
+    closeMappingOutputs(P);
     ofstrOpenText(P.inOut->logFinal, P.outFileNamePrefix + "Log.final.out", ERROR_OUT, P);
     g_statsAll.reportFinal(P.inOut->logFinal);
     ofstrClose(P.inOut->logFinal, P.outFileNamePrefix + "Log.final.out", ERROR_OUT, P);
@@ -250,11 +249,11 @@ void logRunStart(Parameters &P)
 };
 
 void loadGenome(Parameters &P, Genome &genomeMain)
-{//load the genome and initialize variation for the mapping and output genomes
+{
     genomeMain.genomeLoad();
 
     if (P.pGe.transform.outYes) {
-        genomeMain.initializeVariation(false);//no variation for mapGen, only for genOut
+        genomeMain.initializeVariation(false);
         genomeMain.genomeOut.g->initializeVariation(P.var.yes);
     } else {
         genomeMain.initializeVariation(P.var.yes);
@@ -262,7 +261,7 @@ void loadGenome(Parameters &P, Genome &genomeMain)
 };
 
 void buildChunks(Parameters &P, Genome &genomeMain, Transcriptome *transcriptomeMain, vector<ReadAlignChunk*> &RAchunk, vector<std::unique_ptr<ReadAlignChunk>> &chunkOwners)
-{//one alignment chunk per thread; chunkOwners owns them, RAchunk borrows
+{
     for (int ii = 0; ii < P.runThreadN; ii++)
     {
         chunkOwners[ii].reset(new ReadAlignChunk(P, genomeMain, transcriptomeMain, ii));
@@ -291,29 +290,28 @@ void logMappingFinished(Parameters &P)
 };
 
 void mergeChunkOutputs(Parameters &P, vector<ReadAlignChunk*> &RAchunk)
-{//gene counts and PairedKeepInputOrder SAM from all chunks
+{
     if (P.quant.geCount.yes)
-    { // output gene quantifications
+    {
         for (int ichunk = 1; ichunk < P.runThreadN; ichunk++)
-        { // sum counts from all chunks into 0th chunk
+        {
             RAchunk[0]->chunkTr->quants->addQuants(*(RAchunk[ichunk]->chunkTr->quants));
         };
         RAchunk[0]->chunkTr->quantsOutput();
     };
 
     if (P.runThreadN > 1 && P.outSAMorder == "PairedKeepInputOrder")
-    { // concatenate Aligned.* files
+    {
         RAchunk[0]->chunkFilesCat(P.inOut->outSAM, P.outFileTmp + "/Aligned.out.sam.chunk", g_threadChunks.chunkOutN);
     };
 };
 
-} // namespace
+}
 
 int main(int argInN, char *argIn[])
 try
 {
-    FatalErrorScope fatalErrors(FatalErrorAction::exitProcess); // no other thread maps reads here
-    // If no argument is given, or the first argument is either '-h' or '--help', run usage()
+    FatalErrorScope fatalErrors(FatalErrorAction::exitProcess);
     if (argInN == 1)
     {
         usage(0);
@@ -325,7 +323,7 @@ try
 
     time(&g_statsAll.timeStart);
 
-    Parameters P; // all parameters
+    Parameters P;
     std::unique_ptr<InOutStreams> streamsOwner(P.inOut);
     P.inputParameters(argInN, argIn);
 
@@ -333,11 +331,9 @@ try
 
     runNonMappingModes(P);
 
-    // transcripome placeholder
     Transcriptome inactiveTranscriptome(P, false);
     Transcriptome *transcriptomeMain = &inactiveTranscriptome;
 
-    // Successful standalone filtering returns normally and releases resources.
     Solo soloCellFilter(P, *transcriptomeMain);
     if (P.runMode == "soloCellFiltering") {
         soloCellFilter.releaseStorage();
@@ -346,14 +342,13 @@ try
     }
     std::unique_ptr<Transcriptome> transcriptomeStorage;
 
-    // genome
     Genome genomeMain(P, P.pGe);
     loadGenome(P, genomeMain);
 
     SjdbClass sjdbLoci;
 
     if (P.sjdbInsert.pass1) {
-        Genome genomeMain1(genomeMain, Genome::Snapshot::Borrowed); // insertion-time view; source owns storage
+        Genome genomeMain1(genomeMain, Genome::Snapshot::Borrowed);
         sjdbInsertJunctions(P, genomeMain, genomeMain1, sjdbLoci);
     };
 
@@ -361,17 +356,15 @@ try
 
     g_statsAll.progressReportHeader(P.inOut->logProgress);
 
-    // 2-pass 1st pass
     twoPassRunPass1(P, genomeMain, transcriptomeMain, sjdbLoci);
 
     if (P.quant.yes)
-    { // load transcriptome
+    {
         transcriptomeStorage.reset(new Transcriptome(P));
         transcriptomeMain = transcriptomeStorage.get();
     };
 
     logTiming(P, "map_begin");
-    // SAM headers
     samHeaders(P, *genomeMain.genomeOut.g, *transcriptomeMain);
 
     // initialize chimeric parameters here - note that chimeric parameters require samHeader
@@ -380,7 +373,6 @@ try
     // initialize Stats; after the chimeric outputs are open, so an unopenable one fails before "started mapping"
     startMappingStats(P);
 
-    // prepare chunks and spawn mapping threads
     vector<ReadAlignChunk*> RAchunk(P.runThreadN);
     vector<std::unique_ptr<ReadAlignChunk>> chunkOwners(P.runThreadN);
     buildChunks(P, genomeMain, transcriptomeMain, RAchunk, chunkOwners);
@@ -400,20 +392,17 @@ try
     closeBgzfOutput(P, P.inOut->outQuantBAMfile, P.inOut->quantWriter, "EXITING because of fatal transcriptome BAM close error");
 
     if (P.outBAMcoord && P.limit.BAMsortRAM == 0)
-    { // make it equal ot the genome size
+    {
         P.limit.BAMsortRAM = genomeMain.nGenome + genomeMain.SA.lengthByte + genomeMain.SAi.lengthByte;
     };
 
     logMappingFinished(P);
 
-    // no need for genome anymore, free the memory
     genomeMain.freeMemory();
 
-    // collapse splice junctions from different threads/chunks, and output them
     if (P.runRestart.type != 1 && P.outSJ.yes)
         outputSJ(RAchunk.data(), P);
 
-    // solo counts
     Solo soloMain(RAchunk.data(), P, RAchunk[0]->chunkTr ? *RAchunk[0]->chunkTr : inactiveTranscriptome);
     soloMain.processAndOutput();
 
@@ -428,17 +417,17 @@ try
     // All mapping, Solo and sorting consumers have finished. Release writers
     // before deleting their temporary files (especially important on Windows).
     releaseChunkOutputs(RAchunk);
-    soloMain.releaseStorage(); // aggregate borrowers finish before chunks/temp files
-    chunkOwners.clear(); // workers joined; Solo/BAM consumers completed; streams still alive
+    soloMain.releaseStorage();
+    chunkOwners.clear();
     std::fill(RAchunk.begin(), RAchunk.end(), nullptr);
 
     if (P.outTmpKeep == "None")
     {
         sysRemoveDir(P.outFileTmp);
     };
-    genomeMain.releaseSharedMemory(); // release while the borrowed log stream is still alive
+    genomeMain.releaseSharedMemory();
 
-    streamsOwner.reset(); // to close files
+    streamsOwner.reset();
 
     return 0;
 } catch (const StarFatalError& error) {

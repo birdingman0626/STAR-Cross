@@ -8,7 +8,6 @@
 // BAM stores the reference count, reference lengths and 0-based positions as int32.
 constexpr unsigned long long BAM_MAX_REFERENCE_LENGTH = INT32_MAX;
 
-// Index of the first reference too long for BAM, or lengths.size() if all fit.
 inline std::size_t firstOversizedBAMreference(const std::vector<unsigned long long> &lengths) {
     for (std::size_t ii=0; ii<lengths.size(); ii++) {
         if (lengths[ii] > BAM_MAX_REFERENCE_LENGTH)
@@ -17,7 +16,6 @@ inline std::size_t firstOversizedBAMreference(const std::vector<unsigned long lo
     return lengths.size();
 };
 
-// A packed BAM CIGAR operation is len<<4|op with a 28-bit length.
 constexpr unsigned int BAM_CIGAR_MAX_OP_LENGTH = (1u<<28) - 1;
 
 // Appends operation 'op' of length 'len' to packed[n...], splitting a length

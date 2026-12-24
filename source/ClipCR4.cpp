@@ -25,7 +25,7 @@ static inline int16_t baseCode(char c)
         case 'C': return 1;
         case 'G': return 2;
         case 'T': return 3;
-        default:  return 4; // N and any unknown base
+        default:  return 4;
     };
 };
 
@@ -34,7 +34,7 @@ void ClipCR4::fillOneSeq(uint32 idb, char *seq, uint32 seqL)
     if (idb >= static_cast<uint32>(dbN) || (seq == nullptr && seqL != 0))
         throw std::invalid_argument("Invalid clipping database sequence");
     uint32 minLen = min(seqL, readLen);
-    for (uint32 ib = 0; ib < readLen; ib++) // pad short sequences with N
+    for (uint32 ib = 0; ib < readLen; ib++)
         dbCode[static_cast<size_t>(ib) * dbN + idb] = ib < minLen ? baseCode(seq[ib]) : 4;
 };
 
@@ -54,12 +54,10 @@ void ClipCR4::describe(ClipBatch &batch) const
     batch.gapExt = gapExt;
 };
 
-// Semi-global ("overlap") affine alignment of the query against each database
-// sequence: leading and trailing gaps are free in both sequences. The result
-// is the best score on the last query row (first target position wins ties),
-// replaced by the best score in the last target column only when that is
-// strictly larger. This is the endpoint rule of Parasail's sg scan and Opal's
-// overlap mode, which earlier versions used.
+// Semi-global ("overlap") affine alignment: leading and trailing gaps are free in both
+// sequences. The best score on the last query row wins (first target position on ties),
+// unless the best score in the last target column is strictly larger. This is the endpoint
+// rule of Parasail's sg scan and Opal's overlap mode.
 //
 // The database sequences have the same length, so each DP cell is computed for
 // all of them at once: the innermost loops run over a fixed number of
@@ -71,7 +69,7 @@ static void overlapAllLanes(const int16_t *dbCode, uint32 readLen, const uint8 *
                             std::vector<T> &rowH, std::vector<T> &rowE, ClipAlignResult *res)
 {
     constexpr int K = ClipCR4::kLanes;
-    rowH.assign((static_cast<size_t>(queryLen) + 1) * K, 0); // column -1: free leading target gap
+    rowH.assign((static_cast<size_t>(queryLen) + 1) * K, 0);
     rowE.assign((static_cast<size_t>(queryLen) + 1) * K, negInf);
     alignas(64) T diag[K], gapF[K], best[K];
     int32_t bestEnd[K];
@@ -84,13 +82,13 @@ static void overlapAllLanes(const int16_t *dbCode, uint32 readLen, const uint8 *
     for (uint32 col = 0; col < readLen; col++) {
         const int16_t *__restrict target = dbCode + static_cast<size_t>(col) * K;
         for (int s = 0; s < K; s++) {
-            diag[s] = 0; // row 0 is free: the query may start anywhere
+            diag[s] = 0;
             gapF[s] = negInf;
         };
         for (uint32 row = 1; row <= queryLen; row++) {
             const T q = static_cast<T>(std::min<uint8>(query[row - 1], 4));
-            const T qMatch = static_cast<T>(q == 4 ? 0 : match); // N-vs-N is neutral
-            const T *__restrict above = rowH.data() + static_cast<size_t>(row - 1) * K; // this column, row above
+            const T qMatch = static_cast<T>(q == 4 ? 0 : match);
+            const T *__restrict above = rowH.data() + static_cast<size_t>(row - 1) * K;
             T *__restrict h = rowH.data() + static_cast<size_t>(row) * K;
             T *__restrict e = rowE.data() + static_cast<size_t>(row) * K;
             for (int s = 0; s < K; s++) {
@@ -114,7 +112,6 @@ static void overlapAllLanes(const int16_t *dbCode, uint32 readLen, const uint8 *
         };
     };
 
-    // rowH now holds the last target column
     for (int s = 0; s < K; s++) {
         T lastColumn = negInf;
         for (uint32 row = 1; row <= queryLen; row++)
@@ -148,28 +145,27 @@ void ClipCR4::align(uint8 *query, uint32 queryLen, int dbN1)
 };
 
 uint32 ClipCR4::polyTail3p(char *seq, uint32 seqLen)
-{// clip polyA tail
-    // hardcoded for CR4 trimming
+{
     if (seqLen < 20)
-        return 0; // do not trim reads that are too short
+        return 0;
 
     uint32_t ib1 = seqLen - 1;
     int32_t score = 0, score1 = 0;
     for (uint32_t ib = 1; ib <= seqLen; ib++) {
-        if (seq[seqLen - ib] == 0) { // A-tail
-            score += 1; // +1 for matches
-            if (score * 10 >= (int)ib * 7) { // score>=0.7*clipL
+        if (seq[seqLen - ib] == 0) {
+            score += 1;
+            if (score * 10 >= (int)ib * 7) {
                 ib1 = ib;
                 score1 = score;
             };
         } else {
-            score -= 2; // -2 for mismatches
+            score -= 2;
             if (ib - score > 27)
-                break; // score drop is too big
+                break;
         };
     };
     if (score1 < 20)
-        ib1 = 0; // score is too small
+        ib1 = 0;
 
     return ib1;
 };

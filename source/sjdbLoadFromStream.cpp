@@ -12,7 +12,7 @@ void sjdbLoadFromStream(ifstream &sjdbStreamIn, SjdbClass &sjdbLoci) {
             sjdbLoci.chr.push_back(chr1);
             sjdbLoci.start.push_back(u1);
             sjdbLoci.end.push_back(u2);
-            switch (str1) {//convert numbers to symbols
+            switch (str1) {
                 case '1':
                 case '+':
                     str1='+';

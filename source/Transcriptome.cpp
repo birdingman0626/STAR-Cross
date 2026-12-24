@@ -11,9 +11,9 @@ Transcriptome::Transcriptome (Parameters &Pin, bool load) : P(Pin){
         return;
     metadataStorage = std::make_shared<MetadataStorage>();
 
-    if (!P.pGe.transform.outQuant) {//standard
-        trInfoDir = P.pGe.sjdbGTFfile=="-" ? P.pGe.gDir : P.sjdbInsert.outDir; //if GTF file is given at the mapping stage, it's always used for transcript info
-    } else {//transformed genome
+    if (!P.pGe.transform.outQuant) {
+        trInfoDir = P.pGe.sjdbGTFfile=="-" ? P.pGe.gDir : P.sjdbInsert.outDir;
+    } else {
         trInfoDir = P.pGeOut.gDir;
     };
 
@@ -31,8 +31,7 @@ Transcriptome::Transcriptome (Parameters &Pin, bool load) : P(Pin){
     };
     geStream.close();
 
-    if ( P.quant.trSAM.yes || P.quant.gene.yes || P.quant.geneFull_Ex50pAS.yes ) {//load exon-transcript structures
-        //load tr and ex info
+    if ( P.quant.trSAM.yes || P.quant.gene.yes || P.quant.geneFull_Ex50pAS.yes) {
         ifstream trinfo = ifstrOpenOwned(trInfoDir+"/transcriptInfo.tab", ERROR_OUT, "SOLUTION: utilize --sjdbGTFfile /path/to/annotantions.gtf option at the genome generation step or mapping step",P);
         trinfo >> nTr;
         metadataStorage->trS=makeUninitArray<uint64>(nTr); trS=metadataStorage->trS.get();
@@ -66,17 +65,16 @@ Transcriptome::Transcriptome (Parameters &Pin, bool load) : P(Pin){
         metadataStorage->exSE=makeUninitArray<uint32>(2*nEx); exSE=metadataStorage->exSE.get();
         metadataStorage->exLenCum=makeUninitArray<uint32>(nEx); exLenCum=metadataStorage->exLenCum.get();
         for (uint32 iex=0; iex<nEx; iex++) {
-            exinfo >> exSE[2*iex] >> exSE[2*iex+1] >> exLenCum[iex]; //reading all elements one after another
+            exinfo >> exSE[2*iex] >> exSE[2*iex+1] >> exLenCum[iex];
         };
         for (uint32 ii=0;ii<nTr;ii++) {
-            uint32 iex1=trExI[ii]+trExN[ii]-1; //last exon of the transcript
+            uint32 iex1=trExI[ii]+trExN[ii]-1;
             trLen[ii]=exLenCum[iex1]+exSE[2*iex1+1]-exSE[2*iex1]+1;
         };
         
         P.inOut->logMain << "Loaded exon database, nEx="<<nEx<<endl;
         exinfo.close();
     };
-    //load exon-gene structures
     if ( P.quant.geCount.yes ) {
         ifstream exinfo = ifstrOpenOwned(trInfoDir+"/exonGeTrInfo.tab", ERROR_OUT, "SOLUTION: utilize --sjdbGTFfile /path/to/annotantions.gtf option at the genome generation step or mapping step", P);
         exinfo >> exG.nEx;
@@ -92,7 +90,6 @@ Transcriptome::Transcriptome (Parameters &Pin, bool load) : P(Pin){
             exG.str[ii] = (uint8) str1;
         };
         exinfo.close();
-        //calculate eMax
         exG.eMax[0]=exG.e[0];
         for (uint64 iex=1;iex<exG.nEx;iex++) {
             exG.eMax[iex]=max(exG.eMax[iex-1],exG.e[iex]);
@@ -110,7 +107,7 @@ Transcriptome::Transcriptome (Parameters &Pin, bool load) : P(Pin){
         metadataStorage->geneStrand=makeUninitArray<uint8>(nGe); geneFull.str=metadataStorage->geneStrand.get();
 
         for (uint64 ig=0;ig<nGe;ig++) {
-            geneFull.s[ig]=(uint64) -1;//largest uint64
+            geneFull.s[ig]=(uint64) -1;
             geneFull.e[ig]=0;
         };
 
@@ -142,7 +139,6 @@ Transcriptome::Transcriptome (Parameters &Pin, bool load) : P(Pin){
         };
 
 
-        //calculate eMax
         geneFull.eMax[0]=geneFull.e[0];
         for (uint64 iex=1;iex<nGe;iex++) {
             geneFull.eMax[iex]=max(geneFull.eMax[iex-1],geneFull.e[iex]);

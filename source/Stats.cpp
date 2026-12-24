@@ -1,7 +1,7 @@
 #include "Stats.h"
 #include "TimeFunctions.h"
 using namespace std;
-void Stats::resetN() {//zero all counters
+void Stats::resetN() {
     readN = 0; readBases = 0;
     mappedMismatchesN = 0; mappedInsN = 0; mappedDelN = 0; mappedInsL = 0; mappedDelL = 0; mappedBases = 0;  mappedPortion = 0;
     mappedReadsU = 0; mappedReadsM = 0;
@@ -13,12 +13,12 @@ void Stats::resetN() {//zero all counters
     };
 };
 
-Stats::Stats() {//constructor
+Stats::Stats() {
     resetN();
     timeLastReport=0;
 };
 
-void Stats::addStats(Stats &S) {//add S to Stats
+void Stats::addStats(Stats &S) {
     readN += S.readN; readBases += S.readBases;
     mappedMismatchesN += S.mappedMismatchesN; mappedInsN += S.mappedInsN; mappedDelN += S.mappedDelN;
     mappedInsL += S.mappedInsL; mappedDelL += S.mappedDelL; mappedBases += S.mappedBases;  mappedPortion += S.mappedPortion;
@@ -75,7 +75,7 @@ void Stats::progressReport(ofstream &progressStream) {
     time_t timeCurrent;
     time( &timeCurrent);
 
-    if (difftime(timeCurrent,timeLastReport)>=60.0 && readN>0) {//make the report
+    if (difftime(timeCurrent,timeLastReport)>=60.0 && readN>0) {
         progressStream <<setw(15)<< timeMonthDayTime(timeCurrent) \
                 <<SETW1<< setiosflags(ios::fixed) << setprecision(1) \
                 << double(readN)/1e6/difftime(timeCurrent,timeStartMap)*3600 \
@@ -99,7 +99,6 @@ void Stats::reportFinal(ofstream &streamOut) {
     int w1=50;
     time( &timeFinish);
 
-                                            //<<setiosflags(ios::left)
     streamOut  <<setiosflags(ios::fixed)  << setprecision(2) \
                <<setw(w1)<< "Started job on |\t" << timeMonthDayTime(timeStart)<<"\n" \
                <<setw(w1)<< "Started mapping on |\t" << timeMonthDayTime(timeStartMap)<<"\n" \

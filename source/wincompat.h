@@ -1,12 +1,9 @@
-// wincompat.h - Windows compatibility shims for POSIX APIs used by STAR
-// This header is only included on Windows (_WIN32) builds.
-
 #ifndef STAR_WINCOMPAT_H
 #define STAR_WINCOMPAT_H
 
 #ifdef _WIN32
 
-// Prevent winsock conflicts
+// Without WIN32_LEAN_AND_MEAN, windows.h includes winsock.h, which conflicts with winsock2.h.
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -26,8 +23,6 @@
 #include <string.h>
 #include <stdlib.h>
 
-// ---------- Type definitions ----------
-
 typedef int key_t;
 typedef int mode_t;
 typedef int pid_t;
@@ -39,7 +34,6 @@ typedef intptr_t ssize_t;
 #define _SSIZE_T_DEFINED
 #endif
 
-// ---------- GCC built-in replacements (MSVC only, not needed for ICX/Clang) ----------
 #if !defined(__INTEL_COMPILER) && !defined(__INTEL_LLVM_COMPILER) && !defined(__clang__)
 #include <intrin.h>
 
@@ -64,7 +58,7 @@ static inline int __builtin_clz(unsigned int x) {
 static inline int __builtin_popcount(unsigned int x) {
     return (int)__popcnt(x);
 }
-#endif // !__INTEL_COMPILER && !__INTEL_LLVM_COMPILER && !__clang__
+#endif
 
 // ---------- 128-bit integer (MSVC has no __uint128_t) ----------
 // Used only in SuffixArrayFuns.cpp for 16-byte loads. Use a struct.
@@ -77,27 +71,20 @@ struct _uint128_t {
 #define STAR_UINT128_STRUCT 1
 #endif
 
-// ---------- File/directory operations ----------
-
-// mkdir: POSIX takes 2 args, MSVC _mkdir takes 1
 #ifndef _STAR_MKDIR_DEFINED
 #define _STAR_MKDIR_DEFINED
-static inline int star_mkdir(const char *path, mode_t /*mode*/) {
+static inline int star_mkdir(const char *path, mode_t) {
     return _mkdir(path);
 }
 #define mkdir(path, mode) star_mkdir(path, mode)
 #endif
 
-// rmdir
 #define rmdir _rmdir
 
-// getcwd
 #define getcwd _getcwd
 
-// chmod
 #define chmod _chmod
 
-// access
 #define access _access
 #define F_OK 0
 #define R_OK 4
@@ -106,11 +93,9 @@ static inline int star_mkdir(const char *path, mode_t /*mode*/) {
 // open / lseek (low-level I/O) - avoid close/read/write macros as they conflict with C++ stream methods
 #define lseek _lseek
 
-// popen / pclose
 #define popen _popen
 #define pclose _pclose
 
-// ftruncate
 static inline int ftruncate(int fd, long long length) {
     return _chsize_s(fd, length);
 }
@@ -119,9 +104,6 @@ static inline int ftruncate(int fd, long long length) {
 // MSVC's struct stat works, but st_ino is always 0 on NTFS.
 // For shmKey derivation, we use a hash of the path instead.
 
-// ---------- statvfs stub ----------
-// Used in streamFuns.cpp for disk space reporting.
-// Provide a basic implementation using GetDiskFreeSpaceEx.
 struct statvfs {
     unsigned long long f_bsize;
     unsigned long long f_bavail;
@@ -129,7 +111,6 @@ struct statvfs {
 
 static inline int statvfs(const char *path, struct statvfs *buf) {
     ULARGE_INTEGER freeBytesAvailable, totalBytes, totalFreeBytes;
-    // Extract drive root from path
     char root[4] = {0};
     if (path && path[0] && path[1] == ':') {
         root[0] = path[0];
@@ -137,10 +118,10 @@ static inline int statvfs(const char *path, struct statvfs *buf) {
         root[2] = '\\';
         root[3] = '\0';
     } else {
-        root[0] = '\0'; // current drive
+        root[0] = '\0';
     }
     if (GetDiskFreeSpaceExA(root[0] ? root : NULL, &freeBytesAvailable, &totalBytes, &totalFreeBytes)) {
-        buf->f_bsize = 1; // report in bytes directly
+        buf->f_bsize = 1;
         buf->f_bavail = freeBytesAvailable.QuadPart;
         return 0;
     }
@@ -149,19 +130,16 @@ static inline int statvfs(const char *path, struct statvfs *buf) {
     return -1;
 }
 
-// ---------- sleep ----------
-// POSIX sleep() takes seconds; Windows Sleep() takes milliseconds
 static inline unsigned int sleep(unsigned int seconds) {
     Sleep(seconds * 1000);
     return 0;
 }
 
-// ---------- Signal handling stubs ----------
 #ifndef SIGKILL
 #define SIGKILL 9
 #endif
 
-static inline int kill(pid_t pid, int /*sig*/) {
+static inline int kill(pid_t pid, int) {
     if (pid <= 0) return -1;
     HANDLE hProcess = OpenProcess(PROCESS_TERMINATE, FALSE, (DWORD)pid);
     if (hProcess == NULL) return -1;
@@ -170,8 +148,6 @@ static inline int kill(pid_t pid, int /*sig*/) {
     return result ? 0 : -1;
 }
 
-// ---------- FIFO stub ----------
-// mkfifo is not available on Windows. The callers will use an alternative path.
 #define S_IRUSR _S_IREAD
 #define S_IWUSR _S_IWRITE
 #define S_IXUSR _S_IEXEC
@@ -186,8 +162,6 @@ static inline int kill(pid_t pid, int /*sig*/) {
 #define S_ISREG(m) (((m) & _S_IFMT) == _S_IFREG)
 #endif
 
-// ---------- symlink stub ----------
-// symlink is not reliably available on Windows; use copy as fallback
 static inline int symlink(const char *target, const char *linkpath) {
     return CopyFileA(target, linkpath, FALSE) ? 0 : -1;
 }
@@ -207,47 +181,45 @@ struct shmid_ds {
     int shm_nattch;
 };
 
-static inline int shmget(key_t /*key*/, size_t /*size*/, int /*shmflg*/) {
+static inline int shmget(key_t, size_t, int) {
     errno = ENOSYS;
     return -1;
 }
 
-static inline void *shmat(int /*shmid*/, const void * /*shmaddr*/, int /*shmflg*/) {
+static inline void *shmat(int, const void *, int) {
     errno = ENOSYS;
     return (void*)-1;
 }
 
-static inline int shmdt(const void * /*shmaddr*/) {
+static inline int shmdt(const void *) {
     errno = ENOSYS;
     return -1;
 }
 
-static inline int shmctl(int /*shmid*/, int /*cmd*/, struct shmid_ds * /*buf*/) {
+static inline int shmctl(int, int, struct shmid_ds *) {
     errno = ENOSYS;
     return -1;
 }
 
-// ---------- mmap stubs ----------
 #define PROT_READ   0x1
 #define PROT_WRITE  0x2
 #define MAP_SHARED  0x01
 #define MAP_NORESERVE 0x4000
 #define MAP_FAILED  ((void*)-1)
 
-static inline void *mmap(void * /*addr*/, size_t /*length*/, int /*prot*/, int /*flags*/, int /*fd*/, long long /*offset*/) {
+static inline void *mmap(void *, size_t, int, int, int, long long) {
     errno = ENOSYS;
     return MAP_FAILED;
 }
 
-static inline int munmap(void * /*addr*/, size_t /*length*/) {
+static inline int munmap(void *, size_t) {
     errno = ENOSYS;
     return -1;
 }
 
-// ---------- Semaphore stubs ----------
 typedef HANDLE sem_t;
 
-static inline sem_t *sem_open(const char *name, int /*oflag*/, ...) {
+static inline sem_t *sem_open(const char *name, int, ...) {
     sem_t *sem = (sem_t*)malloc(sizeof(sem_t));
     if (!sem) return NULL;
     *sem = CreateSemaphoreA(NULL, 1, 1, name);
@@ -259,28 +231,20 @@ static inline int sem_close(sem_t *sem) {
     return 0;
 }
 
-static inline int sem_unlink(const char * /*name*/) {
-    return 0; // Windows semaphores auto-cleanup
+static inline int sem_unlink(const char *) {
+    return 0;
 }
 
-// ---------- shm_open / shm_unlink stubs (for POSIX_SHARED_MEM) ----------
-static inline int shm_open(const char * /*name*/, int /*oflag*/, mode_t /*mode*/) {
+static inline int shm_open(const char *, int, mode_t) {
     errno = ENOSYS;
     return -1;
 }
 
-static inline int shm_unlink(const char * /*name*/) {
+static inline int shm_unlink(const char *) {
     errno = ENOSYS;
     return -1;
 }
 
-// ---------- vfork / execlp stubs ----------
-// On Windows, the FIFO code path uses _popen/system() instead.
-// These stubs exist only to allow compilation of code that is
-// guarded by #ifndef _WIN32 at runtime.
-
-// ---------- nftw replacement ----------
-// Used in sysRemoveDir.cpp. Provide a Windows implementation there instead.
 #define FTW_F   0
 #define FTW_D   1
 #define FTW_DP  6
@@ -291,26 +255,21 @@ struct FTW {
     int level;
 };
 
-// ---------- pthread compatibility layer ----------
-// Minimal pthread implementation using Windows threads
-
 #include <stdint.h>
 
 typedef HANDLE pthread_t;
 typedef SRWLOCK pthread_mutex_t;
 
-// Simplified attributes (ignored)
 typedef int pthread_attr_t;
 
 #define PTHREAD_MUTEX_INITIALIZER SRWLOCK_INIT
 
-static inline int pthread_mutex_init(pthread_mutex_t *mutex, const void * /*attr*/) {
+static inline int pthread_mutex_init(pthread_mutex_t *mutex, const void *) {
     InitializeSRWLock(mutex);
     return 0;
 }
 
-static inline int pthread_mutex_destroy(pthread_mutex_t * /*mutex*/) {
-    // SRW locks require no cleanup
+static inline int pthread_mutex_destroy(pthread_mutex_t *) {
     return 0;
 }
 
@@ -338,7 +297,7 @@ static inline DWORD WINAPI _pthread_start_wrapper(LPVOID param) {
     return 0;
 }
 
-static inline int pthread_create(pthread_t *thread, const pthread_attr_t * /*attr*/,
+static inline int pthread_create(pthread_t *thread, const pthread_attr_t *,
                                   void *(*start_routine)(void*), void *arg) {
     struct _pthread_start_info *info = (struct _pthread_start_info*)malloc(sizeof(struct _pthread_start_info));
     if (!info) return ENOMEM;
@@ -354,15 +313,15 @@ static inline int pthread_create(pthread_t *thread, const pthread_attr_t * /*att
     return 0;
 }
 
-static inline int pthread_join(pthread_t thread, void ** /*retval*/) {
+static inline int pthread_join(pthread_t thread, void **) {
     WaitForSingleObject(thread, INFINITE);
     CloseHandle(thread);
     return 0;
 }
 
-static inline void pthread_exit(void * /*retval*/) {
+static inline void pthread_exit(void *) {
     ExitThread(0);
 }
 
-#endif // _WIN32
-#endif // STAR_WINCOMPAT_H
+#endif
+#endif

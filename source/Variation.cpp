@@ -20,7 +20,7 @@ Variation::Variation (Parameters &Pin, vector <uint64> &chrStartIn, map <string,
 void scanVCF(ifstream& vcf, Parameters& P, SNP& snp, vector <uint64> &chrStart, map <string,uint64> &chrNameIndex) {
     snp.N=0;
     uint64 nlines=0;
-    uint32 nHomoz=0;//number of homoz alleles
+    uint32 nHomoz=0;
     while (true) {
         string chr,id, ref, alt, dummy, sample;
         uint64 pos;
@@ -36,20 +36,16 @@ void scanVCF(ifstream& vcf, Parameters& P, SNP& snp, vector <uint64> &chrStart, 
 
             vector <string> altV(3);
 
-            if (ref.size()==1 && splitString(alt,',',altV)==1) {//only SNVs allowed - ref=1-char, alt could be comma separated list of 1-char. splitString returns the max lenght of the split strings
-                altV.insert(altV.begin(),ref);//add ref to the beginning
+            if (ref.size()==1 && splitString(alt,',',altV)==1) {
+                altV.insert(altV.begin(),ref);
 
-                if (chrNameIndex.count(chr)==0) {//chr not in Genome
+                if (chrNameIndex.count(chr)==0) {
                     P.inOut->logMain << "WARNING: while processing varVCFfile file=" << P.var.vcfFile <<": chromosome '"<<chr<<"' not found in Genome fasta file\n";
                 } else if (sample.size()<3) {
-                    //undefined genotype
                 } else if (sample.size()>3 && sample.at(3)!=':') {
                     P.inOut->logMain << "WARNING: while processing varVCFfile file=" << P.var.vcfFile <<": more than 2 alleles per sample for line number "<<nlines<<"\n";
                 } else if (sample.at(0)=='0' && sample.at(2)=='0') {
-                    //both alleles are reference, no need to do anything
                 } else if (altV.at( atoi(&sample.at(0)) ).at(0)==ref.at(0) && altV.at( atoi(&sample.at(2)) ).at(0)==ref.at(0)) {
-                    //both alleles are reference, no need to do anything
-                    //this is a strange case in VCF when ALT allele(s) are equal to REF
                 } else if ( P.var.heteroOnly && sample.at(0)==sample.at(2) )  {
                     nHomoz++;
                 } else {
@@ -57,7 +53,7 @@ void scanVCF(ifstream& vcf, Parameters& P, SNP& snp, vector <uint64> &chrStart, 
                     nt1[0]=convertNt01234( ref.at(0) );
                     nt1[1]=convertNt01234( altV.at( atoi(&sample.at(0)) ).at(0) );
                     nt1[2]=convertNt01234( altV.at( atoi(&sample.at(2)) ).at(0) );
-                    if (nt1[0]<4 && nt1[1]<4 && nt1[2]<4) {//only record if variant is ACGT
+                    if (nt1[0]<4 && nt1[1]<4 && nt1[2]<4) {
                         snp.lociV.push_back(pos-1+chrStart[chrNameIndex[chr]]);
                         snp.nt.push_back(nt1);
                         snp.N++;
@@ -115,7 +111,6 @@ void Variation::loadVCF(string fileIn) {
         snp.loci[ii]=s1[2*ii];
         snp.nt[ii]=nt1.at(s1[2*ii+1]);
     };
-    //sort SNPs by coordinate
     time(&rawTime);
     P.inOut->logMain << timeMonthDayTime(rawTime) <<" ..... Finished sorting VCF data"<<endl;
 };
@@ -124,7 +119,7 @@ void SNP::snpOnBlocks(uint64 blockStart, uint64 blockL, int blockShift, vector<v
     int32 isnp=binarySearch1b <uint64> (blockStart, loci, N);
     while ((uint64)isnp<N && loci[isnp]<(blockStart+blockL)) {
         for (int ii=0;ii<2;ii++) {
-            if (nt[isnp][ii+1]!=nt[isnp][0]) {//allele different from reference
+            if (nt[isnp][ii+1]!=nt[isnp][0]) {
                 array<int,2> snp1;
                 snp1[0]=(int) (loci[isnp]-blockStart)+blockShift;
                 snp1[1]=(int) nt[isnp][ii+1];
@@ -138,7 +133,7 @@ void SNP::snpOnBlocks(uint64 blockStart, uint64 blockL, int blockShift, vector<v
 vector<vector<array<int,2>>> Variation::sjdbSnp(uint64 sjStart, uint64 sjEnd, uint64 sjdbOverhang1) {
     vector<vector<array<int,2>>> snpV(2);
 
-    if (!yes) {//no variation, return 1 empty element
+    if (!yes) {
         vector<vector<array<int,2>>> snpV1(1);
         return snpV1;
     };

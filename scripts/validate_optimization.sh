@@ -17,7 +17,6 @@ echo "Binary:   $STAR_EXE"
 echo "Data:     $DATA_DIR"
 echo "Baseline: $BASELINE"
 
-# Step 1: Version check
 VERSION=$("$STAR_EXE" --version 2>&1)
 echo "Version:  $VERSION"
 if [ -z "$VERSION" ]; then
@@ -25,14 +24,12 @@ if [ -z "$VERSION" ]; then
     exit 1
 fi
 
-# Step 2: Prepare test data if needed
 if [ ! -f "$DATA_DIR/fastq/R1_1M.fastq" ]; then
     echo "Creating 1M-read test files..."
     head -4000000 "$DATA_DIR/fastq/R1.fastq" > "$DATA_DIR/fastq/R1_1M.fastq"
     head -4000000 "$DATA_DIR/fastq/R2.fastq" > "$DATA_DIR/fastq/R2_1M.fastq"
 fi
 
-# Step 3: Run smoke test
 rm -rf "$OUT_DIR"
 mkdir -p "$OUT_DIR"
 
@@ -65,7 +62,6 @@ if [ "$READS" = "0" ] || [ -z "$READS" ]; then
     exit 1
 fi
 
-# Step 4: Compare against baseline if available
 if [ -d "$BASELINE/Solo.out" ]; then
     echo ""
     echo "=== Comparison vs Baseline ==="

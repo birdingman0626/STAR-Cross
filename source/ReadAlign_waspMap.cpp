@@ -18,13 +18,13 @@ void ReadAlign::waspMap() {
         align1->variationAdjust(genOut, Read1[align1->Str==0 ? 0:2]);
     };
 
-    if (align1->varAllele.size()==0) {//no variants, vW tag will not be output
+    if (align1->varAllele.size()==0) {
         waspType=-1;
         return;
-    } else if (nTr1>1) {//multimapping read
+    } else if (nTr1>1) {
         waspType=2;
         return;
-    } else if (align1->varAllele.size()>10) {//too many variants
+    } else if (align1->varAllele.size()>10) {
         waspType=7;
         return;
     };
@@ -35,16 +35,16 @@ void ReadAlign::waspMap() {
     vector <char> vA=align1->varAllele;
 
     for (const auto& a : vA) {
-        if (a>3) {//read has N for the variant, drop it
+        if (a>3) {
             waspType=3;
             return;
         };
     };
 
-    vector<vector<char>> vvA {{}}; //all combinations
-    for (const auto& u : vA) {//cycle over vars, each time add new variant by adding 2 variants to each of the existing combinations
-        (void) u; //to avoid unused warning
-        vector<vector<char>> r; //temp
+    vector<vector<char>> vvA {{}};
+    for (const auto& u : vA) {
+        (void) u;
+        vector<vector<char>> r;
         for (const auto& x : vvA) {
             for (const auto& y:{1,2}) {
                 r.push_back(x);
@@ -55,18 +55,17 @@ void ReadAlign::waspMap() {
     };
 
 
-    for (const auto& vA1 : vvA) {//cycle over all combinations
+    for (const auto& vA1 : vvA) {
 
             if (vA1==vA)
-                continue; //this combination was already mapped as the real read
+                continue;
 
-            for (uint64 iv=0; iv<vA1.size(); ++iv) {//set all variants in this combination
+            for (uint64 iv=0; iv<vA1.size(); ++iv) {
 
-                //we assume the homo-vars are already excluded
-                char nt2=Var1->snp.nt[align1->varInd.at(iv)][vA1.at(iv)]; //the other allele
-                uint64 vr=align1->varReadCoord.at(iv);//read coordinate
+                char nt2=Var1->snp.nt[align1->varInd.at(iv)][vA1.at(iv)];
+                uint64 vr=align1->varReadCoord.at(iv);
 
-                if (align1->Str==1) {//variant was found on the - strand alignment
+                if (align1->Str==1) {
                     nt2=3-nt2;
                     vr=Lread-1-vr;
                 };
@@ -102,17 +101,17 @@ void ReadAlign::waspMap() {
                     for (uint64 jj=0; jj<=2; jj++) {
                         if (align1->exons[ii][jj]!=align2->exons[ii][jj]) {
                             waspType=6;
-                            return;//this combination maps to a different place, return with waspType 0 (set above)
+                            return;
                         };
                     };
                 };
             };
     };
-    waspType=1; //all combinations resulted in the same alignment
+    waspType=1;
     return;
 };
 
-void ReadAlign::copyRead(ReadAlign &r) {//copy read information only
+void ReadAlign::copyRead(ReadAlign &r) {
     Lread=r.Lread;
     readLength[0]=r.readLength[0];readLength[1]=r.readLength[1];
     readLengthOriginal[0]=r.readLengthOriginal[0];readLengthOriginal[1]=r.readLengthOriginal[1];
@@ -124,5 +123,5 @@ void ReadAlign::copyRead(ReadAlign &r) {//copy read information only
     readFilesIndex=r.readFilesIndex;
     
     for (uint64 ii=0;ii<=2;ii++)
-        memcpy(Read1[ii],r.Read1[ii],Lread);//need to copy since it will be changed
+        memcpy(Read1[ii],r.Read1[ii],Lread);
 };

@@ -14,30 +14,28 @@
 using namespace std;
 
 namespace {
-typedef vector<unordered_map<uintUMI,vector<trTypeStruct>>> CBumiTranscripts; //per CB: UMI -> transcripts and their types
+typedef vector<unordered_map<uintUMI,vector<trTypeStruct>>> CBumiTranscripts;
 
-//keep only the transcripts shared by old and trT, combining their types; both are sorted by transcript
 void intersectTranscripts(vector<trTypeStruct> &old, const vector<trTypeStruct> &trT)
 {
     uint32 inew=0;
     vector<trTypeStruct> trT1;
     trT1.reserve(old.size());
     
-    for (uint32 iold=0; iold<old.size(); iold++) {//intersection of old with new
-        while (inew < trT.size() && old[iold].tr>trT[inew].tr) //move through the sorted lists
+    for (uint32 iold=0; iold<old.size(); iold++) {
+        while (inew < trT.size() && old[iold].tr>trT[inew].tr)
             ++inew;
         
-        if (inew == trT.size() ) //end of trT reached
+        if (inew == trT.size() )
             break;
         
-        if (old[iold].tr == trT[inew].tr) {//
+        if (old[iold].tr == trT[inew].tr) {
             trT1.push_back({trT[inew].tr, (uint8)(old[iold].type | trT[inew].type)});
         };
     };
-    old=trT1;//replace with intersection
+    old=trT1;
 };
 
-//guards cuTrTypes[iCB] while the files of all threads are read in parallel
 struct CBlocks {
     static constexpr uint32 n=4096;
     std::mutex m[n];
@@ -54,17 +52,17 @@ void inputVelocytoRecords(fstream *streamReads, const vector<readInfoStruct> &ge
     streamReads->seekg(0,ios::beg);
     
     uint64 iread;
-    while (readNumber(*streamReads, iread)) {//until the end of file
+    while (readNumber(*streamReads, iread)) {
         uintCB cb=geneReadInfo[iread].cb;
         uintUMI umi=geneReadInfo[iread].umi;
-        if (cb == (uintCB)-1 || umi == (uintUMI)-1 ) {//CB and/or UMI undefined.   TODO: put a filter on CBs here, e.g. UMI threshold
+        if (cb == (uintCB)-1 || umi == (uintUMI)-1) {
             streamReads->ignore((uint32)-1, '\n');
             continue;
         };
 
         uint32 iCB=indCBwl[cb];
         #pragma omp atomic
-        nReadPerCB[iCB]++;//simple estimate
+        nReadPerCB[iCB]++;
 
         bool emptyIntersection;
         {
@@ -72,7 +70,7 @@ void inputVelocytoRecords(fstream *streamReads, const vector<readInfoStruct> &ge
             auto umiTr=cuTrTypes[iCB].find(umi);
             emptyIntersection = umiTr!=cuTrTypes[iCB].end() && umiTr->second.empty();
         };
-        if (emptyIntersection) {//intersection is empty, no need to load this transcript
+        if (emptyIntersection) {
             streamReads->ignore((uint32)-1, '\n');
             continue;
         };
@@ -88,68 +86,65 @@ void inputVelocytoRecords(fstream *streamReads, const vector<readInfoStruct> &ge
 
         std::lock_guard<std::mutex> lock(cbLocks.of(iCB));
         auto umiTr=cuTrTypes[iCB].try_emplace(umi, trT);
-        if (umiTr.second) //1st entry for this umi
+        if (umiTr.second)
             continue;
 
-        intersectTranscripts(umiTr.first->second, trT);//replace with intersection
+        intersectTranscripts(umiTr.first->second, trT);
     };        
 };
 
-//spliced (0), unspliced (1) or ambiguous (2) for one UMI; -1 if its transcripts belong to several genes
 int32 velocytoUMItype(const vector<trTypeStruct> &trs, const uint32 *trGene, uint32 &geneI)
 {
     geneI=trGene[trs[0].tr];
     
-    //for each transcript, are all UMIs:
-    bool exonModel=false;   //purely exonic
-    bool intronModel=false; //purely intronic
-    bool spanModel=true; //spanning model for all UMIs
-    bool mixedModel=false;  //both intronic and exonic, but not spanning
+    bool exonModel=false;
+    bool intronModel=false;
+    bool spanModel=true;
+    bool mixedModel=false;
     
-    for (auto &tt : trs) {//cycle over transcripts in this UMI
-        if (trGene[tt.tr] != geneI) {//multigene
+    for (auto &tt : trs) {
+        if (trGene[tt.tr] != geneI) {
             geneI=(uint32)-1;
             break;
         };
         
         bitset<velocytoTypeGeneBits> gV (tt.type);
         
-        mixedModel  |= ((gV.test(AlignVsTranscript::Intron) && gV.test(AlignVsTranscript::Concordant)) || gV.test(AlignVsTranscript::ExonIntron)) && !gV.test(AlignVsTranscript::ExonIntronSpan);//has exon and intron, but no span
+        mixedModel  |= ((gV.test(AlignVsTranscript::Intron) && gV.test(AlignVsTranscript::Concordant)) || gV.test(AlignVsTranscript::ExonIntron)) && !gV.test(AlignVsTranscript::ExonIntronSpan);
         spanModel   &= gV.test(AlignVsTranscript::ExonIntronSpan);
-        exonModel   |= gV.test(AlignVsTranscript::Concordant) && !gV.test(AlignVsTranscript::Intron) && !gV.test(AlignVsTranscript::ExonIntron);//has only-exons model                
-        intronModel |= gV.test(AlignVsTranscript::Intron) && !gV.test(AlignVsTranscript::ExonIntron) && !gV.test(AlignVsTranscript::Concordant);//has only-introns model, this includes span
+        exonModel   |= gV.test(AlignVsTranscript::Concordant) && !gV.test(AlignVsTranscript::Intron) && !gV.test(AlignVsTranscript::ExonIntron);
+        intronModel |= gV.test(AlignVsTranscript::Intron) && !gV.test(AlignVsTranscript::ExonIntron) && !gV.test(AlignVsTranscript::Concordant);
     };
     
-    if (geneI+1==0) //multigene
+    if (geneI+1==0)
         return -1;
     
-    if (exonModel && !intronModel && !mixedModel) {// all models are only-exons
-        return 0; //spliced
+    if (exonModel && !intronModel && !mixedModel) {
+        return 0;
     } else if ( spanModel ||
                 ( (intronModel || mixedModel) && !exonModel)
-              ) {//all models are only-spans. Not sure if this ever happens, should be simplified. Intron or mixed, but not exon
-        return 1;//unspliced
-    } else {//all other combinations are mixed models, i.e. both only-exons and only-introns, only-exons and mixed
-        return 2;//ambiguous
+              ) {
+        return 1;
+    } else {
+        return 2;
     };
 };
-} // namespace
+}
 
 void SoloFeature::countVelocyto()
-{//velocyto counting gets info from Gene counting
+{
     time_t rawTime;
 
     nReadPerCB.resize(nCB);
 
     vector<unordered_map<uintUMI,vector<trTypeStruct>>> cuTrTypes (nCB);
     for (uint32 ii=0; ii<nCB; ii++)
-        cuTrTypes[ii].reserve(readFeatSum->cbReadCount[ii] > 100 ? readFeatSum->cbReadCount[ii] : readFeatSum->cbReadCount[ii]/5); //heuristics...
+        cuTrTypes[ii].reserve(readFeatSum->cbReadCount[ii] > 100 ? readFeatSum->cbReadCount[ii] : readFeatSum->cbReadCount[ii]/5);
     
     time(&rawTime);
     P.inOut->logMain << timeMonthDayTime(rawTime) << " ... Velocyto counting: allocated arrays" <<endl;
     
-    //////////// input records
-    {//the files of all threads in parallel
+    {
         auto cbLocks=std::make_unique<CBlocks>();
         vector<std::exception_ptr> errors(P.runThreadN);
         #pragma omp parallel for schedule(dynamic,1) num_threads(P.runThreadN)
@@ -170,24 +165,22 @@ void SoloFeature::countVelocyto()
     P.inOut->logMain << timeMonthDayTime(rawTime) << " ... Velocyto counting: finished input" <<endl;
 
     
-    //////////////////////////////////////////////////////////////////////////////
-    /////////////////////////// counts for  each CB
     nUMIperCB.resize(nCB,0);
     nGenePerCB.resize(nCB,0);
        
-    countMatStride=4; //spliced/unspliced/ambiguous
-    countCellGeneUMI.resize(nReadsMapped*countMatStride/5+16); //5 is heuristic, will be resized if needed
+    countMatStride=4;
+    countCellGeneUMI.resize(nReadsMapped*countMatStride/5+16);
     countCellGeneUMIindex.resize(nCB+1);
     countCellGeneUMIindex[0]=0;
     
-    for (uint32 iCB=0; iCB<nCB; iCB++) {//main collapse cycle
+    for (uint32 iCB=0; iCB<nCB; iCB++) {
         map<uint32,array<uint32,3>> geneC;
-        for (auto &umi : cuTrTypes[iCB]) {//cycle over UMIs
-            if (umi.second.empty()) //no transcripts in the intesect
+        for (auto &umi : cuTrTypes[iCB]) {
+            if (umi.second.empty())
                 continue;
             uint32 geneI;
             int32 umiType=velocytoUMItype(umi.second, Trans.trGene, geneI);
-            if (umiType<0) //multigene
+            if (umiType<0)
                 continue;
             geneC[geneI][umiType]++;
             
@@ -196,14 +189,14 @@ void SoloFeature::countVelocyto()
         
         countCellGeneUMIindex[iCB+1] = countCellGeneUMIindex[iCB];        
         
-        if (nUMIperCB[iCB]==0) //no UMIs counted for this CB
+        if (nUMIperCB[iCB]==0)
             continue;
         
         nGenePerCB[iCB]+=geneC.size();
         readFeatSum->stats.V[readFeatSum->stats.yesUMIs] += nUMIperCB[iCB];
         ++readFeatSum->stats.V[readFeatSum->stats.yesCellBarcodes];
         
-        if (countCellGeneUMI.size() < countCellGeneUMIindex[iCB+1] + geneC.size()*countMatStride) //allocated vector too small
+        if (countCellGeneUMI.size() < countCellGeneUMIindex[iCB+1] + geneC.size()*countMatStride)
             countCellGeneUMI.resize(countCellGeneUMI.size()*2);        
         
         for (auto & gg : geneC) {
@@ -214,7 +207,6 @@ void SoloFeature::countVelocyto()
         };
     };
     
-    //for now only unique mappers are considered for velocyto
     nReadPerCBtotal = nReadPerCB;
     nReadPerCBunique = nReadPerCB;
     

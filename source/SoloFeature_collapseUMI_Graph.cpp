@@ -16,17 +16,16 @@ uint32 SoloFeature::umiArrayCorrect_Graph(const uint32 nU0, uintUMI *umiArr, con
 {
     uint32 nU1 = nU0;
     uint32 nU2 = nU0;
-    uint32 graphN = 0; //number of nodes
-    vector<array<uint32,2>> graphConn;//node connections
-    vector<uint32> graphComp;//for each node (color) - connected component number
+    uint32 graphN = 0;
+    vector<array<uint32,2>> graphConn;
+    vector<uint32> graphComp;
     
     for (uint64 iu=0; iu<nU0*umiArrayStride; iu+=umiArrayStride)
-        umiArr[iu+2]=def_MarkNoColor; //marks no color for graph
+        umiArr[iu+2]=def_MarkNoColor;
 
     qsort(umiArr, nU0, umiArrayStride*sizeof(uint32), funCompareNumbers<uint32>);
     collapseUMIwith1MMlowHalf(umiArr, umiArrayStride, pSolo.umiMaskLow, nU0, nU1, nU2, graphN, graphConn);
 
-    //exchange low and high half of UMIs, re-sort, and look for 1MM again
     for (uint32 iu=0; iu<umiArrayStride*nU0; iu+=umiArrayStride) {
         pSolo.umiSwapHalves(umiArr[iu]);
     };
@@ -37,7 +36,7 @@ uint32 SoloFeature::umiArrayCorrect_Graph(const uint32 nU0, uintUMI *umiArr, con
     nU1 += nConnComp;    
     
     if (readInfoRec) {
-        for (uint32 ii=0; ii<graphComp.size(); ii++) {//for non-conflicting colors, need to fill the colors correctly
+        for (uint32 ii=0; ii<graphComp.size(); ii++) {
             if (graphComp[ii]==(uint32)-1)
                 graphComp[ii]=ii;
         };
@@ -46,11 +45,9 @@ uint32 SoloFeature::umiArrayCorrect_Graph(const uint32 nU0, uintUMI *umiArr, con
         vector<array<uint32,2>> umiBest(graphN,{0,0});
         unordered_map<uintUMI,uint32> umiCorrColor;
         for (uint32 iu=0; iu<umiArrayStride*nU0; iu+=umiArrayStride) {
-            //switch low/high to recover original UMIs
-            pSolo.umiSwapHalves(umiArr[iu]);//halves were swapped, need to return back to UMIs
-            //find best UMI (highest count) for each connected component
+            pSolo.umiSwapHalves(umiArr[iu]);
             if (umiArr[iu+2]==def_MarkNoColor)
-                continue; //UMI is not corrected
+                continue;
             uint32 color1=graphComp[umiArr[iu+2]];
             uint32 count1=umiArr[iu+1] & bitTopMask;
             if (umiBest[color1][0] < count1) {
@@ -67,7 +64,7 @@ uint32 SoloFeature::umiArrayCorrect_Graph(const uint32 nU0, uintUMI *umiArr, con
         };
     };
     
-    if (nUMIyes) {//this is not needed
+    if (nUMIyes) {
         return nU1;
     } else {
         return 0;
@@ -75,9 +72,6 @@ uint32 SoloFeature::umiArrayCorrect_Graph(const uint32 nU0, uintUMI *umiArr, con
     
 };
 
-/////////////////////////////////////////////////////////////////////////////////////////////////////////
-// Process a single 1MM pair: graph coloring + directional collapse
-// Factored out for clarity.
 static inline void process1MMpair(uint32 *umiArr, uint32 iu, uint32 iuu,
                                    uint32 &nU1, uint32 &nU2, uint32 &nC,
                                    vector<array<uint32,2>> &vC)
@@ -85,7 +79,6 @@ static inline void process1MMpair(uint32 *umiArr, uint32 iu, uint32 iuu,
     const uint32 bitTop=1u<<31;
     const uint32 bitTopMask=~bitTop;
 
-    //graph coloring
     if ( umiArr[iu+2] == def_MarkNoColor && umiArr[iuu+2] == def_MarkNoColor ) {
         umiArr[iu+2] = nC;
         umiArr[iuu+2] = nC;
@@ -103,7 +96,6 @@ static inline void process1MMpair(uint32 *umiArr, uint32 iu, uint32 iuu,
         };
     };
 
-    //"directional" collapse from UMI-tools (Smith, Heger and Sudbery, Genome Research 2017).
     if ( (umiArr[iuu+1] & bitTop) == 0 && (umiArr[iu+1] & bitTopMask)>(2*(umiArr[iuu+1] & bitTopMask)-1) ) {
         umiArr[iuu+1] |= bitTop;
         --nU2;

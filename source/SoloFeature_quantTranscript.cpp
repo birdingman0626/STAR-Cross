@@ -9,16 +9,16 @@
 #include <unordered_map>
 #include <bitset>
 #include "serviceFuns.cpp"
-#include <math.h>       /* log */
+#include <math.h>
 using namespace std;
 
 namespace {
 
 struct TranscriptDistProb {
     uint32 tr;
-    double d;   //sum of log distance probabilities of the UMI's reads, later the relative likelihood
+    double d;
 };
-using ClusterUMIs = unordered_map<uint64,vector<TranscriptDistProb>>; //key=CB/umi
+using ClusterUMIs = unordered_map<uint64,vector<TranscriptDistProb>>;
 
 void invalidTranscript3pInput(Parameters &P, const string &reason)
 {
@@ -27,7 +27,7 @@ void invalidTranscript3pInput(Parameters &P, const string &reason)
 };
 
 void loadClusterCBs(Parameters &P, const ParametersSolo &pSolo, std::unordered_map<uint32,uint32> &clusterCBind, std::set<uint32> &clusterInd)
-{//--soloClusterCBfile: CB sequence -> positive cluster index
+{
     ifstream clusterStream = ifstrOpenOwned(pSolo.clusterCBfile, ERROR_OUT, "SOLUTION: check the path and permissions of the cluster CB file: " + pSolo.clusterCBfile, P);
     string seq1;
     while (clusterStream >> seq1) {
@@ -36,14 +36,14 @@ void loadClusterCBs(Parameters &P, const ParametersSolo &pSolo, std::unordered_m
             invalidTranscript3pInput(P, "cluster indices must be positive uint32 values");
         const uint32 icl1=static_cast<uint32>(clusterIndex);
         uint64 cb1;
-        if (convertNuclStrToInt64(seq1,cb1)) {//convert to 2-bit format
-            auto cb1it=std::equal_range(pSolo.cbWL.begin(), pSolo.cbWL.end(), cb1); //find iterator in WL matching cb1
-            uint32 cb1ind=(uint32) (cb1it.first-pSolo.cbWL.begin()); //substract WL.begin iterator to find index in WL
-            if (cb1it.first!=cb1it.second) {//an insertion position is not proof of membership
+        if (convertNuclStrToInt64(seq1,cb1)) {
+            auto cb1it=std::equal_range(pSolo.cbWL.begin(), pSolo.cbWL.end(), cb1);
+            uint32 cb1ind=(uint32) (cb1it.first-pSolo.cbWL.begin());
+            if (cb1it.first!=cb1it.second) {
                 if (clusterCBind.count(cb1ind) && clusterCBind[cb1ind]!=icl1)
                     invalidTranscript3pInput(P, "one barcode is assigned to conflicting clusters");
-                clusterCBind[cb1ind]=icl1; //map: key=CB, value=cluster index
-                clusterInd.emplace(icl1);  //ordered set of cluster indexes
+                clusterCBind[cb1ind]=icl1;
+                clusterInd.emplace(icl1);
             } else {
                 P.inOut->logMain << "WARNING: cluster CB sequence not present in whitelist and is ignored: " << seq1 <<endl;
             };
@@ -56,8 +56,7 @@ void loadClusterCBs(Parameters &P, const ParametersSolo &pSolo, std::unordered_m
 
 void distanceDistribution(Parameters &P, const Transcriptome &Trans, const vector<uint32> &trDistCount, const string &outputPrefix,
                           vector<double> &trDistFun, vector<double> &trDistFunTrFactor)
-{//log of the smoothed, truncated, normalized 3'-distance distribution, and per-transcript length factors
-    //running average
+{
     int32 runAverN=50, runAverStart=0;
     for (int32 ii=0; ii<runAverStart; ii++)
         trDistFun[ii] = (double) trDistCount[ii];
@@ -65,20 +64,18 @@ void distanceDistribution(Parameters &P, const Transcriptome &Trans, const vecto
         trDistFun[ii] = (double) std::accumulate(trDistCount.begin()+max(runAverStart,ii-runAverN), trDistCount.begin()+ii+runAverN+1, 0) / min(2*runAverN+1, ii-runAverStart+runAverN);
     };
 
-    //cut when becomes non-monotonic
     if (trDistFun.size()<=1001) invalidTranscript3pInput(P, "insufficient distance distribution range");
     uint32 imax=1000;
     while (imax+1<trDistFun.size() && trDistFun[imax+1]>trDistFun[imax])
-        imax++; //find maximum going forward from imax=1000
+        imax++;
     P.inOut->logMain << "SoloQuant: distance distribution past maximum = " << imax <<endl;
 
     while (imax+1<trDistFun.size() && trDistFun[imax+1]<trDistFun[imax])
-        imax++; //find first minimum after the maximum found above
+        imax++;
     P.inOut->logMain << "SoloQuant: distance distribution cutoff = " << imax <<endl;
 
     trDistFun.resize(imax);
 
-    //normalize
     double norm1 = std::accumulate(trDistFun.begin(), trDistFun.end(), 0.0);
     if (!std::isfinite(norm1) || norm1<=0) invalidTranscript3pInput(P, "no usable uniquely mapped reads for the distance distribution");
 
@@ -89,7 +86,6 @@ void distanceDistribution(Parameters &P, const Transcriptome &Trans, const vecto
     };
     ofstrClose(streamTrDistFun, outputPrefix+"transcriptEndDistanceDistribution.txt", ERROR_OUT, P);
 
-    //normalization factors for all transcripts
     vector<double> trDistFunCum(trDistFun);
     std::partial_sum(trDistFun.begin(), trDistFun.end(), trDistFunCum.begin());
     for (uint32 ii=0; ii<Trans.nTr; ii++)
@@ -97,17 +93,17 @@ void distanceDistribution(Parameters &P, const Transcriptome &Trans, const vecto
             trDistFunTrFactor[ii]=-std::log(trDistFunCum[Trans.trLen[ii]-1]);
 
     for (auto & ff : trDistFun)
-        ff = std::log(ff); //now trDistFun is log of dist function
+        ff = std::log(ff);
 };
 
 void addReadToUMI(ClusterUMIs &clusterUMIs, uint64 umi, vector<TranscriptDistProb> &tD)
-{//a UMI keeps the transcripts compatible with all its reads, summing their log probabilities
+{
     std::sort(tD.begin(), tD.end(), [](const TranscriptDistProb &t1, const TranscriptDistProb &t2) {
                                             return (t1.tr<t2.tr);
                                       }
              );
 
-    if (clusterUMIs.count(umi)==0) {//1st entry for this umi
+    if (clusterUMIs.count(umi)==0) {
         clusterUMIs[umi]=tD;
         return;
     };
@@ -117,39 +113,39 @@ void addReadToUMI(ClusterUMIs &clusterUMIs, uint64 umi, vector<TranscriptDistPro
     vector<TranscriptDistProb> tD1;
     tD1.reserve(tDold.size());
 
-    for (uint32 iold=0; iold<tDold.size(); iold++) {//intersection of old with new
-        while (inew < tD.size() && tDold[iold].tr>tD[inew].tr) //move through the sorted lists
-            ++inew; //inew advances if old_trID>new_trID
+    for (uint32 iold=0; iold<tDold.size(); iold++) {
+        while (inew < tD.size() && tDold[iold].tr>tD[inew].tr)
+            ++inew;
 
-        if (inew == tD.size() ) //end of tD reached
+        if (inew == tD.size() )
             break;
 
-        if (tDold[iold].tr == tD[inew].tr) {//found match old_trID==new_trID
-            tD1.push_back({  tD[inew].tr, tDold[iold].d + tD[inew].d  });//add new log probability to the existing one
+        if (tDold[iold].tr == tD[inew].tr) {
+            tD1.push_back({  tD[inew].tr, tDold[iold].d + tD[inew].d  });
         };
     };
-    tDold=tD1;//replace with intersection
+    tDold=tD1;
 };
 
 void readClusterUMIs(Parameters &P, SoloReadFeature *const *readFeatAll, std::unordered_map<uint32,uint32> &clusterCBind,
                      const vector<double> &trDistFun, const vector<double> &trDistFunTrFactor, map<uint32, ClusterUMIs> &mapTrDist)
-{//per cluster, per CB/UMI: candidate transcripts with their summed log distance probabilities
-    for (int iThread=0; iThread<P.runThreadN; iThread++) {//TODO: this can be parallelized
+{
+    for (int iThread=0; iThread<P.runThreadN; iThread++) {
         fstream *streamReads = readFeatAll[iThread]->streamReads;
         streamReads->flush();
         streamReads->seekg(0,ios::beg);
 
         string line1;
-        while (std::getline(*streamReads, line1)) {//until the end of file
+        while (std::getline(*streamReads, line1)) {
             stringstream lineStream(line1);
             uint32 cb, cbCl, nTr;
             uint64 umi;
             lineStream >> cb >> umi >> nTr;
 
-            if (clusterCBind.count(cb)==0) //this cb is not in the clusters
+            if (clusterCBind.count(cb)==0)
                 continue;
 
-            umi += (((uint64)cb)<<32); //to make UMI from different CB distinguishable
+            umi += (((uint64)cb)<<32);
 
             cbCl=clusterCBind[cb];
 
@@ -159,7 +155,7 @@ void readClusterUMIs(Parameters &P, SoloReadFeature *const *readFeatAll, std::un
                 uint32 tr1,d1;
                 lineStream >> tr1 >> d1;
                 if (d1>=trDistFun.size())
-                    continue; //do not record such outlier
+                    continue;
 
                 tD.push_back( {tr1, trDistFun[d1] + trDistFunTrFactor[tr1]} );
             };
@@ -174,35 +170,35 @@ void readClusterUMIs(Parameters &P, SoloReadFeature *const *readFeatAll, std::un
 
 vector<double> clusterExpressionEM(Parameters &P, const Transcriptome &Trans, uint32 clusterIndex, ClusterUMIs &clTrDist,
                                    const vector<double> &trDistFunTrFactor, time_t rawTime)
-{//EM over the cluster's UMIs; returns transcript abundances scaled to the cluster's UMI count
-    vector<double> trUnique(Trans.nTr,0), trInitial(Trans.nTr,0);//counts of unique read for each transcripts (i.e. reads that map uniquely only to this transcript)
+{
+    vector<double> trUnique(Trans.nTr,0), trInitial(Trans.nTr,0);
     uint64 nUMItot=0, nUMI0=0, nUMI1=0;
 
-    {//pre-process mapTrDist:
+    {
         auto clTrDist1=clTrDist.begin();
-        while ( clTrDist1!=clTrDist.end() ) {//loop over UMIs
+        while ( clTrDist1!=clTrDist.end() ) {
             auto &trDist=clTrDist1->second;
 
             if (trDist.size()==0) {
                 clTrDist1=clTrDist.erase(clTrDist1);
-                nUMI0++;//these are cases where the intersection of transcript from different reads with the same UMI is *empty*
+                nUMI0++;
                 continue;
             } else if (trDist.size()==1) {
                 trUnique[trDist[0].tr]++;
                 trInitial[trDist[0].tr] += 1.0;
                 clTrDist1=clTrDist.erase(clTrDist1);
-                nUMI1++;//only one transcript in the intersection, i.e. unique mappers
+                nUMI1++;
                 nUMItot++;
                 continue;
             };
 
             double max1= std::max_element(trDist.begin(), trDist.end(), [](const TranscriptDistProb &t1, const TranscriptDistProb &t2) {
                                                                                return (t1.d<t2.d);
-                                                                             }) -> d; //finds maximum d
-            for (auto & tt : trDist) {//loop over transcripts in the UMI
-                trInitial[tt.tr] += 1.0/trDist.size();//for initialization, split each count between multimappers evenly and add it to unique mappers
+                                                                             }) -> d;
+            for (auto & tt : trDist) {
+                trInitial[tt.tr] += 1.0/trDist.size();
                 tt.d =std::exp(tt.d-max1);//from sum(log(prob)) to product(prob), dividing by the max element to avoid underflow
-            };                            //this constant factor does not matter, since only the ratios of tt.d matter
+            };
 
             nUMItot++;
             clTrDist1++;
@@ -217,31 +213,28 @@ vector<double> clusterExpressionEM(Parameters &P, const Transcriptome &Trans, ui
     auto *thOldP = &thOldNew[0];
     auto *thNewP = &thOldNew[1];
 
-    vector<bool> trConverged(trInitial.size(), false); //if true, this transcript is converged - then it's not updated in EM
+    vector<bool> trConverged(trInitial.size(), false);
 
-    for (uint32 iteration=0; iteration<10000; iteration++) {//main EM loop
+    for (uint32 iteration=0; iteration<10000; iteration++) {
         auto &thNew = *thNewP;
         auto &thOld = *thOldP;
 
-        //always start with trUnique counts
         std::copy(trUnique.begin(), trUnique.end(), thNew.begin());
 
-        //calculate thNew
-        for (auto & clTrDist1: clTrDist) {//loop over all UMIs
+        for (auto & clTrDist1: clTrDist) {
             auto &trDist=clTrDist1.second;
 
             double denom1=0.0;
-            for  (auto & td : trDist) {//loop over transcripts in one UMI: caclulate denomiator
+            for  (auto & td : trDist) {
                 denom1 += td.d * thOld[td.tr];
             };
 
-            for  (auto & td : trDist) {//loop over transcripts in one UMI: update thNew
+            for  (auto & td : trDist) {
                 if (!trConverged[td.tr])
-                    thNew[td.tr] += td.d * thOld[td.tr] / denom1; //adding to unique counts
+                    thNew[td.tr] += td.d * thOld[td.tr] / denom1;
             };
         };
 
-        //convergence check
         double diffThresholdMax=1e-5;
         double diffThresholdOne=diffThresholdMax*0.1;
         double exprThreshold=1e-8*nUMItot;
@@ -260,11 +253,11 @@ vector<double> clusterExpressionEM(Parameters &P, const Transcriptome &Trans, ui
 
             if (thNew[itr]<exprThreshold) {
                 trConverged[itr]=true;
-                trUnique[itr]=0; //thNew[itr] here could make more sense, but convergence suffers
+                trUnique[itr]=0;
             };
             if (diff1<diffThresholdOne) {
                 trConverged[itr]=true;
-                trUnique[itr]=thNew[itr]; //this is the final value for this transcript
+                trUnique[itr]=thNew[itr];
             } else {
                 aboveThrOneN++;
             };
@@ -274,11 +267,11 @@ vector<double> clusterExpressionEM(Parameters &P, const Transcriptome &Trans, ui
 
         if (diffMax<diffThresholdMax)
             break;
-        swap(thNewP,thOldP); //swap for the next iteration
+        swap(thNewP,thOldP);
     };
 
     auto &thOut=*thNewP;
-    {//renormalize into TPMs
+    {
         double norm1=0;
         for (uint32 itr=0; itr<thOut.size(); itr++) {
              thOut[itr] *= std::exp(trDistFunTrFactor[itr]);
@@ -295,7 +288,7 @@ vector<double> clusterExpressionEM(Parameters &P, const Transcriptome &Trans, ui
 
 void writeTranscriptMatrix(Parameters &P, const Transcriptome &Trans, const string &matrixFileName, const string &outputPrefix,
                            const map<uint32, vector<double>> &clusterExpression, const std::set<uint32> &clusterInd)
-{//transcript x cluster MatrixMarket and features.tsv
+{
     {
         ofstream countMatrixStream = ofstrOpenOwned(matrixFileName,ERROR_OUT, P);
         countMatrixStream <<"%%MatrixMarket matrix coordinate real general\n%\n";
@@ -322,34 +315,32 @@ void writeTranscriptMatrix(Parameters &P, const Transcriptome &Trans, const stri
     ofstrClose(outStr, outputPrefix+"/features.tsv", ERROR_OUT, P);
 };
 
-} // namespace
+}
 
 void SoloFeature::quantTranscript()
-{//velocyto counting gets info from Gene counting
+{
     time_t rawTime;
 
     if (pSolo.clusterCBfile=="-")
-        return;//no transcript quantification w/o cluster file
+        return;
 
-    std::unordered_map<uint32,uint32> clusterCBind; //for each CB - cluster index of detected CB
-    std::set<uint32> clusterInd; //cluster index for each cluster - the integer from clusterCBfile
+    std::unordered_map<uint32,uint32> clusterCBind;
+    std::set<uint32> clusterInd;
     loadClusterCBs(P, pSolo, clusterCBind, clusterInd);
 
-    auto &trDistCount=readFeatSum->transcriptDistCount; //transcriptDistCount is accumulated while mapping, from reads that map uniquely
+    auto &trDistCount=readFeatSum->transcriptDistCount;
     vector<double> trDistFun(trDistCount.size(),0.0);
     vector<double> trDistFunTrFactor(Trans.nTr,0.0);
     distanceDistribution(P, Trans, trDistCount, outputPrefix, trDistFun, trDistFunTrFactor);
 
-    //key=cluster index, key=CB/umi, value=vector of <trID, sum{trDistFun[distance3p]}> for each read with the same umi
     map<uint32, ClusterUMIs> mapTrDist;
     readClusterUMIs(P, readFeatAll, clusterCBind, trDistFun, trDistFunTrFactor, mapTrDist);
 
     time(&rawTime);
     P.inOut->logMain << timeMonthDayTime(rawTime) << " ... Transcript3p counting: finished input" <<endl;
 
-    map<uint32, vector<double>> clusterExpression; //per cluster, relative abundance
-    //TODO parallelize this loop
-    for (auto & mapTrDist1 : mapTrDist) {//loop over cell clusters
+    map<uint32, vector<double>> clusterExpression;
+    for (auto & mapTrDist1 : mapTrDist) {
         clusterExpression[mapTrDist1.first]=clusterExpressionEM(P, Trans, mapTrDist1.first, mapTrDist1.second, trDistFunTrFactor, rawTime);
 
         time(&rawTime);

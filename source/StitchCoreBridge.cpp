@@ -25,7 +25,7 @@ void verifyWindow(const Parameters&, const Genome&, const uint64 (*)[WA_SIZE], u
                   const uint64*, uint64, const intScore*, const intScore*, Transcript* const*, uint64, uint64) { unavailable(); }
 void verifyDevice(const ::StitchWindowResult&, const ::StitchResults&, uint64, Transcript* const*, uint64, uint64) { unavailable(); }
 void verifyMate(int, intScore, uint64, uint64) { unavailable(); }
-} // namespace stitchcore
+}
 #else
 static_assert(MAX_N_EXONS==stitchcore::maxExons, "StitchCore supports short-read builds only");
 static_assert(EX_SIZE==stitchcore::exSize && WA_SIZE==stitchcore::waSize, "layout mismatch");
@@ -220,5 +220,5 @@ void verifyMate(int device, intScore cpu, uint64 mate, uint64 readId) {
         verifyFailed(msg.str());
     }
 }
-} // namespace stitchcore
-#endif // COMPILE_FOR_LONG_READS
+}
+#endif

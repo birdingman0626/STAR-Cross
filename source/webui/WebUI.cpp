@@ -48,32 +48,20 @@ extern "C" int _NSGetExecutablePath(char* buf, uint32_t* bufsize);
 
 using json = nlohmann::json;
 
-// ---------------------------------------------------------------------------
-// Job registry
-// ---------------------------------------------------------------------------
-
-// Job struct is defined in WebUI_internal.h (shared with WebUI_report.cpp)
-
 static std::map<int, Job> g_jobs;
 static std::mutex         g_mu;
 static std::atomic<int>   g_nextId{1};
-static std::string        g_persistPath;   // path to .webui_jobs.jsonl (set in run())
-static std::string        g_exe;           // this STAR binary, used for every job
+static std::string        g_persistPath;
+static std::string        g_exe;
 static std::chrono::steady_clock::time_point g_startTime = std::chrono::steady_clock::now();
 
-// Bounded queue limits: 1 running + up to MAX_QUEUED waiting
 static constexpr int MAX_QUEUED = 9;
 
 // Only these modes may be submitted or restored; anything else is rejected
 // before it reaches a command line, a persisted record or the page.
 static const std::set<std::string> kRunModes = {"alignReads", "genomeGenerate", "soloCellFiltering"};
 
-// Each job's STAR stdout/stderr, written under its output prefix.
 static const char* kJobConsole = "WebUI_console.log";
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 static std::string nowISO() {
     auto t = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
@@ -94,7 +82,7 @@ static std::string starExePath() {
     GetModuleFileNameA(nullptr, buf, MAX_PATH);
     return buf;
 #elif defined(__APPLE__)
-    // No /proc on macOS: without this, jobs exec'd the bare name "STAR" and exited 127.
+    //macOS has no /proc
     uint32_t size = 0;
     _NSGetExecutablePath(nullptr, &size);
     std::vector<char> path(size + 1);
@@ -174,7 +162,6 @@ static bool hasPathTraversal(const std::string& p) {
     return false;
 }
 
-// Append a terminal job record to the persistence file (call with g_mu held).
 static void persistJob(const Job& j) {
     if (g_persistPath.empty()) return;
     std::ofstream f(g_persistPath, std::ios::app);
@@ -197,7 +184,6 @@ static void persistJob(const Job& j) {
     f << rec.dump() << "\n";
 }
 
-// Load historical jobs from the persistence file into g_jobs.
 static void loadPersistedJobs(const std::string& path) {
     std::ifstream f(path);
     if (!f) return;
@@ -207,7 +193,6 @@ static void loadPersistedJobs(const std::string& path) {
         try {
             json rec = json::parse(line);
             std::string prefix = rec.value("outputPrefix", "");
-            // Only restore if the output directory still exists
             if (!prefix.empty() && !pathExists(prefix)) continue;
             Job j;
             j.id           = rec.value("id", 0);
@@ -230,29 +215,24 @@ static void loadPersistedJobs(const std::string& path) {
             g_jobs[id] = std::move(j);
             int cur = g_nextId.load();
             while (cur <= id && !g_nextId.compare_exchange_weak(cur, id + 1)) {}
-        } catch (...) { /* skip malformed lines */ }
+        } catch (...) {}
     }
 }
 
-// ---------------------------------------------------------------------------
-// Process spawning
-// ---------------------------------------------------------------------------
-
-// Starts job.args with g_exe. Returns 0 on success, otherwise an OS error code.
 static int spawnJob(Job& job) {
     std::string cmd = quoteArg(g_exe);
     for (const auto& a : job.args) cmd += ' ' + quoteArg(a);
     job.cmdLine = cmd;
 
     std::error_code ec;
-    std::filesystem::create_directories(job.outputPrefix, ec); // log target; STAR reuses it
+    std::filesystem::create_directories(job.outputPrefix, ec);
     const std::string console = job.outputPrefix + kJobConsole;
 
 #ifdef _WIN32
     SECURITY_ATTRIBUTES sa{sizeof(sa), nullptr, TRUE};
     HANDLE out = CreateFileA(console.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
                              &sa, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (out == INVALID_HANDLE_VALUE) // e.g. an invalid prefix: still run STAR so it reports the path itself
+    if (out == INVALID_HANDLE_VALUE)
         out = CreateFileA("NUL", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
                           &sa, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     HANDLE in  = CreateFileA("NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
@@ -293,8 +273,8 @@ static int spawnJob(Job& job) {
                                nullptr, nullptr, &si.StartupInfo, &pi)) {
                 HANDLE group = CreateJobObjectA(nullptr, nullptr);
                 if (group && !AssignProcessToJobObject(group, pi.hProcess)) {
-                    CloseHandle(group); // e.g. a server already inside a restrictive job:
-                    group = nullptr;    // still run STAR; cancel falls back to the process
+                    CloseHandle(group);
+                    group = nullptr;
                 }
                 job.hJob = group;
                 ResumeThread(pi.hThread);
@@ -325,7 +305,7 @@ static int spawnJob(Job& job) {
         return err ? err : 1;
     }
     if (pid == 0) {
-        setpgid(0, 0); // own group: cancel also stops readFilesCommand helpers
+        setpgid(0, 0);
         if (in >= 0)  dup2(in, 0);
         if (out >= 0) { dup2(out, 1); dup2(out, 2); }
         execv(g_exe.c_str(), const_cast<char* const*>(argv.data()));
@@ -339,10 +319,6 @@ static int spawnJob(Job& job) {
 #endif
 }
 
-// ---------------------------------------------------------------------------
-// Queue maintenance (all functions below require g_mu held)
-// ---------------------------------------------------------------------------
-
 static void finishJob(Job& job, int exitCode) {
     job.exitCode = exitCode;
     job.state    = (exitCode == 0) ? "succeeded" : "failed";
@@ -351,19 +327,17 @@ static void finishJob(Job& job, int exitCode) {
         job.exitReason   = exitReason(exitCode);
         job.errorMessage = fatalMessage(job.outputPrefix, kJobConsole);
     }
-    if (job.generateReport) writeReport(job); // a failed job's report says why it stopped
+    if (job.generateReport) writeReport(job);
     persistJob(job);
 }
 
-// Start the oldest queued job when nothing is running. A failed spawn is recorded
-// as a failed job and the next queued job is tried, so the queue never stalls.
 static void promoteQueued() {
     while (true) {
         for (const auto& [id, j] : g_jobs)
             if (j.state == "running") return;
         Job* next = nullptr;
         for (auto& [id, j] : g_jobs)
-            if (j.state == "queued") { next = &j; break; } // map order: lowest id first
+            if (j.state == "queued") { next = &j; break; }
         if (!next) return;
         next->state     = "running";
         next->startTime = nowISO();
@@ -374,7 +348,6 @@ static void promoteQueued() {
     }
 }
 
-// Collect finished children (including cancelled ones still exiting), then promote.
 static void pollRunning() {
     for (auto& [id, job] : g_jobs) {
 #ifdef _WIN32
@@ -410,10 +383,6 @@ static json jobToJson(const Job& j) {
             {"reportPath", j.reportPath}};
 }
 
-// ---------------------------------------------------------------------------
-// Argument builder
-// ---------------------------------------------------------------------------
-
 static std::pair<std::vector<std::string>, std::string>
 buildArgs(const json& b, std::string& err) {
     auto str = [&](const char* k, const std::string& def = "") -> std::string {
@@ -434,7 +403,6 @@ buildArgs(const json& b, std::string& err) {
         err = "Missing genomeDir"; return {};
     }
 
-    // Path traversal check
     if (hasPathTraversal(outPrefix) || hasPathTraversal(genomeDir)) {
         err = "Path traversal rejected"; return {};
     }
@@ -454,7 +422,6 @@ buildArgs(const json& b, std::string& err) {
     add("--outFileNamePrefix", outPrefix);
     if (!genomeDir.empty()) add("--genomeDir", genomeDir);
 
-    // readFilesIn
     if (b.contains("readFilesIn") && b["readFilesIn"].is_array()) {
         const auto& rfi = b["readFilesIn"];
         if (!rfi.empty()) {
@@ -465,31 +432,26 @@ buildArgs(const json& b, std::string& err) {
         err = "Missing readFilesIn"; return {};
     }
 
-    // Scalar string params
     for (const char* k : {"readFilesCommand", "sjdbGTFfile",
                            "soloType", "soloCBwhitelist", "soloMultiMappers",
                            "clipAdapterType", "soloStrand", "soloUMIdedup",
                            "twopassMode", "outSAMstrandField"}) {
         std::string v = str(k);
-        // skip defaults to keep command lines clean
         if (v.empty() || v == "None" || v == "Forward" || v == "1MM_All") continue;
         add(std::string("--") + k, v);
     }
 
-    // Integer params
     for (const char* k : {"runThreadN", "soloCBlen", "soloUMIlen", "soloCBstart",
                            "soloUMIstart", "soloBarcodeReadLength", "genomeSAindexNbases",
                            "sjdbOverhang", "outFilterMultimapNmax"}) {
         if (b.contains(k) && b[k].is_number_integer())
             add(std::string("--") + k, std::to_string(b[k].get<int>()));
     }
-    // limitBAMsortRAM: int64, only send if > 0
     if (b.contains("limitBAMsortRAM") && b["limitBAMsortRAM"].is_number()) {
         int64_t v = b["limitBAMsortRAM"].get<int64_t>();
         if (v > 0) add("--limitBAMsortRAM", std::to_string(v));
     }
 
-    // Space-separated multi-token params
     for (const char* k : {"outSAMtype", "soloCellFilter", "quantMode"}) {
         std::string v = str(k);
         if (v.empty()) continue;
@@ -499,7 +461,6 @@ buildArgs(const json& b, std::string& err) {
         while (iss >> tok) args.push_back(tok);
     }
 
-    // Array params
     for (const char* k : {"soloFeatures", "genomeFastaFiles"}) {
         if (b.contains(k) && b[k].is_array()) {
             const auto& arr = b[k];
@@ -563,8 +524,8 @@ static std::string cookieValue(const std::string& cookies, const std::string& na
 namespace {
 struct RequestGuard {
     bool loopback = true;
-    std::set<std::string> hosts; // accepted Host header values (loopback binds)
-    std::string token;           // required on non-loopback binds
+    std::set<std::string> hosts;
+    std::string token;
 
     RequestGuard(const std::string& bindHost, int port) {
         loopback = isLoopbackHost(bindHost);
@@ -582,7 +543,6 @@ struct RequestGuard {
         }
     }
 
-    // Returns an HTTP status (0 = allowed) and the reason.
     int check(const httplib::Request& req, std::string& why) const {
         const std::string host = req.get_header_value("Host");
         if (loopback && !hosts.count(host)) { why = "Host not allowed"; return 403; }
@@ -606,11 +566,7 @@ struct RequestGuard {
         return 0;
     }
 };
-} // namespace
-
-// ---------------------------------------------------------------------------
-// Embedded HTML UI  (content in WebUI_html.inc)
-// ---------------------------------------------------------------------------
+}
 
 static const char* g_html =
 #include "WebUI_html.inc"
@@ -620,10 +576,6 @@ static void jsonError(httplib::Response& res, int status, const std::string& mes
     res.status = status;
     res.set_content(json{{"error", message}}.dump(), "application/json");
 }
-
-// ---------------------------------------------------------------------------
-// Route handlers (registered in WebUI::run)
-// ---------------------------------------------------------------------------
 
 namespace {
 
@@ -658,7 +610,6 @@ void handleProps(const Parameters& P, httplib::Response& res) {
     res.set_content(body.dump(2), "application/json");
 }
 
-// Prometheus text format; registered only with --webuiMetrics.
 void handleMetrics(const httplib::Request&, httplib::Response& res) {
     std::lock_guard<std::mutex> lk(g_mu);
     pollRunning();
@@ -686,21 +637,17 @@ void handleMetrics(const httplib::Request&, httplib::Response& res) {
     res.set_content(ss.str(), "text/plain; version=0.0.4; charset=utf-8");
 }
 
-// Probe a directory: is it a STAR index, a CellRanger ref, or something else?
 void handleGenomeProbe(const httplib::Request& req, httplib::Response& res) {
     std::string dir = req.get_param_value("dir");
     auto j = [&](json r){ res.set_content(r.dump(), "application/json"); };
 
     if (dir.empty()) { j({{"type","empty"}}); return; }
-    // Trim trailing separators for consistent probing
     while (!dir.empty() && (dir.back()=='/' || dir.back()=='\\')) dir.pop_back();
 
-    // Valid STAR index: contains SA + genomeParameters.txt
     if (pathExists(joinPath(dir,"SA")) && pathExists(joinPath(dir,"genomeParameters.txt"))) {
         j({{"type","star_index"}}); return;
     }
 
-    // CellRanger reference: has star/SA subdir (index) + genes/genes.gtf (annotation)
     if (pathExists(joinPath(dir,"star/SA"))) {
         json r{{"type","cellranger_ref"},
                {"starDir", joinPath(dir,"star")}};
@@ -711,7 +658,6 @@ void handleGenomeProbe(const httplib::Request& req, httplib::Response& res) {
 
     if (!isDirectory(dir)) { j({{"type","not_found"}}); return; }
 
-    // Scan for FASTA and GTF source files the user might want for genomeGenerate
     auto fastas = listByExt(dir, {".fa",".fasta",".fa.gz",".fasta.gz"});
     auto gtfs   = listByExt(dir, {".gtf",".gff",".gff3"});
     j({{"type","has_source"},
@@ -719,7 +665,6 @@ void handleGenomeProbe(const httplib::Request& req, httplib::Response& res) {
        {"gtfFiles",   gtfs}});
 }
 
-// Scan a parent directory and return all valid STAR indexes / CellRanger refs inside it.
 void handleGenomeScan(const httplib::Request& req, httplib::Response& res) {
     std::string base = req.get_param_value("base");
     while (!base.empty() && (base.back()=='/' || base.back()=='\\')) base.pop_back();
@@ -794,10 +739,9 @@ void handleSubmitJob(const httplib::Request& req, httplib::Response& res) {
     const int jobId = job.id;
     job.state = "queued";
     g_jobs[jobId] = std::move(job);
-    promoteQueued(); // starts it now when idle; a failed spawn is recorded, not lost
+    promoteQueued();
     Job& stored = g_jobs[jobId];
     if (stored.state == "failed") {
-        // Only a failed spawn ends a just-queued job here; keep the record for the table.
         res.status = 500;
         json r = jobToJson(stored);
         r["error"] = "Failed to spawn process";
@@ -840,7 +784,6 @@ void handleCancelJob(const httplib::Request& req, httplib::Response& res) {
     } else if (j.state == "running") {
 #ifdef _WIN32
         if (j.hProcess != INVALID_HANDLE_VALUE) {
-            // The Job Object ends STAR and every helper it started.
             if (!j.hJob || !TerminateJobObject(j.hJob, 1)) TerminateProcess(j.hProcess, 1);
             WaitForSingleObject(j.hProcess, 5000);
             CloseHandle(j.hProcess);
@@ -886,7 +829,6 @@ void handleJobReport(const httplib::Request& req, httplib::Response& res) {
     res.set_content(html, "text/html; charset=utf-8");
 }
 
-// Artifact discovery
 void handleJobArtifacts(const httplib::Request& req, httplib::Response& res) {
     int id = std::stoi(req.matches[1]);
     std::string prefix;
@@ -903,7 +845,6 @@ void handleJobArtifacts(const httplib::Request& req, httplib::Response& res) {
         arr.push_back({{"name", relName}, {"size", sz}, {"type", artifactType(relName)}});
     };
 
-    // Recurse into Solo.out/ for .tsv, .mtx, .csv, .stats files
     std::string soloDir = prefix + "Solo.out";
     if (isDirectory(soloDir)) {
         std::vector<std::string> soloFiles;
@@ -913,7 +854,6 @@ void handleJobArtifacts(const httplib::Request& req, httplib::Response& res) {
             addFile("Solo.out/" + f);
     }
 
-    // Top-level known files
     for (const char* name : {"Aligned.sortedByCoord.out.bam", "Aligned.out.bam",
                               "Aligned.sortedByCoord.out.cram", "Aligned.out.cram",
                               "Aligned.out.sam", "SJ.out.tab",
@@ -924,11 +864,7 @@ void handleJobArtifacts(const httplib::Request& req, httplib::Response& res) {
     res.set_content(arr.dump(2), "application/json");
 }
 
-} // namespace
-
-// ---------------------------------------------------------------------------
-// WebUI::run
-// ---------------------------------------------------------------------------
+}
 
 WebUI::WebUI(Parameters& P) : P(P) {}
 
@@ -939,7 +875,6 @@ void WebUI::run() {
     const int         port = P.webui.port;
     const RequestGuard guard(host, port);
 
-    // Set up persistence and restore historical jobs
     {
         std::string outDir = P.outFileNamePrefix;
         if (!outDir.empty() && outDir.back() != '/' && outDir.back() != '\\') outDir += '/';
@@ -974,7 +909,6 @@ void WebUI::run() {
     srv.Get(R"(/jobs/(\d{1,9})/report)", handleJobReport);
     srv.Get(R"(/jobs/(\d{1,9})/artifacts)", handleJobArtifacts);
 
-    // Advance the queue even when no browser is polling.
     std::atomic<bool> stopPoller{false};
     std::thread poller([&stopPoller] {
         while (!stopPoller.load()) {

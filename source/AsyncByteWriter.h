@@ -19,7 +19,7 @@ class AsyncByteWriter {
     std::mutex mutex;
     std::condition_variable changed;
     std::deque<Packet> pending;
-    std::vector<Packet> spare; // drained buffers, capacity retained
+    std::vector<Packet> spare;
     bool closing=false;
     std::exception_ptr failure;
     std::thread worker;

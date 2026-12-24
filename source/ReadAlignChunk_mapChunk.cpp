@@ -32,7 +32,7 @@ struct MapBuffers {
 };
 
 unsigned pipelineStages()
-{// STAR_PIPELINE_STAGES=3 shortens the device ring (diagnostic)
+{
     static const unsigned n=[]{
         const char* v=std::getenv("STAR_PIPELINE_STAGES");
         return v && std::string(v)=="3" ? 3u : maxStages;
@@ -66,7 +66,7 @@ public:
     }
 
     int nextRead()
-    {// 0: a read was processed; -1: no reads left in the chunk
+    {
         if (pipelined) return pipelinedRead();
         if (batch) return batchedRead();
         return cpuRead();
@@ -99,9 +99,9 @@ private:
     Stage*& stageA() {return q[0];}
 
     void loadBatch(std::vector<PreparedRead>& reads)
-    {// Reuse the previous batch's strings and vectors: savePreparedRead overwrites every field.
+    {
         size_t n=0, bytes=0;
-        while(n<P.seed.batchSize && bytes<16*1024*1024) { // host memory per batch; reads also bound by seedBatchSize
+        while(n<P.seed.batchSize && bytes<16*1024*1024) {
             auto t0=PhaseClock::now();
             const int loaded=RA->loadRead();
             RA->alignPhaseSeconds[AlignPhase::loadRead]+=since(t0);
@@ -116,7 +116,7 @@ private:
     }
 
     void collect(std::vector<PreparedRead>& reads, StitchBatch& sb)
-    {// record every read's windows for device stitching
+    {
         sb.clear();
         RA->stitchCollect=&sb;
         for(auto& read:reads) {
@@ -128,17 +128,17 @@ private:
     }
 
     void advancePipeline()
-    {// rotate the ring until q[0] holds a stitched batch, or every stage is drained
+    {
         Stage*& a=stageA();
         a->state=StageState::empty;
         while(true) {
-            Stage* oldest=q[2]; // the oldest batch still seeding, if any
-            if(oldest->state==StageState::seeding) {//device seeds ready: collect windows, start device stitching
+            Stage* oldest=q[2];
+            if(oldest->state==StageState::seeding) {
                 oldest->seeds.get();
                 c.phaseSeconds[ChunkPhase::project]+=since(tick);
                 collect(oldest->reads,oldest->sb);
                 c.phaseSeconds[ChunkPhase::collect]+=since(tick);
-                const unsigned slot=2*c.iThread+(stitchLaunches++&1u); // the two stitching batches use different slots
+                const unsigned slot=2*c.iThread+(stitchLaunches++&1u);
                 SeedBatchExecutor* sbx=c.seedBatch;
                 oldest->stitch=std::async(std::launch::async,[sbx,oldest,slot]{sbx->stitch(oldest->sb,oldest->sr,slot);});
                 oldest->state=StageState::stitching;
@@ -151,9 +151,9 @@ private:
                 loadBatch(fresh->reads);
                 c.phaseSeconds[ChunkPhase::load]+=since(tick);
                 if(!fresh->reads.empty()) {
-                    const unsigned slot=2*c.iThread+(seedLaunches++&1u); // the two seeding batches use different slots
+                    const unsigned slot=2*c.iThread+(seedLaunches++&1u);
                     SeedBatchExecutor* sbx=c.seedBatch;
-                    fresh->seeds=std::async(std::launch::async,[sbx](std::vector<PreparedRead>* reads,unsigned s) {//device work only; runs off the worker thread
+                    fresh->seeds=std::async(std::launch::async,[sbx](std::vector<PreparedRead>* reads,unsigned s) {
                         sbx->run(*reads,s);
                         size_t end=0;
                         for(size_t i=0;i<reads->size();++i)
@@ -164,7 +164,7 @@ private:
             }
             if(a->state==StageState::stitching) {
                 a->stitch.get();
-                c.phaseSeconds[ChunkPhase::stitch]+=since(tick); // wait for device stitching
+                c.phaseSeconds[ChunkPhase::stitch]+=since(tick);
                 a->state=StageState::ready;
                 break;
             }
@@ -195,7 +195,7 @@ private:
     }
 
     void loadAndSeedBatch()
-    {// load the next batch, seed it on the device and, with device stitching, stitch all its reads
+    {
         prepared.clear(); preparedNext=0; preparedProjectedEnd=0;
         size_t bytes=0;
         while(prepared.size()<P.seed.batchSize && bytes<4*1024*1024) {
@@ -208,7 +208,7 @@ private:
         if(!prepared.empty()) c.seedBatch->run(prepared,2*c.iThread);
         c.phaseSeconds[ChunkPhase::seed]+=since(tick);
         stitchActive=false;
-        if(!prepared.empty() && c.seedBatch->stitchEnabled()) {//collect every read's windows, stitch them on the device
+        if(!prepared.empty() && c.seedBatch->stitchEnabled()) {
             stitchBatch.clear();
             RA->stitchCollect=&stitchBatch;
             for(size_t i=0;i<prepared.size();++i) {
@@ -242,7 +242,7 @@ private:
         RA->restorePreparedRead(read);
         const int readStatus=RA->alignLoadedRead();
         RA->stitchInject=nullptr;
-        read.projected=SeedHitBatch{}; // release each consumed hit payload before the next chunk
+        read.projected=SeedHitBatch{};
         c.phaseSeconds[ChunkPhase::align]+=since(tick);
         return readStatus;
     }
@@ -251,28 +251,26 @@ private:
     {
         const int readStatus=RA->oneRead(); c.phaseSeconds[ChunkPhase::align]+=since(tick);
         if(c.seedBatch && readStatus==0) ++c.cpuWarmupReads;
-        // Device setup finished during this chunk: the remaining reads take the device path.
         if(c.seedBatch && (++warmupReads&1023u)==0 && c.seedBatch->deviceSettled()) {
             batch=c.seedBatch; pipelined=batch->stitchEnabled();
         }
         return readStatus;
     }
 };
-} // namespace
+}
 
-void ReadAlignChunk::mapChunk() {//map one chunk. Input reads stream has to be setup in RA->readInStream[ii]
+void ReadAlignChunk::mapChunk() {
 
-    // While the device index is still uploading, map whole chunks with the original CPU path.
     SeedBatchExecutor* batch = (seedBatch && (P.seed.searchBackend=="cpu" || seedBatch->deviceSettled())) ? seedBatch : nullptr;
     if(seedBatch && !batch) ++cpuWarmupChunks;
     clipChunkMates(batch);
     RA->statsRA.resetN();
 
-    for (uint64 ii=0;ii<P.readNends;ii++) {//update buffer size and rewind the input streams
+    for (uint64 ii=0;ii<P.readNends;ii++) {
         readInStream[ii]->setBuffer(chunkIn[ii], chunkInSizeBytesTotal[ii]);
     };
 
-    if ( P.outSAMorder == "PairedKeepInputOrder" && P.runThreadN>1 ) {//open chunk file
+    if ( P.outSAMorder == "PairedKeepInputOrder" && P.runThreadN>1 ) {
         ostringstream name1("");
         name1 << P.outFileTmp + "/Aligned.tmp.sam.chunk"<<iChunkIn;
         chunkOutBAMfileName = name1.str();
@@ -281,9 +279,9 @@ void ReadAlignChunk::mapChunk() {//map one chunk. Input reads stream has to be s
 
     ChunkMapper mapper(*this, batch);
     int readStatus=0;
-    while (readStatus==0) {//main cycle over all reads
+    while (readStatus==0) {
         readStatus=mapper.nextRead();
-        if (readStatus==0) {//there was a read processed
+        if (readStatus==0) {
             RA->iRead++;
             chunkOutBAMtotal+=RA->outBAMbytes;
         };
@@ -298,9 +296,9 @@ void ReadAlignChunk::mapChunk() {//map one chunk. Input reads stream has to be s
 };
 
 void ReadAlignChunk::clipChunkMates(SeedBatchExecutor* batch)
-{// clip the whole chunk before mapping; on the device path the clip runs in batches on the device
+{
     auto clipStart=PhaseClock::now();
-    for (uint32 im=0; im<1; im++) {//hardcoded mate 1 5p only for now
+    for (uint32 im=0; im<1; im++) {
         if (batch && P.seed.searchBackend!="cpu")
             RA->clipMates[im][0].clipChunk(chunkIn[im], chunkInSizeBytesTotal[im],
                 [&](const ClipBatch& b) {return batch->clip(b,iThread);});
@@ -311,8 +309,8 @@ void ReadAlignChunk::clipChunkMates(SeedBatchExecutor* batch)
 }
 
 void ReadAlignChunk::flushChunkSAM(bool lastRead)
-{// write the SAM/BAM chunk buffer when it is almost full, or after the last read
-    if ( chunkOutBAMtotal > P.chunkOutBAMsizeBytes ) {//this should not happen!
+{
+    if ( chunkOutBAMtotal > P.chunkOutBAMsizeBytes) {
         ostringstream errOut;
         errOut <<"EXITING because of fatal error: buffer size for SAM/BAM output is too small\n";
         errOut <<"Solution: increase input parameter --limitOutSAMoneReadBytes\n";
@@ -320,23 +318,23 @@ void ReadAlignChunk::flushChunkSAM(bool lastRead)
     };
     if ( chunkOutBAMtotal + P.limit.outSAMoneReadBytes <= P.chunkOutBAMsizeBytes && !lastRead ) return;
 
-    if ( P.outSAMorder == "PairedKeepInputOrder" && P.runThreadN>1 ) {//output chunks into separate files
+    if ( P.outSAMorder == "PairedKeepInputOrder" && P.runThreadN>1 ) {
         chunkOutBAMfile.write(chunkOutBAM,chunkOutBAMtotal);
         chunkOutBAMfile.clear(); //in case 0 bytes were written which could set fail bit
-    } else if (P.inOut->samWriter) {//standard way, directly into Aligned.out.sam file
+    } else if (P.inOut->samWriter) {
         P.inOut->samWriter->submit(chunkOutBAM,chunkOutBAMtotal);
     } else {
         std::lock_guard<std::mutex> lock(g_threadChunks.mutexOutSAM);
         P.inOut->outSAM->write(chunkOutBAM,chunkOutBAMtotal);
         P.inOut->outSAM->clear();//in case 0 bytes were written which could set fail bit
     };
-    RA->outSAMstream->seekp(0,ios::beg); //rewind the chunk storage
+    RA->outSAMstream->seekp(0,ios::beg);
     chunkOutBAMtotal=0;
 }
 
 void ReadAlignChunk::collapseChunkSJ(OutSJ *sj, const char *name, bool lastRead)
-{// collapse a junction buffer when it is almost full, or after the last read; grow it if collapsing is not enough
-    if ( sj->N > sj->Nstore ) {//this means the number of collapsed junctions is larger than the chunks size
+{
+    if ( sj->N > sj->Nstore) {
         ostringstream errOut;
         errOut <<"EXITING because of fatal error: buffer size for SJ output is too small\n";
         errOut <<"Solution: increase input parameter --limitOutSJoneRead\n";
@@ -346,23 +344,23 @@ void ReadAlignChunk::collapseChunkSJ(OutSJ *sj, const char *name, bool lastRead)
 
     sj->collapseSJ();
     if ( sj->N + 2*P.limit.outSJoneRead > sj->Nstore ) {
-        sj->dataSizeIncrease();//grow this store itself; growing chunkOutSJ for chunkOutSJ1 let the latter overrun its array
+        sj->dataSizeIncrease();
         std::lock_guard<std::recursive_mutex> logLock(g_threadChunks.mutexLogMain);
         P.inOut->logMain << "Increased the size of " << name << " to " << sj->Nstore <<'\n';
     };
 }
 
 void ReadAlignChunk::finishChunk()
-{// close the per-chunk SAM file, add the chunk's statistics and report progress
-    if ( P.outSAMbool && P.outSAMorder == "PairedKeepInputOrder" && P.runThreadN>1 ) {//write the remaining part of the buffer, close and rename chunk files
+{
+    if ( P.outSAMbool && P.outSAMorder == "PairedKeepInputOrder" && P.runThreadN>1 ) {
         chunkOutBAMfile.write(chunkOutBAM,chunkOutBAMtotal);
         chunkOutBAMfile.clear(); //in case 0 bytes were written which could set fail bit
         chunkOutBAMfile.close();
-        RA->outSAMstream->seekp(0,ios::beg); //rewind the chunk storage
+        RA->outSAMstream->seekp(0,ios::beg);
         chunkOutBAMtotal=0;
         ostringstream name2("");
         name2 << P.outFileTmp + "/Aligned.out.sam.chunk"<<iChunkIn;
-        rename(chunkOutBAMfileName.c_str(),name2.str().c_str());//marks files as completedly written
+        rename(chunkOutBAMfileName.c_str(),name2.str().c_str());
     };
 
     std::lock_guard<std::mutex> lock(g_threadChunks.mutexStats);

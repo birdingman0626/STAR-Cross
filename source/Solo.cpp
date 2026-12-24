@@ -24,13 +24,11 @@ Solo::Solo(ReadAlignChunk **RAchunkIn, Parameters &Pin, Transcriptome &inTrans)
     }
 };
 
-///////////////////////////////////////////////////////////////////////////////////// post-mapping processing only
-//overloaded: only soloCellFiltering
 Solo::Solo(Parameters &Pin, Transcriptome &inTrans)
           :  RAchunk(nullptr), P(Pin), Trans(inTrans), pSolo(P.pSolo)
 {
     if ( P.runMode != "soloCellFiltering" )
-        return; //passing through, return back to executing STAR
+        return;
         
     time_t timeCurrent;
 
@@ -48,7 +46,6 @@ Solo::Solo(Parameters &Pin, Transcriptome &inTrans)
     time( &timeCurrent);
     *P.inOut->logStdOut << timeMonthDayTime(timeCurrent) << " ..... finished successfully\n" <<flush;
     P.inOut->logMain  << "ALL DONE!\n" << flush;
-    // main returns normally, releasing scoped resources on this success path.
 };
 
 void Solo::releaseStorage() {
@@ -60,18 +57,17 @@ void Solo::releaseStorage() {
 }
 
 
-////////////////////////////////////////////////////////////////////////////////////
 void Solo::processAndOutput()
 {
     if (pSolo.type==0 )
         return;
     
-    {//collect barcode statistics    
-        if (pSolo.cbWLyes) {//now we can define WL and counts
+    {
+        if (pSolo.cbWLyes) {
             for (int ii=0; ii<P.runThreadN; ii++) {
                 readBarSum->addCounts(*RAchunk[ii]->RA->soloRead->readBar);
                 readBarSum->addStats(*RAchunk[ii]->RA->soloRead->readBar);
-                RAchunk[ii]->RA->soloRead->releaseBarcode(); //not needed anymore
+                RAchunk[ii]->RA->soloRead->releaseBarcode();
             };
         };
 
@@ -79,10 +75,9 @@ void Solo::processAndOutput()
         readBarSum->statsOut(statsStream);
         ofstrClose(statsStream, P.outFileNamePrefix+pSolo.outFileNames[0]+"Barcodes.stats", ERROR_OUT, P);
 
-        //pseudocounts
         if (pSolo.CBmatchWL.mm1_multi_pc) {
             for (uint32 ii=0; ii<pSolo.cbWLsize; ii++) {
-                readBarSum->cbReadCountExact[ii]++;//add one to exact counts
+                readBarSum->cbReadCountExact[ii]++;
             };
         };
     };
@@ -90,7 +85,7 @@ void Solo::processAndOutput()
     if (pSolo.type==pSolo.SoloTypes::CB_samTagOut)
         return;
 
-    {//process all features
+    {
         *P.inOut->logStdOut << timeMonthDayTime() << " ..... started Solo counting\n" <<flush;
         P.inOut->logMain    << timeMonthDayTime() << " ..... started Solo counting\n" <<flush;
 

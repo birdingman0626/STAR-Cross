@@ -22,6 +22,6 @@ void sjdbLoadFromFiles(Parameters &P, SjdbClass &sjdbLoci) {
             time ( &rawtime );
             P.inOut->logMain << timeMonthDayTime(rawtime) << "   Loaded database junctions from the pGe.sjdbFileChrStartEnd file(s), total number of junctions:" << sjdbLoci.chr.size()<<"\n\n";
         };
-    }; //if (P.pGe.sjdbFileChrStartEnd!="-")
+    };
 
 };

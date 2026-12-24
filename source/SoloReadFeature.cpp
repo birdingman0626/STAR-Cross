@@ -16,7 +16,6 @@ SoloReadFeature::SoloReadFeature(int32 feTy, Parameters &Pin, int iChunk)
     };
 
     if (iChunk>=0) {
-        //open with flagDelete=false, i.e. try to keep file if it exists
         streamStorage = std::make_unique<std::fstream>(fstrOpenOwned(P.outFileTmp+"/solo"+SoloFeatureTypes::Names[featureType]+'_'+std::to_string(iChunk), ERROR_OUT, P, false));
         streamReads=streamStorage.get();
     };
@@ -27,7 +26,7 @@ SoloReadFeature::SoloReadFeature(int32 feTy, Parameters &Pin, int iChunk)
 
 void SoloReadFeature::addCounts(const SoloReadFeature &rfIn)
 {
-    if (pSolo.cbWLyes) {//WL
+    if (pSolo.cbWLyes) {
         for (uint32 ii=0; ii<pSolo.cbWLsize; ii++) {
             cbReadCount[ii] += rfIn.cbReadCount[ii];
         };
@@ -54,7 +53,6 @@ void SoloReadFeature::addStats(const SoloReadFeature &rfIn)
 
 void SoloReadFeature::statsOut(ofstream &streamOut)
 {
-    //streamOut << setw(50) << "CELL BARCODES IN READS:\n"
     for (uint32 ii=0; ii<stats.nStats; ii++) {
         streamOut << setw(50) << stats.names[ii] << setw(15) << stats.V[ii] << '\n';
     };

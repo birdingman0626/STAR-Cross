@@ -1,4 +1,3 @@
-// system functions
 #include <string>
 #include <fstream>
 #include <sstream>

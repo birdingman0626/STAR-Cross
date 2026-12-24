@@ -1,6 +1,3 @@
-/*
-    functions that handle errors and warnings
-*/
 #include "ErrorWarning.h"
 #include "TimeFunctions.h"
 #include "GlobalVariables.h"
@@ -26,7 +23,7 @@ void exitWithError(string messageOut, ostream &streamOut1, ostream &streamOut2, 
 {
     FatalErrorAction action=FatalErrorScope::current();
     if (action==FatalErrorAction::throwError && (inOpenMPRegion() || std::uncaught_exceptions()>0))
-        action=FatalErrorAction::quickExit; // an exception must not leave an OpenMP region or a destructor
+        action=FatalErrorAction::quickExit;
     // The Log.out lock: other threads may be writing Log.out. It is recursive,
     // so a thread that already holds it can still report.
     std::unique_lock<std::recursive_mutex> lock(g_threadChunks.mutexLogMain);
@@ -46,9 +43,9 @@ void exitWithError(string messageOut, ostream &streamOut1, ostream &streamOut2, 
     };
     switch (action) {
         case FatalErrorAction::throwError:
-            throw StarFatalError{errorInt}; // releases the lock while unwinding
+            throw StarFatalError{errorInt};
         case FatalErrorAction::exitProcess:
-            lock.unlock(); // the static destructors destroy this mutex
+            lock.unlock();
             exitAfterFatalError(errorInt);
         case FatalErrorAction::quickExit:
             break;
