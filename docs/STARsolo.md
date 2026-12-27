@@ -60,13 +60,13 @@ Please make sure that the whitelist is compatible with the specific version of t
     ```
     cellranger-cs/3.1.0/lib/python/cellranger/barcodes/737K-august-2016.txt
 
-    https://github.com/10XGenomics/cellranger/raw/master/lib/python/cellranger/barcodes/737K-august-2016.txt
+    https://github.com/10XGenomics/supernova/raw/master/tenkit/lib/python/tenkit/barcodes/737K-august-2016.txt
     ```
     and *V3 whitelist* (gunzip it for STARsolo):
     ```
     cellranger-cs/3.1.0/lib/python/cellranger/barcodes/3M-february-2018.txt.gz
 
-    https://github.com/10XGenomics/cellranger/raw/master/lib/python/cellranger/barcodes/3M-february-2018.txt.gz
+    https://teichlab.github.io/scg_lib_structs/data/10X-Genomics/3M-february-2018.txt.gz
     ```
 * The default barcode lengths (CB=16b, UMI=10b) work for 10X Chromium V2. For V3, specify:
     ```
