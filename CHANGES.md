@@ -1,5 +1,7 @@
-STAR-Cross --- unreleased
-=========================
+STAR-Cross --- 2026/12/27 ::: Input and index integrity
+=======================================================
+Changes since the STAR-Cross bac5ac6 release (2026/12/19). With default options, successful runs on intact input and an intact index produce the same alignments, junctions and Solo output as bac5ac6; damaged or mismatched input now stops the run, and the CellRanger4 option named below changes output.
+
 **Behavior changes: input that lost reads now fails or is read in full**
 
 These are bugs inherited from upstream STAR 2.7.11b, documented in [DIVERGENCE.md](https://github.com/scverse/rustar-aligner/blob/main/DIVERGENCE.md) §4.7 to §4.9 of scverse/rustar-aligner. Each ended a run with exit code 0 and fewer reads, or wrong pairs, and nothing in the logs. `scripts/test_upstream_divergence.py` checks each case; input without blank lines whose mate names agree maps as before.

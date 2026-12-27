@@ -1,3 +1,7 @@
+STAR-Cross --- 2026/12/27 ::: Input and index integrity
+=======================================================
+Input that silently lost reads now stops the run or is read in full: blank lines inside a read file, mate files out of step, and streams given to `--twopassMode Basic`. A truncated or damaged genome index is refused instead of mapping or crashing, read file names reach `--readFilesCommand` literally, and `--clipAdapterType CellRanger4` with a fixed 5' clip now removes the clipped bases. Default output on intact input is unchanged. See [CHANGES.md](CHANGES.md).
+
 STAR-Cross --- 2026/12/19 ::: Upstream bug fixes and bounded sort memory
 ========================================================================
 Fixes three bugs inherited from STAR 2.7.11b: `--soloUMIfiltering MultiGeneUMI_All` now filters, `CB_UMI_Complex` rejects every homopolymer UMI, and chimeric detection no longer crashes on non-overlapping junction exons. Chimeric scoring with `--chimMultimapNmax` is about 2.8x faster, and the optional `--outBAMsortingMethod External` keeps coordinate sorting within `--limitBAMsortRAM` (peak RSS 43.4 to 28.3 GiB on a 580.8M-read library). Default output is unchanged. See [CHANGES.md](CHANGES.md).
