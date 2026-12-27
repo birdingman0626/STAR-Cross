@@ -1,3 +1,10 @@
+STAR-Cross --- unreleased
+=========================
+Changes since the STAR-Cross 283e1e9 release (2026/12/27).
+
+**Fixes**
+* `--clipAdapterType CellRanger4` with `--clip5pNbases N` looks for the TSO after the N bases it removes. In 283e1e9 the TSO was measured from the start of the read, so a read carrying one lost up to N bases too many. The result now equals mapping reads already cut by N bases; runs without `--clip5pNbases` are unchanged.
+
 STAR-Cross --- 2026/12/27 ::: Input and index integrity
 =======================================================
 Changes since the STAR-Cross bac5ac6 release (2026/12/19). With default options, successful runs on intact input and an intact index produce the same alignments, junctions and Solo output as bac5ac6; damaged or mismatched input now stops the run, and the CellRanger4 option named below changes output.

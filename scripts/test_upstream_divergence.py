@@ -253,21 +253,23 @@ def sam_mismatches(genome, row):
 
 def check_cr4_fixed_clip(fx, rng):
     """STAR counted CellRanger4's --clip5pNbases bases as clipped but left them in the read: it aligned
-    them, lost as many at the 3' end, and wrote records whose SEQ is shifted against POS."""
+    them, lost as many at the 3' end, and wrote records whose SEQ is shifted against POS. Clipping N bases
+    must equal mapping reads already cut by N, TSO included."""
     genome = ''.join(rng.choices('ACGT', k=20000))
     index = fx.index('cr4', {'chr1': genome}, [exon('chr1', 101, 19900, 'g1')], 90)
     tso = 'AAGCAGTGGTATCAACGCAGAGTACATGGG'
-    cdna, barcode = fx.root / 'cr4-cdna.fq', fx.root / 'cr4-barcode.fq'
+    cdna, cut, barcode = (fx.root / f'cr4-{s}.fq' for s in ('cdna', 'cut', 'barcode'))
     inserts = [genome[p:p + 91] for p in (rng.randrange(200, 19700) for _ in range(40))]
     reads = [(tso + s)[:91] if i % 2 else s for i, s in enumerate(inserts)]  # half carry a TSO
     fastq(cdna, reads)
+    fastq(cut, [s[5:] for s in reads])
     fastq(barcode, ['ACGTCGTAGCTAGCTA' + ''.join(rng.choices('ACGT', k=12)) for _ in reads])
     whitelist = fx.root / 'cr4-whitelist.txt'
     whitelist.write_text('ACGTCGTAGCTAGCTA\n')
-    found = {}
-    for name, extra in {'no-fixed': [], 'fixed5': ['--clip5pNbases', 5],
-                        'after-adapter': ['--clip5pNbases', 5, '--clip5pAfterAdapterNbases', 3]}.items():
-        output, _ = fx.run(f'cr4-{name}', ['--genomeDir', index, '--readFilesIn', cdna, barcode, '--runThreadN', 1,
+    found, placed = {}, {}
+    for name, reads_in, extra in (('no-fixed', cdna, []), ('fixed5', cdna, ['--clip5pNbases', 5]), ('cut5', cut, []),
+            ('after-adapter', cdna, ['--clip5pNbases', 5, '--clip5pAfterAdapterNbases', 3])):
+        output, _ = fx.run(f'cr4-{name}', ['--genomeDir', index, '--readFilesIn', reads_in, barcode, '--runThreadN', 1,
             '--soloType', 'CB_UMI_Simple', '--soloCBwhitelist', whitelist, '--soloUMIlen', 12,
             '--soloCellFilter', 'None', '--clipAdapterType', 'CellRanger4', '--outSAMtype', 'SAM', *extra])
         rows = [s.split('\t') for s in (output / 'Aligned.out.sam').read_text().splitlines() if not s.startswith('@')]
@@ -275,6 +277,8 @@ def check_cr4_fixed_clip(fx, rng):
         bad = [(r[0], r[3], r[5]) for r in mapped if sam_mismatches(genome, r) != 0]
         assert len(mapped) >= 35 and not bad, (name, len(mapped), bad[:5])
         found[name] = len(mapped)
+        placed[name] = [(*r[:4], re.sub(r'\d+S', '', r[5])) for r in mapped]
+    assert placed['fixed5'] == placed['cut5'], [p for p in zip(placed['fixed5'], placed['cut5']) if p[0] != p[1]][:5]
     return found
 
 

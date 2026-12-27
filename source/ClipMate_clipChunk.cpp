@@ -4,6 +4,7 @@
 using namespace std;
 inline char* findChar(char *arr, char c);
 
+// The TSO is searched for after the N fixed bases, which clip() removes first.
 void ClipMate::clipChunk(char *chArr, uint64 chSize)
 {
     if (type != 10)
@@ -20,7 +21,8 @@ void ClipMate::clipChunk(char *chArr, uint64 chSize)
             
             char *chA2 = findChar(chA1, '\n');
             uint32 rL = (uint32) (chA2-chA1);
-            cr4->fillOneSeq(idb, chA1, rL);
+            const uint32 fixedN = min(N, rL);
+            cr4->fillOneSeq(idb, chA1+fixedN, rL-fixedN);
             
             cr4->storeClip[idb] = (uint8*) (chA2+1);
             
@@ -60,7 +62,8 @@ void ClipMate::clipChunk(char *chArr, uint64 chSize, const std::function<bool(co
         uint32 rL = (uint32) (chA2-chA1);
         size_t at = clipCodes.size();
         clipCodes.resize(at+L);
-        cr4->fillCodes(chA1, rL, clipCodes.data()+at);
+        const uint32 fixedN = min(N, rL);
+        cr4->fillCodes(chA1+fixedN, rL-fixedN, clipCodes.data()+at);
         clipStore.push_back((uint8*) (chA2+1));
         chA1 = chA2 + 3 + rL + 1;
         if (chA1 > chArr+chSize)
